@@ -17,6 +17,7 @@ from backend.prompt_api import (
 from backend.prompt_api import (
     preview_prompt_blocks as api_preview_prompt_blocks,
 )
+from backend.prompt_api import prompt_message_fields
 from backend.prompt_api import (
     put_prompt_blocks as api_put_prompt_blocks,
 )
@@ -47,6 +48,7 @@ def get_prompt(agent_id: str | None = None) -> dict[str, object]:
         "over_warning": budget["over_warning"],
         "over_limit": budget["over_limit"],
         "include_examples": session.include_examples,
+        **prompt_message_fields(prompt),
     }
 
 

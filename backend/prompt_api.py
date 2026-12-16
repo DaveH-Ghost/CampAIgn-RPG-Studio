@@ -10,6 +10,7 @@ from campaign_rpg_engine import (
     prompt_blocks_from_dicts,
     prompt_slot_catalog,
 )
+from campaign_rpg_engine.llm.client import lookup_prompt_messages
 from campaign_rpg_engine.prompt_blocks import KNOWN_SLOT_NAMES
 from campaign_rpg_engine.prompt_slots.registry import (
     get_prompt_slot_registration,
@@ -163,4 +164,23 @@ def get_prompt_block_catalog_route(session: Session) -> dict[str, object]:
         "block_types": block_types,
         "slot_settings": catalog["slot_settings"],
         "lorebook_slot": catalog["lorebook_slot"],
+        "fixed_layout": catalog["fixed_layout"],
+        "section_defaults": catalog["section_defaults"],
+    }
+
+
+def prompt_message_fields(prompt: str | None) -> dict[str, object]:
+    """Labeled [system, user] split for a prompt built by Session.build_prompt.
+
+    Returns ``prompt_messages`` (role/content list) and ``prompt_display`` (both
+    messages with clear headings) for Studio's debug views; empty if unknown.
+    """
+    if not prompt:
+        return {}
+    messages = lookup_prompt_messages(prompt)
+    if messages is None:
+        return {}
+    return {
+        "prompt_messages": messages.to_chat_messages(),
+        "prompt_display": messages.format_labeled(),
     }

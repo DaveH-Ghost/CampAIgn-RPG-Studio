@@ -157,8 +157,24 @@ def run_llm_turn(
     """
     gate → build_prompt → LLM → run_compound_turn.
 
-    Returns ``{ ok, message, snapshot?, steps? }`` for the HTTP handler.
+    Returns ``{ ok, message, snapshot?, steps? }`` for the HTTP handler. When a
+    prompt was built, ``prompt_messages`` / ``prompt_display`` carry the labeled
+    [system, user] split for the debug panel.
     """
+    from backend.prompt_api import prompt_message_fields
+
+    payload = _run_llm_turn(session, agent_id=agent_id, include_examples=include_examples)
+    if payload.get("prompt"):
+        payload.update(prompt_message_fields(payload["prompt"]))
+    return payload
+
+
+def _run_llm_turn(
+    session: Session,
+    *,
+    agent_id: str | None = None,
+    include_examples: bool | None = None,
+) -> dict[str, Any]:
     prev_include = session.include_examples
     if include_examples is not None:
         session.include_examples = include_examples

@@ -1,5 +1,10 @@
 /**
- * Prompt layout editor — block list, reorder, edit, add/remove (V0.4.1c).
+ * Prompt layout editor (V0.4.1c; fixed order since 2.0).
+ *
+ * The block order is fixed by the engine and split into a system message
+ * (static rules, room, character) and a user message (triggered lore,
+ * memory, plugin slots, passive vision). Section text and slot settings stay
+ * editable; only plugin slots can be added or removed.
  */
 
 import {
@@ -373,10 +378,30 @@ function updateStatus() {
   statusEl.textContent = usesDefault ? "Using profile default layout." : "Custom layout saved.";
 }
 
+const ROLE_HEADINGS = {
+  system: "System message — static rules, room, character (cached prefix)",
+  user: "User message — changes every turn",
+};
+
+function blockRole(block) {
+  if (block.role) return block.role;
+  // Plugin slots added before saving land in the user message.
+  return "user";
+}
+
 function renderBlockList() {
   const keepOpen = openSettingsIndex;
   listEl.innerHTML = "";
+  let lastRole = null;
   workingBlocks.forEach((block, index) => {
+    const role = blockRole(block);
+    if (role !== lastRole) {
+      const heading = document.createElement("li");
+      heading.className = "prompt-block-role-heading";
+      heading.textContent = ROLE_HEADINGS[role] || role;
+      listEl.appendChild(heading);
+      lastRole = role;
+    }
     listEl.appendChild(buildBlockRow(block, index));
   });
   openSettingsIndex = keepOpen;
@@ -403,7 +428,7 @@ function buildBlockRow(block, index) {
     desc.textContent = meta.description || "";
     const preview = document.createElement("pre");
     preview.className = "prompt-block-preview";
-    preview.textContent = blockSlotPreview(block);
+    preview.textContent = blockSlotPreview(block) || "(empty — left out of the prompt)";
     main.appendChild(label);
     if (meta.description) main.appendChild(desc);
     main.appendChild(preview);
@@ -446,37 +471,19 @@ function buildBlockRow(block, index) {
 
   const moveCol = document.createElement("div");
   moveCol.className = "prompt-block-move-col";
-  const upBtn = document.createElement("button");
-  upBtn.type = "button";
-  upBtn.textContent = "↑";
-  upBtn.title = "Move up";
-  upBtn.disabled = index === 0;
-  upBtn.addEventListener("click", () => {
-    closeSlotSettings();
-    moveBlock(index, -1);
-  });
-  const downBtn = document.createElement("button");
-  downBtn.type = "button";
-  downBtn.textContent = "↓";
-  downBtn.title = "Move down";
-  downBtn.disabled = index === workingBlocks.length - 1;
-  downBtn.addEventListener("click", () => {
-    closeSlotSettings();
-    moveBlock(index, 1);
-  });
-  const removeBtn = document.createElement("button");
-  removeBtn.type = "button";
-  removeBtn.className = "prompt-block-remove";
-  removeBtn.textContent = "×";
-  removeBtn.title = "Remove block";
-  removeBtn.disabled = workingBlocks.length <= 1;
-  removeBtn.addEventListener("click", () => {
-    closeSlotSettings();
-    removeBlock(index);
-  });
-  moveCol.appendChild(upBtn);
-  moveCol.appendChild(downBtn);
-  moveCol.appendChild(removeBtn);
+  if (block.type === "plugin_slot") {
+    // Fixed blocks cannot be moved or removed; plugin slots can be removed.
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "prompt-block-remove";
+    removeBtn.textContent = "×";
+    removeBtn.title = "Remove plugin slot";
+    removeBtn.addEventListener("click", () => {
+      closeSlotSettings();
+      removeBlock(index);
+    });
+    moveCol.appendChild(removeBtn);
+  }
 
   const settingsSchema = slotSettingsSchema(block);
   if (settingsSchema) {
@@ -498,18 +505,6 @@ function buildBlockRow(block, index) {
   li.appendChild(moveCol);
 
   return li;
-}
-
-function moveBlock(index, delta) {
-  const target = index + delta;
-  if (target < 0 || target >= workingBlocks.length) return;
-  collectBlocksFromDom();
-  const next = [...workingBlocks];
-  const [moved] = next.splice(index, 1);
-  next.splice(target, 0, moved);
-  workingBlocks = next;
-  markDirty();
-  renderBlockList();
 }
 
 function removeBlock(index) {
@@ -583,7 +578,15 @@ async function addBlockFromForm() {
       }
       block = buildBlockFromCatalog(type, variantName, null);
     }
-    workingBlocks = [...workingBlocks, block];
+    // Plugin slots sit in the user message, right before passive vision.
+    block.role = "user";
+    const visionIndex = workingBlocks.findIndex(
+      (b) => b.type === "slot" && b.name === "passive_vision",
+    );
+    workingBlocks =
+      visionIndex >= 0
+        ? [...workingBlocks.slice(0, visionIndex), block, ...workingBlocks.slice(visionIndex)]
+        : [...workingBlocks, block];
     markDirty();
     if (isSlotLikeBlock(block)) {
       await mergeSlotPreviewsFromApi();
@@ -691,9 +694,10 @@ async function refreshPreview({ quiet = false } = {}) {
     if (!data.ok) throw new Error(data.message);
     await mergeSlotPreviewsFromApi();
     renderBlockList();
-    await onPreviewUpdated(data.prompt);
+    const labeled = data.prompt_display || data.prompt;
+    await onPreviewUpdated(labeled);
     if (!quiet) showToast("Prompt preview refreshed.", false);
-    return data.prompt;
+    return labeled;
   } catch (err) {
     if (!quiet) showToast(String(err.message || err), true);
     return null;

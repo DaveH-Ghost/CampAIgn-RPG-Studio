@@ -1933,6 +1933,15 @@ textarea.player-turn-control {
   border-radius: 4px;
 }
 
+.prompt-block-role-heading {
+  list-style: none;
+  margin: 0.5rem 0 0.1rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #a8a8c0;
+}
+
 .prompt-block-main {
   flex: 1 1 auto;
   min-width: 0;

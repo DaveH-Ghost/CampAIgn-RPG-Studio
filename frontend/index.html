@@ -409,7 +409,7 @@
 
         <summary>Prompt layout</summary>
 
-        <p id="prompt-layout-status" class="panel-empty">Open to edit block order and static sections.</p>
+        <p id="prompt-layout-status" class="panel-empty">Open to edit section text and slot settings (block order is fixed: system message, then user message).</p>
 
         <ul id="prompt-block-list" class="prompt-block-list"></ul>
 
@@ -509,7 +509,7 @@
         <div class="lorebooks-header-top">
           <div class="lorebooks-header-intro">
             <h2>Lorebooks</h2>
-            <p class="lorebooks-hint">Load a JSON lorebook, create a blank one, or try the demo. Edit entries here; add a lorebook slot in Prompt layout (Main tab) to inject matched text.</p>
+            <p class="lorebooks-hint">Load a JSON lorebook, create a blank one, or try the demo. Edit entries here. Loaded lorebooks reach the model automatically: constant entries go in the system message, keyword-matched entries in the user message.</p>
           </div>
           <div
             id="lorebooks-prompt-warning"

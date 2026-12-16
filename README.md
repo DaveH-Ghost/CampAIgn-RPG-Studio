@@ -166,7 +166,7 @@ Then `uv sync` again (do not commit that uncomment unless you intend to). Engine
 
 - **Plugins** — capability-based plugin host (`plugins/` folder + upload); enable per session; see [`plugins/README.md`](plugins/README.md)
 
-- **Prompt layout** — reorder blocks, slot settings, lorebook injection
+- **Prompt layout** — fixed system/user order; edit section text and slot settings, add plugin slots
 
 - **Settings** — in-memory LLM key/model
 

@@ -120,8 +120,12 @@ async function refreshPromptWarning() {
   try {
     const data = await getPromptBlocks(getActiveAgentId());
     const blocks = data.blocks || [];
+    // 2.0: loaded lorebooks are injected automatically by the fixed
+    // lorebook_constant / lorebook_triggered blocks.
     const hasSlot = blocks.some(
-      (block) => block.type === "slot" && block.name === "lorebook",
+      (block) =>
+        block.type === "slot" &&
+        ["lorebook", "lorebook_constant", "lorebook_triggered"].includes(block.name),
     );
     promptWarningEl.classList.toggle("hidden", hasSlot);
   } catch {

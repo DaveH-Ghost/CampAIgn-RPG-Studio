@@ -585,7 +585,7 @@ function updateStatusLine(data) {
 
 function updateDebugPanelsFromResult(result) {
   if (result.prompt) {
-    setLastPrompt(result.prompt);
+    setLastPrompt(result.prompt_display || result.prompt);
     if (promptDebugEl.open) {
       renderLastPrompt(lastPromptEl, lastPromptEmptyEl);
     }

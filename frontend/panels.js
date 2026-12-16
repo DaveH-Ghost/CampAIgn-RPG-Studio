@@ -172,7 +172,7 @@ export function bindPromptDebug(detailsEl, promptEl, emptyEl, fetchPromptFn) {
     try {
       const data = await fetchPromptFn();
       if (data.ok && data.prompt) {
-        setLastPrompt(data.prompt);
+        setLastPrompt(data.prompt_display || data.prompt);
       }
       renderLastPrompt(promptEl, emptyEl);
     } catch {

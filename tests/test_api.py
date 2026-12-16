@@ -512,17 +512,43 @@ def test_get_prompt_blocks_default(client):
     assert data["blocks"][0]["type"] == "slot"
 
 
-def test_put_prompt_blocks_reorder(client):
+def test_put_prompt_blocks_order_is_fixed(client):
     base = client.get("/api/prompt-blocks").json()
-    blocks = list(base["blocks"])
+    names = [b["name"] for b in base["blocks"]]
+    roles = [b["role"] for b in base["blocks"]]
+    assert roles == sorted(roles)  # "system" blocks, then "user" blocks
+    assert names[-1] == "passive_vision"
+    blocks = list(reversed(base["blocks"]))
     blocks.insert(0, {"type": "text", "content": "API START\n"})
     put = client.put("/api/prompt-blocks", json={"blocks": blocks})
     assert put.status_code == 200
-    assert put.json()["ok"] is True
-    assert put.json()["uses_default"] is False
+    data = put.json()
+    assert data["ok"] is True
+    # Old-style custom order / text blocks are ignored: still the default layout.
+    assert data["uses_default"] is True
+    assert [b["name"] for b in data["blocks"]] == names
 
-    prompt = client.get("/api/prompt").json()["prompt"]
-    assert prompt.startswith("API START")
+    prompt = client.get("/api/prompt").json()
+    assert "API START" not in prompt["prompt"]
+    roles = [m["role"] for m in prompt["prompt_messages"]]
+    assert roles == ["system", "user"]
+    assert "=== SYSTEM MESSAGE ===" in prompt["prompt_display"]
+    assert "=== USER MESSAGE ===" in prompt["prompt_display"]
+
+
+def test_put_prompt_blocks_section_edit_kept(client):
+    # Relative (D&D) mode swaps in its own rules / format text; edit in full mode.
+    client.put("/api/coordinate-mode", json={"mode": "full"})
+    base = client.get("/api/prompt-blocks").json()["blocks"]
+    blocks = [
+        {**b, "content": "EDITED FORMAT"} if b.get("name") == "output_format" else b for b in base
+    ]
+    data = client.put("/api/prompt-blocks", json={"blocks": blocks}).json()
+    assert data["ok"] is True
+    assert data["uses_default"] is False
+    system = client.get("/api/prompt").json()["prompt_messages"][0]
+    assert system["role"] == "system"
+    assert "EDITED FORMAT" in system["content"]
 
 
 def test_put_prompt_blocks_invalid(client):
@@ -561,8 +587,9 @@ def test_get_prompt_block_catalog(client):
     data = response.json()
     assert data["ok"] is True
     types = {entry["type"] for entry in data["block_types"]}
-    assert types == {"slot", "plugin_slot", "text", "section"}
+    assert types == {"plugin_slot"}
     assert "character" in data["slot_settings"]
+    assert data["fixed_layout"]["user"][-1] == "passive_vision"
     plugin_entry = next(item for item in data["block_types"] if item["type"] == "plugin_slot")
     plugin_names = {opt["name"] for opt in plugin_entry["options"]}
     assert "inventory" not in plugin_names
@@ -685,7 +712,8 @@ def test_create_agent_with_affinity_2_memory(client):
 def test_preview_prompt_blocks_character_options(client):
     base = client.get("/api/prompt-blocks").json()["blocks"]
     blocks = list(base)
-    blocks[0] = {
+    index = next(i for i, b in enumerate(blocks) if b.get("name") == "character")
+    blocks[index] = {
         "type": "slot",
         "name": "character",
         "options": {
@@ -698,7 +726,7 @@ def test_preview_prompt_blocks_character_options(client):
     assert response.status_code == 200
     data = response.json()
     assert data["ok"] is True
-    preview = data["blocks"][0]["preview"]
+    preview = next(b for b in data["blocks"] if b["name"] == "character")["preview"]
     assert preview.startswith("You are ")
     assert "Your personality:" not in preview
 
@@ -1389,25 +1417,27 @@ def test_lorebook_scan_config_api(client):
     assert by_id["passive_vision"]["enabled"] is True
 
 
-def test_prompt_preview_includes_lorebook_slot(client):
+def test_prompt_preview_includes_lorebook_blocks(client):
+    base = client.get("/api/prompt-blocks").json()["blocks"]
+    empty = next(b for b in base if b.get("name") == "lorebook_constant")
+    assert empty["role"] == "system"
+    assert empty.get("preview", "") == ""
+    assert "World info" not in client.get("/api/prompt").json()["prompt"]
+
     client.post(
         "/api/lorebooks/upload",
         files={"file": ("world.lorebook.json", _LOREBOOK_JSON, "application/json")},
     )
-    book_id = client.get("/api/lorebooks").json()["lorebooks"][0]["id"]
     base = client.get("/api/prompt-blocks").json()["blocks"]
-    blocks = list(base)
-    blocks.insert(
-        1,
-        {
-            "type": "slot",
-            "name": "lorebook",
-            "options": {"lorebook_id": book_id},
-        },
-    )
-    preview = client.post("/api/prompt-blocks/preview", json={"blocks": blocks}).json()
-    lore_block = next(b for b in preview["blocks"] if b.get("name") == "lorebook")
+    preview = client.post("/api/prompt-blocks/preview", json={"blocks": base}).json()
+    lore_block = next(b for b in preview["blocks"] if b.get("name") == "lorebook_constant")
     assert "World info:" in lore_block.get("preview", "")
+    # Constant entry lands once, in the system message.
+    data = client.get("/api/prompt").json()
+    system, user = data["prompt_messages"]
+    assert "The Midway is a megastructure." in system["content"]
+    assert "The Midway is a megastructure." not in user["content"]
+    assert data["prompt"].count("The Midway is a megastructure.") == 1
 
 
 def _create_player_agent(_client, name="Tester"):
