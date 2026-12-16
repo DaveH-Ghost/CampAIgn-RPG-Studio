@@ -1089,12 +1089,16 @@ function openCreateAgentModal(x, y) {
       privateDataField(),
     ];
 
+    // Field names are unique per module: several modules share flags (e.g.
+    // memory-budget, memory-summary-*) with different defaults, and duplicate
+    // form names would make the browser return an empty value.
+    const memoryFieldName = (mod, opt) => `memory_${mod.id}_${memoryOptionFieldName(opt.flag)}`;
     const memoryOptionFields = [];
     for (const mod of catalog.modules) {
       for (const opt of mod.options || []) {
         const placeholder = opt.max != null ? `${opt.min}–${opt.max}` : `${opt.min}+`;
         memoryOptionFields.push({
-          name: memoryOptionFieldName(opt.flag),
+          name: memoryFieldName(mod, opt),
           label: opt.label,
           type: "number",
           value: String(opt.default),
@@ -1111,8 +1115,8 @@ function openCreateAgentModal(x, y) {
       const selectedModule = catalog.modules.find((mod) => mod.id === data.memoryModule);
       const memoryOptions = {};
       for (const opt of selectedModule?.options || []) {
-        const key = memoryOptionFieldName(opt.flag);
-        if (data[key]) memoryOptions[key] = data[key];
+        const value = data[memoryFieldName(selectedModule, opt)];
+        if (value) memoryOptions[memoryOptionFieldName(opt.flag)] = value;
       }
       const line = buildCreateAgent({
         name: data.name,
