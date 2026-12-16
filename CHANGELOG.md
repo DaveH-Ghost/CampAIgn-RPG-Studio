@@ -8,6 +8,10 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 **Requires:** `campaign-rpg-engine>=1.7.6`
 
+### Development
+
+- Studio now installs `campaign-rpg-engine` from the sibling local checkout `../CampAIgn-RPG-Engine` as an editable dependency (`[tool.uv.sources]` in `pyproject.toml`), so engine changes on the `2.0_beta_dev` branch are picked up without publishing to PyPI. This makes Studio depend on that sibling folder existing next to it. **Revert to the PyPI pin before a release** (re-comment the `[tool.uv.sources]` block and run `uv sync`).
+
 ### Fixes
 
 - Hotfix for an `IndentationError` in `backend/app.py` introduced in 1.7.7 (the `--reload` block in `main()` lost its indentation), which stopped Studio from starting. No other changes.
