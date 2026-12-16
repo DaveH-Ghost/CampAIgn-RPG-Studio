@@ -5,6 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from campaign_rpg_engine import (
+    AFFINITY2_DEFAULT_CHAR_BUDGET,
+    AFFINITY2_DEFAULT_MAX_SUMMARY_CHARS,
+    AFFINITY2_DEFAULT_SUMMARY_TAIL,
+    AFFINITY2_DISPLAY_NAME,
     DEFAULT_CHAR_BUDGET,
     DEFAULT_MAX_SUMMARY_CHARS,
     DEFAULT_SUMMARY_INTERVAL,
@@ -42,7 +46,11 @@ def _option(
     return data
 
 
-def _summary_options() -> list[dict[str, Any]]:
+def _summary_options(
+    *,
+    max_chars_default: int = DEFAULT_MAX_SUMMARY_CHARS,
+    tail_default: int = DEFAULT_SUMMARY_TAIL,
+) -> list[dict[str, Any]]:
     return [
         _option(
             "memory-summary-interval",
@@ -53,14 +61,14 @@ def _summary_options() -> list[dict[str, Any]]:
         _option(
             "memory-summary-max",
             "Max summary chars",
-            default=DEFAULT_MAX_SUMMARY_CHARS,
+            default=max_chars_default,
             minimum=MIN_MAX_SUMMARY_CHARS,
             maximum=MAX_MAX_SUMMARY_CHARS,
         ),
         _option(
             "memory-summary-tail",
             "Detail tail after summary",
-            default=DEFAULT_SUMMARY_TAIL,
+            default=tail_default,
             minimum=MIN_SUMMARY_TAIL,
         ),
     ]
@@ -129,6 +137,31 @@ def get_memory_modules_catalog() -> dict[str, Any]:
                         "affinity deltas from the same turn window as the chronicle"
                     ),
                     "options": _summary_options(),
+                }
+            )
+        elif module_id == "affinity_2":
+            modules.append(
+                {
+                    "id": module_id,
+                    "label": AFFINITY2_DISPLAY_NAME,
+                    "description": (
+                        "Affinity with relationship lines only for agents you know, updates "
+                        "only for agents who interacted with you, merged relationship "
+                        "summaries, and detail capped by a character budget"
+                    ),
+                    "options": [
+                        _option(
+                            "memory-budget",
+                            "Detail character budget",
+                            default=AFFINITY2_DEFAULT_CHAR_BUDGET,
+                            minimum=MIN_CHAR_BUDGET,
+                            maximum=MAX_CHAR_BUDGET,
+                        ),
+                        *_summary_options(
+                            max_chars_default=AFFINITY2_DEFAULT_MAX_SUMMARY_CHARS,
+                            tail_default=AFFINITY2_DEFAULT_SUMMARY_TAIL,
+                        ),
+                    ],
                 }
             )
 

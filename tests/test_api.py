@@ -580,7 +580,7 @@ def test_get_memory_modules(client):
     assert data["ok"] is True
     assert data["default_id"] == "recent_turns"
     ids = {mod["id"] for mod in data["modules"]}
-    assert ids == {"recent_turns", "salient_turns", "rolling_summary", "affinity"}
+    assert ids == {"recent_turns", "salient_turns", "rolling_summary", "affinity", "affinity_2"}
     salient = next(m for m in data["modules"] if m["id"] == "salient_turns")
     assert salient["options"][0]["flag"] == "memory-budget"
     recent = next(m for m in data["modules"] if m["id"] == "recent_turns")
@@ -594,6 +594,18 @@ def test_get_memory_modules(client):
         "memory-summary-max",
         "memory-summary-tail",
     }
+    affinity_2 = next(m for m in data["modules"] if m["id"] == "affinity_2")
+    assert affinity_2["label"] == "Affinity 2.0"
+    options = {opt["flag"]: opt for opt in affinity_2["options"]}
+    assert set(options) == {
+        "memory-budget",
+        "memory-summary-interval",
+        "memory-summary-max",
+        "memory-summary-tail",
+    }
+    assert options["memory-budget"]["default"] == 3000
+    assert options["memory-summary-max"]["default"] == 4000
+    assert options["memory-summary-tail"]["default"] == 2
 
 
 def test_create_agent_with_recent_turns_memory_window(client):
@@ -625,6 +637,24 @@ def test_create_agent_with_salient_memory(client):
     )
     agent = next(a for a in client.get("/api/state").json()["agents"] if a["name"] == "Scribe")
     assert agent["memory_module"] == "salient_turns"
+
+
+def test_create_agent_with_affinity_2_memory(client):
+    created = create_agent(
+        name="Grixa",
+        position=(3, 1),
+        passive_description="A goblin.",
+        description="Chatty goblin.",
+        personality="You are a prideful goblin.",
+        memory_module="affinity_2",
+        memory_budget=1500,
+        memory_summary_interval=5,
+    )
+    assert created.memory.module_id == "affinity_2"
+    assert created.memory.module.char_budget == 1500
+    assert created.memory.module.summary_interval == 5
+    agent = next(a for a in client.get("/api/state").json()["agents"] if a["name"] == "Grixa")
+    assert agent["memory_module"] == "affinity_2"
 
 
 def test_preview_prompt_blocks_character_options(client):
