@@ -160,8 +160,9 @@ def test_player_turn_assist_lists_carried_item_verbs(client):
 def test_get_state_includes_vision_units(client):
     response = client.get("/api/state")
     data = response.json()
-    assert data.get("vision_units") == ""
-    assert data.get("vision_units_per_tile") is None
+    # Fresh sessions default to D&D-style units (5 ft per tile).
+    assert data.get("vision_units") == "ft"
+    assert data.get("vision_units_per_tile") == 5
 
 
 def test_put_vision_units(client):
@@ -188,7 +189,31 @@ def test_put_vision_units_rejects_invalid_units(client):
 def test_get_state_includes_coordinate_mode(client):
     response = client.get("/api/state")
     data = response.json()
-    assert data.get("coordinate_mode") == "full"
+    # Fresh sessions default to relative (D&D-style) prompts.
+    assert data.get("coordinate_mode") == "relative"
+
+
+def test_put_coordinate_mode_full_switches_back_to_coordinates(client):
+    response = client.put("/api/coordinate-mode", json={"mode": "full"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["ok"] is True
+    assert data["coordinate_mode"] == "full"
+    assert data["snapshot"]["coordinate_mode"] == "full"
+    blocks = client.get("/api/prompt-blocks").json()["blocks"]
+    grid = next(b for b in blocks if b.get("name") == "grid_description")
+    assert "northwest" in grid["preview"]
+
+
+def test_put_vision_units_can_clear_units(client):
+    response = client.put(
+        "/api/vision-units",
+        json={"units": "", "units_per_tile": None},
+    )
+    data = response.json()
+    assert data["ok"] is True
+    assert data["vision_units"] == ""
+    assert data["vision_units_per_tile"] is None
 
 
 def test_put_coordinate_mode_relative_sets_dnd_defaults(client):
