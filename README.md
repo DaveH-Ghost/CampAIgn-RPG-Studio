@@ -212,7 +212,10 @@ HTTP integration tests via FastAPI `TestClient` (mocked LLM — no API key requi
 | `OPENROUTER_MODEL` | No | Default: `deepseek/deepseek-v4-flash` |
 | `FEATHERLESS_API_KEY` | Alt for **Run turn** | Featherless API key when `LLM_PROVIDER=featherless` |
 | `FEATHERLESS_MODEL` | No | Default: `deepseek-ai/DeepSeek-V4-Flash` |
-| `LLM_PROVIDER` | No | `openrouter` (default) or `featherless` |
+| `LLM_PROVIDER` | No | `openrouter` (default), `featherless`, or `local` (`ollama` is an alias) |
+| `LOCAL_LLM_BASE_URL` | No | Local OpenAI-compatible server when `LLM_PROVIDER=local`; default: `http://localhost:11434/v1` |
+| `LOCAL_LLM_API_KEY` | No | Optional for the local provider (Ollama ignores it) |
+| `LOCAL_LLM_MODEL` | For local | Model name on your local server (e.g. `qwen2.5:7b`) when `LLM_PROVIDER=local` |
 | `CAMPAIGN_STUDIO_HOST` | No | Bind address; default `127.0.0.1`. Use `0.0.0.0` for remote players |
 | `CAMPAIGN_STUDIO_PORT` | No | Bind port; default `8765` |
 | `CAMPAIGN_STUDIO_PUBLIC_URL` | No | Public origin for player join links (e.g. `https://your.domain`) |

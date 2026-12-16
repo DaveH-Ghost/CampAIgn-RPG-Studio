@@ -60,17 +60,28 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
 
   function syncProviderHints(provider, defaults) {
     const isFeatherless = provider === "featherless";
+    const isLocal = provider === "local";
     if (apiKeyLabel) {
-      apiKeyLabel.textContent = isFeatherless ? "Featherless API key" : "OpenRouter API key";
+      apiKeyLabel.textContent = isLocal
+        ? "Local API key (optional)"
+        : isFeatherless
+          ? "Featherless API key"
+          : "OpenRouter API key";
     }
     if (apiKeyInput) {
-      apiKeyInput.placeholder = isFeatherless ? "featherless key" : "sk-or-...";
+      apiKeyInput.placeholder = isLocal
+        ? "optional (Ollama ignores it)"
+        : isFeatherless
+          ? "featherless key"
+          : "sk-or-...";
     }
     if (modelInput) {
       const d = defaults || settingsDefaults;
-      modelInput.placeholder = isFeatherless
-        ? d?.featherless_model || DEEPSEEK_V4_FLASH.featherless
-        : d?.openrouter_model || DEEPSEEK_V4_FLASH.openrouter;
+      modelInput.placeholder = isLocal
+        ? "local model name, e.g. qwen2.5:7b"
+        : isFeatherless
+          ? d?.featherless_model || DEEPSEEK_V4_FLASH.featherless
+          : d?.openrouter_model || DEEPSEEK_V4_FLASH.openrouter;
     }
   }
 
@@ -93,9 +104,12 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
         data.concurrent_llm_calls ?? data.defaults?.concurrent_llm_calls ?? true;
     }
     if (keyStatus) {
-      keyStatus.textContent = data.key_configured
-        ? "API key configured (*****)."
-        : "No API key set in this session.";
+      keyStatus.textContent =
+        data.provider === "local"
+          ? "Local server: base URL comes from LOCAL_LLM_BASE_URL (default http://localhost:11434/v1). API key optional."
+          : data.key_configured
+            ? "API key configured (*****)."
+            : "No API key set in this session.";
     }
     syncProviderHints(data.provider || "openrouter", data.defaults);
   }

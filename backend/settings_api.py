@@ -18,25 +18,39 @@ from campaign_rpg_engine.llm.client import (
     DEFAULT_FEATHERLESS_MODEL,
     DEFAULT_OPENROUTER_MODEL,
     PROVIDER_FEATHERLESS,
+    PROVIDER_LOCAL,
     PROVIDER_OPENROUTER,
     resolve_llm_model,
 )
 
-VALID_PROVIDERS = frozenset({PROVIDER_OPENROUTER, PROVIDER_FEATHERLESS})
+VALID_PROVIDERS = frozenset({PROVIDER_OPENROUTER, PROVIDER_FEATHERLESS, PROVIDER_LOCAL})
+
+_KEY_ENV_BY_PROVIDER = {
+    PROVIDER_OPENROUTER: "OPENROUTER_API_KEY",
+    PROVIDER_FEATHERLESS: "FEATHERLESS_API_KEY",
+    PROVIDER_LOCAL: "LOCAL_LLM_API_KEY",
+}
+_MODEL_ENV_BY_PROVIDER = {
+    PROVIDER_OPENROUTER: "OPENROUTER_MODEL",
+    PROVIDER_FEATHERLESS: "FEATHERLESS_MODEL",
+    PROVIDER_LOCAL: "LOCAL_LLM_MODEL",
+}
 
 
 def get_llm_settings() -> dict[str, Any]:
     provider = get_llm_provider()
-    if provider == PROVIDER_FEATHERLESS:
-        key = os.environ.get("FEATHERLESS_API_KEY", "").strip()
-    else:
-        key = os.environ.get("OPENROUTER_API_KEY", "").strip()
-    model = resolve_llm_model()
+    key = os.environ.get(_KEY_ENV_BY_PROVIDER[provider], "").strip()
+    try:
+        model = resolve_llm_model()
+    except RuntimeError:
+        # Local provider with no LOCAL_LLM_MODEL yet: still let Settings open.
+        model = ""
     return {
         "ok": True,
         "provider": provider,
         "model": model,
-        "key_configured": bool(key),
+        # The local provider works without a key (Ollama ignores it).
+        "key_configured": bool(key) or provider == PROVIDER_LOCAL,
         "max_input_tokens": get_max_input_tokens(),
         "input_warning_percent": get_input_warning_percent(),
         "concurrent_llm_calls": concurrent_llm_calls_enabled(),
@@ -64,13 +78,13 @@ def put_llm_settings(
         if cleaned not in VALID_PROVIDERS:
             return {
                 "ok": False,
-                "message": f"provider must be openrouter or featherless (got {provider!r}).",
+                "message": f"provider must be openrouter, featherless or local (got {provider!r}).",
             }
         os.environ["LLM_PROVIDER"] = cleaned
 
     active = get_llm_provider()
-    key_env = "FEATHERLESS_API_KEY" if active == PROVIDER_FEATHERLESS else "OPENROUTER_API_KEY"
-    model_env = "FEATHERLESS_MODEL" if active == PROVIDER_FEATHERLESS else "OPENROUTER_MODEL"
+    key_env = _KEY_ENV_BY_PROVIDER[active]
+    model_env = _MODEL_ENV_BY_PROVIDER[active]
 
     if api_key is not None:
         cleaned = api_key.strip()

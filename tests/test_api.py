@@ -1052,7 +1052,7 @@ def test_get_llm_settings_never_returns_api_key(client):
     assert "api_key" not in data
     assert "key_configured" in data
     assert "model" in data
-    assert data["provider"] in ("openrouter", "featherless")
+    assert data["provider"] in ("openrouter", "featherless", "local")
     assert data["max_input_tokens"] >= 1
     assert 1 <= data["input_warning_percent"] <= 100
     assert "concurrent_llm_calls" in data
