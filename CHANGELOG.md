@@ -13,6 +13,8 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 - Studio now installs `campaign-rpg-engine` from the sibling local checkout `../CampAIgn-RPG-Engine` as an editable dependency (`[tool.uv.sources]` in `pyproject.toml`), so engine changes on the `2.0_beta_dev` branch are picked up without publishing to PyPI. This makes Studio depend on that sibling folder existing next to it. **Revert to the PyPI pin before a release** (re-comment the `[tool.uv.sources]` block and run `uv sync`).
 - Settings and config understand the engine's new `local` LLM provider (2.0 dev, sibling engine checkout): the Settings provider dropdown has **Local (Ollama / OpenAI-compatible)**, the backend accepts `local` and stores its key/model in `LOCAL_LLM_API_KEY` / `LOCAL_LLM_MODEL`, and the local provider is reported as ready without an API key. `.env.example` and README list `LOCAL_LLM_BASE_URL`, `LOCAL_LLM_API_KEY` and `LOCAL_LLM_MODEL`.
 
+- Settings: new **Structured output** dropdown in the LLM settings (Off (plain JSON mode) / JSON mode / Locked schema (per-turn) / Static schema), backed by the engine's provider-agnostic `LLM_FORCE_JSON` setting. `GET /api/settings/llm` returns `force_json` (canonical mode, also reading the older `LOCAL_LLM_FORCE_JSON` alias) and `force_json_modes`; `PUT` accepts `force_json` and rejects unknown values. In-memory for this session only, like the other LLM settings. Default off.
+
 - The create-agent memory module dropdown lists the engine's new **Affinity 2.0** (`affinity_2`) module with its options: detail character budget (default 3000), summary interval, max summary chars (default 4000) and detail tail (default 2).
 
 ### Fixes

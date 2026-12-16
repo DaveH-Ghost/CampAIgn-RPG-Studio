@@ -10,11 +10,15 @@ from campaign_rpg_engine import (
     DEFAULT_MAX_INPUT_TOKENS,
     concurrent_llm_calls_enabled,
     get_input_warning_percent,
+    get_llm_force_json,
     get_llm_provider,
     get_max_input_tokens,
     set_concurrent_llm_calls,
+    set_llm_force_json,
 )
 from campaign_rpg_engine.llm.client import (
+    FORCE_JSON_MODES,
+    normalize_llm_force_json,
     DEFAULT_FEATHERLESS_MODEL,
     DEFAULT_OPENROUTER_MODEL,
     PROVIDER_FEATHERLESS,
@@ -54,12 +58,15 @@ def get_llm_settings() -> dict[str, Any]:
         "max_input_tokens": get_max_input_tokens(),
         "input_warning_percent": get_input_warning_percent(),
         "concurrent_llm_calls": concurrent_llm_calls_enabled(),
+        "force_json": get_llm_force_json(),
+        "force_json_modes": list(FORCE_JSON_MODES),
         "defaults": {
             "openrouter_model": DEFAULT_OPENROUTER_MODEL,
             "featherless_model": DEFAULT_FEATHERLESS_MODEL,
             "max_input_tokens": DEFAULT_MAX_INPUT_TOKENS,
             "input_warning_percent": DEFAULT_INPUT_WARNING_PERCENT,
             "concurrent_llm_calls": True,
+            "force_json": "off",
         },
     }
 
@@ -72,6 +79,7 @@ def put_llm_settings(
     max_input_tokens: int | None = None,
     input_warning_percent: int | None = None,
     concurrent_llm_calls: bool | None = None,
+    force_json: str | None = None,
 ) -> dict[str, Any]:
     if provider is not None:
         cleaned = provider.strip().lower()
@@ -116,5 +124,16 @@ def put_llm_settings(
 
     if concurrent_llm_calls is not None:
         set_concurrent_llm_calls(bool(concurrent_llm_calls))
+
+    if force_json is not None:
+        if normalize_llm_force_json(force_json) is None:
+            return {
+                "ok": False,
+                "message": (
+                    "force_json must be off, json, json_schema or json_schema_static "
+                    f"(got {force_json!r})."
+                ),
+            }
+        set_llm_force_json(force_json)
 
     return get_llm_settings()

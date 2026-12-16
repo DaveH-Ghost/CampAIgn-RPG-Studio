@@ -23,6 +23,7 @@ export async function putLlmSettings({
   max_input_tokens,
   input_warning_percent,
   concurrent_llm_calls,
+  force_json,
 }) {
   const body = {};
   if (provider !== undefined) body.provider = provider;
@@ -34,6 +35,9 @@ export async function putLlmSettings({
   }
   if (concurrent_llm_calls !== undefined) {
     body.concurrent_llm_calls = concurrent_llm_calls;
+  }
+  if (force_json !== undefined) {
+    body.force_json = force_json;
   }
   const res = await fetch("/api/settings/llm", {
     method: "PUT",

@@ -714,6 +714,20 @@
         <p class="settings-hint">
           Uncheck for one-at-a-time providers (e.g. Featherless Premium + DeepSeek).
         </p>
+        <label class="settings-field">
+          <span>Structured output</span>
+          <select id="settings-force-json">
+            <option value="off">Off (plain JSON mode)</option>
+            <option value="json">JSON mode</option>
+            <option value="json_schema">Locked schema (per-turn)</option>
+            <option value="json_schema_static">Static schema</option>
+          </select>
+        </label>
+        <p class="settings-hint">
+          Locked schema limits each turn to the actions the agent can see are valid.
+          Sent best-effort to local servers and OpenRouter; Featherless stays on JSON mode.
+          Providers are never filtered.
+        </p>
         <button type="button" id="settings-llm-save" class="settings-action-btn">Apply LLM settings</button>
       </section>
 

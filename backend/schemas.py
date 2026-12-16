@@ -80,6 +80,7 @@ class LlmSettingsRequest(BaseModel):
     max_input_tokens: int | None = None
     input_warning_percent: int | None = None
     concurrent_llm_calls: bool | None = None
+    force_json: str | None = None
 
 
 class HostingSettingsRequest(BaseModel):
