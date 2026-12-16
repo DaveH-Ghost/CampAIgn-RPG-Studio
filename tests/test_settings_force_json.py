@@ -26,11 +26,22 @@ def client(monkeypatch):
     return TestClient(create_app())
 
 
-def test_get_defaults_to_off(client):
+def test_get_defaults_to_locked_schema(client):
     data = client.get("/api/settings/llm").json()
-    assert data["force_json"] == "off"
+    assert data["force_json"] == "json_schema"
     assert data["force_json_modes"] == ["off", "json", "json_schema", "json_schema_static"]
-    assert data["defaults"]["force_json"] == "off"
+    assert data["defaults"]["force_json"] == "json_schema"
+
+
+@pytest.mark.parametrize("mode", ["off", "json"])
+def test_explicit_off_or_json_still_plain(client, mode):
+    assert client.put("/api/settings/llm", json={"force_json": mode}).json()["force_json"] == mode
+    assert client.get("/api/settings/llm").json()["force_json"] == mode
+
+
+def test_legacy_alias_off_still_works(client, monkeypatch):
+    monkeypatch.setenv("LOCAL_LLM_FORCE_JSON", "off")
+    assert client.get("/api/settings/llm").json()["force_json"] == "off"
 
 
 @pytest.mark.parametrize("mode", ["json", "json_schema", "json_schema_static", "off"])
@@ -58,7 +69,7 @@ def test_put_rejects_unknown_mode(client):
     data = client.put("/api/settings/llm", json={"force_json": "bogus"}).json()
     assert data["ok"] is False
     assert "force_json" in data["message"]
-    assert client.get("/api/settings/llm").json()["force_json"] == "off"
+    assert client.get("/api/settings/llm").json()["force_json"] == "json_schema"
 
 
 def test_put_without_force_json_leaves_it_alone(client):
@@ -73,11 +84,17 @@ def test_settings_gui_has_structured_output_dropdown():
     for value, label in (
         ("off", "Off (plain JSON mode)"),
         ("json", "JSON mode"),
-        ("json_schema", "Locked schema (per-turn)"),
+        ("json_schema", "Locked schema (per-turn, default)"),
         ("json_schema_static", "Static schema"),
     ):
-        assert 'value="' + value + '">' + label + "</option>" in html
+        plain = 'value="' + value + '">' + label + "</option>"
+        selected = 'value="' + value + '" selected>' + label + "</option>"
+        assert plain in html or selected in html
     js = (ROOT / "frontend" / "settings.js").read_text(encoding="utf-8")
     assert "force_json" in js
+    html_select = html.split('id="settings-force-json"', 1)[1].split("</select>", 1)[0]
+    assert 'value="json_schema" selected' in html_select
+    assert '?? "json_schema"' in js
+    assert 'forceJsonSelect?.value || "json_schema"' in js
     api = (ROOT / "frontend" / "api" / "settings.js").read_text(encoding="utf-8")
     assert "body.force_json = force_json;" in api

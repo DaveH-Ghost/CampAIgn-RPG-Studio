@@ -10,6 +10,8 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 ### Development
 
+- Settings: the **Structured output** dropdown now defaults to **Locked schema (per-turn, default)**, matching the engine's new default (`LLM_FORCE_JSON` unset or blank means `json_schema` instead of `off`). The option is preselected in the dropdown, the API's `defaults.force_json` is `json_schema`, and the frontend fallbacks use `json_schema`. Choosing **Off (plain JSON mode)** or **JSON mode** still switches to plain JSON mode. In-memory for this session only, like the other LLM settings.
+
 - Studio now installs `campaign-rpg-engine` from the sibling local checkout `../CampAIgn-RPG-Engine` as an editable dependency (`[tool.uv.sources]` in `pyproject.toml`), so engine changes on the `2.0_beta_dev` branch are picked up without publishing to PyPI. This makes Studio depend on that sibling folder existing next to it. **Revert to the PyPI pin before a release** (re-comment the `[tool.uv.sources]` block and run `uv sync`).
 - Settings and config understand the engine's new `local` LLM provider (2.0 dev, sibling engine checkout): the Settings provider dropdown has **Local (Ollama / OpenAI-compatible)**, the backend accepts `local` and stores its key/model in `LOCAL_LLM_API_KEY` / `LOCAL_LLM_MODEL`, and the local provider is reported as ready without an API key. `.env.example` and README list `LOCAL_LLM_BASE_URL`, `LOCAL_LLM_API_KEY` and `LOCAL_LLM_MODEL`.
 

@@ -66,7 +66,7 @@ def get_llm_settings() -> dict[str, Any]:
             "max_input_tokens": DEFAULT_MAX_INPUT_TOKENS,
             "input_warning_percent": DEFAULT_INPUT_WARNING_PERCENT,
             "concurrent_llm_calls": True,
-            "force_json": "off",
+            "force_json": "json_schema",
         },
     }
 
