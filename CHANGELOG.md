@@ -10,6 +10,8 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 ### Development
 
+- Settings: new **Reasoning** dropdown in the LLM settings, right below **Structured output** (Provider default / Off / Low / Medium / High / Extra high), backed by the engine's `LLM_REASONING` setting (engine 2.0 dev). Provider default sends nothing and keeps the model's own reasoning behavior; Off turns hidden thinking off on OpenRouter reasoning models such as DeepSeek V4 Flash, which otherwise thinks at high effort. Only sent to OpenRouter; providers are never filtered. `GET /api/settings/llm` returns `reasoning` (canonical mode) and `reasoning_modes`; `PUT` accepts `reasoning` (`none` counts as `off`) and rejects unknown values. In-memory for this session only, like the other LLM settings.
+
 - Prompt layout editor: block order is fixed (engine 2.0 dev) and shown grouped as **System message** and **User message**. The move up/down buttons are gone; section text editing and slot settings work as before, and only plugin slots can be added (they go before passive vision) or removed. Old saved layouts with a custom order still load; the engine ignores the order and logs one line. Loaded lorebooks are now injected automatically (constant entries in the system message, keyword matches in the user message), so the Lorebooks tab no longer asks for a lorebook slot.
 - Prompt debug view and full preview show both messages with **=== SYSTEM MESSAGE ===** / **=== USER MESSAGE ===** headings. `GET /api/prompt` and LLM turn results add `prompt_messages` (role/content list) and `prompt_display`; `prompt` is still the combined text. `/api/prompt-block-catalog` adds `fixed_layout` and `section_defaults` and only lists `plugin_slot` as an addable type.
 

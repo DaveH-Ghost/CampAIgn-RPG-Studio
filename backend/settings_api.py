@@ -12,18 +12,22 @@ from campaign_rpg_engine import (
     get_input_warning_percent,
     get_llm_force_json,
     get_llm_provider,
+    get_llm_reasoning,
     get_max_input_tokens,
     set_concurrent_llm_calls,
     set_llm_force_json,
+    set_llm_reasoning,
 )
 from campaign_rpg_engine.llm.client import (
-    FORCE_JSON_MODES,
-    normalize_llm_force_json,
     DEFAULT_FEATHERLESS_MODEL,
     DEFAULT_OPENROUTER_MODEL,
+    FORCE_JSON_MODES,
     PROVIDER_FEATHERLESS,
     PROVIDER_LOCAL,
     PROVIDER_OPENROUTER,
+    REASONING_MODES,
+    normalize_llm_force_json,
+    normalize_llm_reasoning,
     resolve_llm_model,
 )
 
@@ -60,6 +64,8 @@ def get_llm_settings() -> dict[str, Any]:
         "concurrent_llm_calls": concurrent_llm_calls_enabled(),
         "force_json": get_llm_force_json(),
         "force_json_modes": list(FORCE_JSON_MODES),
+        "reasoning": get_llm_reasoning(),
+        "reasoning_modes": list(REASONING_MODES),
         "defaults": {
             "openrouter_model": DEFAULT_OPENROUTER_MODEL,
             "featherless_model": DEFAULT_FEATHERLESS_MODEL,
@@ -67,6 +73,7 @@ def get_llm_settings() -> dict[str, Any]:
             "input_warning_percent": DEFAULT_INPUT_WARNING_PERCENT,
             "concurrent_llm_calls": True,
             "force_json": "json_schema",
+            "reasoning": "default",
         },
     }
 
@@ -80,6 +87,7 @@ def put_llm_settings(
     input_warning_percent: int | None = None,
     concurrent_llm_calls: bool | None = None,
     force_json: str | None = None,
+    reasoning: str | None = None,
 ) -> dict[str, Any]:
     if provider is not None:
         cleaned = provider.strip().lower()
@@ -135,5 +143,16 @@ def put_llm_settings(
                 ),
             }
         set_llm_force_json(force_json)
+
+    if reasoning is not None:
+        if normalize_llm_reasoning(reasoning) is None:
+            return {
+                "ok": False,
+                "message": (
+                    "reasoning must be default, off, low, medium, high or xhigh "
+                    f"(got {reasoning!r})."
+                ),
+            }
+        set_llm_reasoning(reasoning)
 
     return get_llm_settings()

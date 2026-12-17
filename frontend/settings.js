@@ -43,6 +43,7 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
   const warningPercentInput = document.getElementById("settings-input-warning-percent");
   const concurrentLlmInput = document.getElementById("settings-concurrent-llm");
   const forceJsonSelect = document.getElementById("settings-force-json");
+  const reasoningSelect = document.getElementById("settings-reasoning");
   const llmSaveBtn = document.getElementById("settings-llm-save");
   const seatTtlInput = document.getElementById("settings-seat-ttl-hours");
   const seatTtlHint = document.getElementById("settings-seat-ttl-hint");
@@ -106,6 +107,9 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
     }
     if (forceJsonSelect) {
       forceJsonSelect.value = data.force_json ?? data.defaults?.force_json ?? "json_schema";
+    }
+    if (reasoningSelect) {
+      reasoningSelect.value = data.reasoning ?? data.defaults?.reasoning ?? "default";
     }
     if (keyStatus) {
       keyStatus.textContent =
@@ -178,6 +182,7 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
         input_warning_percent: Number(warningPercentInput?.value || 90),
         concurrent_llm_calls: concurrentLlmInput ? concurrentLlmInput.checked : true,
         force_json: forceJsonSelect?.value || "json_schema",
+        reasoning: reasoningSelect?.value || "default",
       };
       const key = apiKeyInput?.value?.trim();
       if (key) payload.api_key = key;

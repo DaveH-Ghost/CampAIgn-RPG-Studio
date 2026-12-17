@@ -728,6 +728,22 @@
           Sent best-effort to local servers and OpenRouter; Featherless stays on JSON mode.
           Providers are never filtered.
         </p>
+        <label class="settings-field">
+          <span>Reasoning</span>
+          <select id="settings-reasoning">
+            <option value="default" selected>Provider default</option>
+            <option value="off">Off</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="xhigh">Extra high</option>
+          </select>
+        </label>
+        <p class="settings-hint">
+          Hidden thinking tokens on OpenRouter reasoning models (e.g. DeepSeek V4 Flash, which thinks at high effort by default).
+          Off turns thinking off. Only sent to OpenRouter; Featherless and local servers ignore it.
+          Providers are never filtered.
+        </p>
         <button type="button" id="settings-llm-save" class="settings-action-btn">Apply LLM settings</button>
       </section>
 

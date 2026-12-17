@@ -81,6 +81,7 @@ class LlmSettingsRequest(BaseModel):
     input_warning_percent: int | None = None
     concurrent_llm_calls: bool | None = None
     force_json: str | None = None
+    reasoning: str | None = None
 
 
 class HostingSettingsRequest(BaseModel):
