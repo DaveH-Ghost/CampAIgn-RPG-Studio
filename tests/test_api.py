@@ -660,6 +660,15 @@ def test_get_memory_modules(client):
     assert options["memory-summary-tail"]["default"] == 2
 
 
+def test_memory_modules_hide_older_modules_from_create_dropdown(client):
+    data = client.get("/api/memory-modules").json()
+    hidden = {mod["id"] for mod in data["modules"] if mod["hidden"]}
+    shown = {mod["id"] for mod in data["modules"] if not mod["hidden"]}
+    assert hidden == {"salient_turns", "rolling_summary", "affinity"}
+    assert shown == {"recent_turns", "affinity_2"}
+    assert data["default_id"] in shown
+
+
 def test_create_agent_with_recent_turns_memory_window(client):
     agent = create_agent(
         name="Watcher",

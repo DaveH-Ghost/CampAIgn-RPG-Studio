@@ -1026,6 +1026,9 @@ function openCreateAgentModal(x, y) {
       showToast(String(err.message || err), true);
       return;
     }
+    // Older memory modules stay loadable for existing agents and saves, but are
+    // not offered when creating a new agent (catalog marks them hidden).
+    const selectableModules = catalog.modules.filter((mod) => !mod.hidden);
 
     const fields = [
       { name: "name", label: "Name", value: "New Agent", required: true, group: "basic" },
@@ -1042,7 +1045,7 @@ function openCreateAgentModal(x, y) {
         label: "Memory module",
         type: "select",
         value: catalog.default_id,
-        options: catalog.modules.map((mod) => ({
+        options: selectableModules.map((mod) => ({
           value: mod.id,
           label: mod.label || mod.id,
         })),
@@ -1094,7 +1097,7 @@ function openCreateAgentModal(x, y) {
     // form names would make the browser return an empty value.
     const memoryFieldName = (mod, opt) => `memory_${mod.id}_${memoryOptionFieldName(opt.flag)}`;
     const memoryOptionFields = [];
-    for (const mod of catalog.modules) {
+    for (const mod of selectableModules) {
       for (const opt of mod.options || []) {
         const placeholder = opt.max != null ? `${opt.min}–${opt.max}` : `${opt.min}+`;
         memoryOptionFields.push({
@@ -1112,7 +1115,7 @@ function openCreateAgentModal(x, y) {
     fields.splice(memoryIndex, 0, ...memoryOptionFields);
 
     openModal("Create agent", fields, async (data) => {
-      const selectedModule = catalog.modules.find((mod) => mod.id === data.memoryModule);
+      const selectedModule = selectableModules.find((mod) => mod.id === data.memoryModule);
       const memoryOptions = {};
       for (const opt of selectedModule?.options || []) {
         const value = data[memoryFieldName(selectedModule, opt)];

@@ -26,6 +26,11 @@ from campaign_rpg_engine import (
     loaded_module_ids,
 )
 
+# Older modules kept loadable (old saves, and Affinity 2.0 builds on their code)
+# but hidden from the create-agent dropdown. Recent turns (cheap, for mooks) and
+# Affinity 2.0 (named NPCs) are the two offered choices.
+HIDDEN_MEMORY_MODULE_IDS = frozenset({"salient_turns", "rolling_summary", "affinity"})
+
 
 def _option(
     flag: str,
@@ -84,7 +89,8 @@ def get_memory_modules_catalog() -> dict[str, Any]:
                     "id": module_id,
                     "label": "Recent turns",
                     "description": (
-                        "Last N own turns plus witnessed other-agent actions (engine default)"
+                        "Up to the last N own turns plus witnessed other-agent actions; "
+                        "when full it trims to about two thirds of N at once (engine default)"
                     ),
                     "options": [
                         _option(
@@ -147,7 +153,7 @@ def get_memory_modules_catalog() -> dict[str, Any]:
                     "description": (
                         "Affinity with relationship lines only for agents you know, updates "
                         "only for agents who interacted with you, merged relationship "
-                        "summaries, and detail capped by a character budget"
+                        "summaries, and detail capped by a character budget (trimmed in batches)"
                     ),
                     "options": [
                         _option(
@@ -164,6 +170,9 @@ def get_memory_modules_catalog() -> dict[str, Any]:
                     ],
                 }
             )
+
+    for module in modules:
+        module["hidden"] = module["id"] in HIDDEN_MEMORY_MODULE_IDS
 
     return {
         "ok": True,
