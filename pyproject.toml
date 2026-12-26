@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 dependencies = [
-    "campaign-rpg-engine>=1.7.6",
+    "campaign-rpg-engine>=2.0.0",
     "fastapi>=0.115.0",
     "python-multipart>=0.0.9",
     "uvicorn[standard]>=0.32.0",
@@ -37,10 +37,10 @@ packages = ["backend"]
 [tool.uv]
 package = true
 
-# 2.0 dev: use the sibling local engine checkout (editable).
-# Release builds install campaign-rpg-engine from PyPI: re-comment the two lines below before a release.
-[tool.uv.sources]
-campaign-rpg-engine = { path = "../CampAIgn-RPG-Engine", editable = true }
+# Engine development: to use a sibling local engine checkout (editable) instead of PyPI,
+# uncomment the two lines below, then run `uv sync`. Re-comment them before a release.
+# [tool.uv.sources]
+# campaign-rpg-engine = { path = "../CampAIgn-RPG-Engine", editable = true }
 
 [tool.ruff]
 line-length = 100
