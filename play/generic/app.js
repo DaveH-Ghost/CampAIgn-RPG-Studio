@@ -1,18 +1,18 @@
 /**
- * /play/generic — player-scoped grid client (Studio 1.7.7).
+ * /play/generic — player-scoped grid client (Studio 2.0.0).
  */
 
-import { hasAppearance, resolveAppearanceUrl } from "/static/appearance.js?v=1.7.7";
-import { CELL_SIZE, initGridViewport, maybeCenterGrid } from "/static/gridViewport.js?v=1.7.7";
-import { asArray, isMultiTileObject, objectFootprintSize, objectOccupiesTile } from "/static/snapshot.js?v=1.7.7";
+import { hasAppearance, resolveAppearanceUrl } from "/static/appearance.js?v=2.0.0";
+import { CELL_SIZE, initGridViewport, maybeCenterGrid } from "/static/gridViewport.js?v=2.0.0";
+import { asArray, isMultiTileObject, objectFootprintSize, objectOccupiesTile } from "/static/snapshot.js?v=2.0.0";
 import {
   buildPlayTurn,
   clearSeatToken,
   fetchPlayerView,
   loadSeatToken,
   postPlayerTurn,
-} from "/play/generic/assets/api.js?v=1.7.7";
-import { renderSceneDecorations } from "/play/generic/assets/decorations.js?v=1.7.7";
+} from "/play/generic/assets/api.js?v=2.0.0";
+import { renderSceneDecorations } from "/play/generic/assets/decorations.js?v=2.0.0";
 
 const statusEl = document.getElementById("play-status");
 const subtitleEl = document.getElementById("play-subtitle");

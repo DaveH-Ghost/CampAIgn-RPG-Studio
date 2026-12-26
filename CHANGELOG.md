@@ -6,9 +6,72 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 ## Unreleased
 
-**Requires:** `campaign-rpg-engine>=1.7.6`
+Nothing yet.
 
-### Development
+---
+
+## 2.0.0
+
+**Requires:** `campaign-rpg-engine>=2.0.0` (from PyPI)
+
+**Purpose:** Studio for engine 2.0: settings for structured output, reasoning and the request time limit; the fixed system/user prompt; Affinity 2.0 for named NPCs; local model support; plugins that add their prompt text automatically; and a fix for 1.7.7 not starting.
+
+### Upgrading from 1.7
+
+| What changed | Before (1.7) | Now (2.0) | To get the old behavior |
+|---|---|---|---|
+| Studio starts | 1.7.7 crashed on start (`IndentationError` in `backend/app.py`) | Starts normally | — |
+| Engine | `campaign-rpg-engine>=1.7.6` | `>=2.0.0` from PyPI | — |
+| Prompt layout | Blocks could be reordered; plugin and lorebook slots added by hand | Fixed system/user order; enabled plugins and loaded lorebooks reach the prompt automatically | Old layouts still load (order ignored) |
+| Plugin prompt sections | GM added `plugin_slot` blocks after enabling a plugin | Enabling a plugin adds them; disabling removes them | Remove a section in Prompt layout |
+| Structured output | Plain JSON mode | **Automatic**: JSON mode for OpenRouter / Featherless, locked schema for local | Settings → Structured output, or `LLM_FORCE_JSON` |
+| Hung AI requests | Could freeze a turn for 10+ minutes | Cancelled after 90 s (300 s local) with a clear error | `LLM_REQUEST_TIMEOUT=0` |
+| Memory dropdown | All five modules | **Recent turns** and **Affinity 2.0**; the other three are hidden but still run for existing agents and saves | — |
+| RPG stats | `CON STR DEX WIS INT CHM` | `STR DEX CON INT WIS CHA` | Old `CHM` values, actions and items are read as `CHA` |
+
+### LLM settings
+
+- **Structured output** dropdown (Automatic (default) / Off / JSON mode / Locked schema / Static schema), backed by the engine's `LLM_FORCE_JSON`.
+- **Reasoning** dropdown (Provider default / Off / Low / Medium / High / Extra high), backed by `LLM_REASONING`; only sent to OpenRouter, and providers are never filtered.
+- AI requests time out (engine `LLM_REQUEST_TIMEOUT`), showing a "did not answer within 90 seconds" turn error instead of freezing.
+- **Local (Ollama / OpenAI-compatible)** provider: `LOCAL_LLM_BASE_URL`, `LOCAL_LLM_API_KEY`, `LOCAL_LLM_MODEL`.
+- OpenRouter turns send an `x-session-id` header (from the engine) so a game keeps one provider and its prompt cache.
+- README lists `LLM_FORCE_JSON`, `LLM_REQUEST_TIMEOUT` and `LLM_REASONING`.
+
+### Prompt
+
+- Prompt layout editor shows the fixed **System message** / **User message** groups; section text and slot settings stay editable. Prompt debug and preview show both messages.
+- Loaded lorebooks are always in the prompt: always-on entries in the system message, keyword matches ("World info (relevant now)") in the user message.
+- Enabling a plugin adds its prompt sections just before passive vision; disabling removes them; resetting the layout keeps them; loading a save adds any that are missing (pre-2.0 saves). Enable/disable responses report `prompt_slots_added` / `prompt_slots_removed`.
+
+### Memory
+
+- Create agent offers **Recent turns** (default; simple enemies) and **Affinity 2.0** (`affinity_2`, named NPCs) with its options; descriptions explain how each trims memory. Affinity 2.0's max summary length defaults to 2000.
+- `GET /api/memory-modules` lists every module with `hidden: true/false`.
+
+### RPG plugin
+
+- Ability scores use D&D names and order (`STR DEX CON INT WIS CHA`); the old `CHM` is still read everywhere (sheets, `skill_check` stat, weapon/armor stats, item requirements).
+- The abilities and skills prompt text is one line each instead of one line per stat.
+- Plugin README explains how plugin text reaches the AI; combat panel and lorebook hints updated.
+- A dropped item can always be picked up again (items granted from a template or the GM panel had no `pick_up` action once dropped).
+- The inventory prompt's give example uses `agent_* obj_*` placeholders instead of made-up ids.
+- Played live with DeepSeek V4.1 Flash on OpenRouter: a 14-turn standoff (the goblin surrendered and dropped his sword) and a 10-turn fight (hits, misses, HP and AC math correct; the downed goblin left initiative and combat ended), with no failed turns.
+
+### Fixes
+
+- 1.7.7 did not start (`IndentationError` in `backend/app.py`).
+- Create-agent memory options are read per module, so options shared by several modules are no longer dropped.
+
+### Housekeeping
+
+- Studio installs the engine from PyPI again; uncomment `[tool.uv.sources]` in `pyproject.toml` to develop against a sibling engine checkout.
+- `ruff check` / `ruff format` and Biome are clean, so CI passes.
+
+### Development notes
+
+Written in order during 2.0 development (newest first). Later entries replace earlier ones (for example the structured-output default went off → locked schema → Automatic, and Studio used the sibling engine checkout until the 2.0.0 PyPI release). The sections above describe the final state.
+
 
 - Settings: **Structured output** has a new default, **Automatic (default)**, matching the engine's new `auto` mode: JSON mode for OpenRouter and Featherless, the locked schema for local servers (in DeepSeek tests on OpenRouter the locked schema caused cut-off replies and cost extra prompt tokens). **Locked schema (per-turn)** is still available. `GET /api/settings/llm` returns the setting as chosen (`auto` included) and `defaults.force_json` is `auto`; `PUT` accepts `auto`. Saving settings keeps Automatic, so switching provider later picks the right mode.
 - AI requests now time out (engine `LLM_REQUEST_TIMEOUT`: 90 s, 300 s for local), so a hung provider shows a "did not answer within 90 seconds" turn error instead of freezing the game for 10+ minutes.
@@ -32,7 +95,8 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 - The create-agent memory module dropdown lists the engine's new **Affinity 2.0** (`affinity_2`) module with its options: detail character budget (default 3000), summary interval, max summary chars (default 4000) and detail tail (default 2).
 
-### Fixes
+Fixes during development:
+
 
 - Create-agent memory options are now read from per-module form fields. Modules that share a flag (`memory-summary-*` on Rolling summary / Affinity / Affinity 2.0, `memory-budget` on Salient turns / Affinity 2.0) produced duplicate form names, so the browser returned an empty value and the option was silently dropped.
 - Hotfix for an `IndentationError` in `backend/app.py` introduced in 1.7.7 (the `--reload` block in `main()` lost its indentation), which stopped Studio from starting. No other changes.

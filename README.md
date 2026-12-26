@@ -2,7 +2,7 @@
 
 
 
-**CampAIgn RPG Studio 1.7.7** — GM host for [CampAIgn-RPG-Engine](https://github.com/DaveH-Ghost/CampAIgn-RPG-Engine) (`campaign-rpg-engine>=1.7.6`). Owns the world/session for authoring and play; players join via `/play/generic/` with a short-lived seat link.
+**CampAIgn RPG Studio 2.0.0** — GM host for [CampAIgn-RPG-Engine](https://github.com/DaveH-Ghost/CampAIgn-RPG-Engine) (`campaign-rpg-engine>=2.0.0`). Owns the world/session for authoring and play; players join via `/play/generic/` with a short-lived seat link.
 
 
 
@@ -117,7 +117,7 @@ How Studio and the engine fit together (for contributors): [`docs/design/`](docs
 
 - Clone this repo from GitHub (Studio is not on PyPI)
 
-- Python package [`campaign-rpg-engine`](https://pypi.org/project/campaign-rpg-engine/) from PyPI (`>=1.7.6`) — installed by `uv sync`
+- Python package [`campaign-rpg-engine`](https://pypi.org/project/campaign-rpg-engine/) from PyPI (`>=2.0.0`) — installed by `uv sync`
 
 - **OpenRouter API key** for LLM turns (area edits work without it)
 
@@ -166,7 +166,7 @@ Then `uv sync` again (do not commit that uncomment unless you intend to). Engine
 
 - **Plugins** — capability-based plugin host (`plugins/` folder + upload); enable per session; see [`plugins/README.md`](plugins/README.md)
 
-- **Prompt layout** — fixed system/user order; edit section text and slot settings, add plugin slots
+- **Prompt layout** — fixed system/user order; edit section text and slot settings. Enabled plugins add their sections automatically
 
 - **Settings** — in-memory LLM key/model
 
@@ -216,6 +216,9 @@ HTTP integration tests via FastAPI `TestClient` (mocked LLM — no API key requi
 | `LOCAL_LLM_BASE_URL` | No | Local OpenAI-compatible server when `LLM_PROVIDER=local`; default: `http://localhost:11434/v1` |
 | `LOCAL_LLM_API_KEY` | No | Optional for the local provider (Ollama ignores it) |
 | `LOCAL_LLM_MODEL` | For local | Model name on your local server (e.g. `qwen2.5:7b`) when `LLM_PROVIDER=local` |
+| `LLM_FORCE_JSON` | No | Structured output: `auto` (default: plain JSON mode for OpenRouter / Featherless, locked schema for local), `off`, `json`, `json_schema`, `json_schema_static` |
+| `LLM_REQUEST_TIMEOUT` | No | Seconds to wait for the AI before cancelling a turn; default `90` (`300` for local), `0` = no limit |
+| `LLM_REASONING` | No | Reasoning (thinking) for OpenRouter: `default` (send nothing, provider decides), `off`, `low`, `medium`, `high`, `xhigh` |
 | `CAMPAIGN_STUDIO_HOST` | No | Bind address; default `127.0.0.1`. Use `0.0.0.0` for remote players |
 | `CAMPAIGN_STUDIO_PORT` | No | Bind port; default `8765` |
 | `CAMPAIGN_STUDIO_PUBLIC_URL` | No | Public origin for player join links (e.g. `https://your.domain`) |

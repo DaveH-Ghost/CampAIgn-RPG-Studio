@@ -2,8 +2,8 @@
  * Read-only scene decoration render for /play/generic (no GM edit UI).
  */
 
-import { resolveAppearanceUrl } from "/static/appearance.js?v=1.7.7";
-import { CELL_SIZE } from "/static/gridViewport.js?v=1.7.7";
+import { resolveAppearanceUrl } from "/static/appearance.js?v=2.0.0";
+import { CELL_SIZE } from "/static/gridViewport.js?v=2.0.0";
 
 function asArray(value) {
   return Array.isArray(value) ? value : [];

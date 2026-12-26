@@ -2,7 +2,7 @@
 
 Studio is a single-process **GM host** around one live [CampAIgn-RPG-Engine](https://github.com/DaveH-Ghost/CampAIgn-RPG-Engine) `Session`. The engine is the simulation library; Studio wraps it with HTTP, two UIs, a plugin host, seats for remote players, and on-disk template libraries.
 
-**Current pin:** Studio **1.7.7** requires `campaign-rpg-engine>=1.7.6`.
+**Current pin:** Studio **2.0.0** requires `campaign-rpg-engine>=2.0.0`.
 
 ---
 

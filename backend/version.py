@@ -21,7 +21,7 @@ def studio_version() -> str:
     try:
         return version("campaign-rpg-studio")
     except PackageNotFoundError:
-        return "1.7.7"
+        return "2.0.0"
 
 
 def engine_version() -> str:
