@@ -33,7 +33,7 @@ PLUGIN_ID = state.RPG_PLUGIN_ID
 PLUGIN_LABEL = "Skills"
 PLUGIN_VERSION = "1"
 PLUGIN_DESCRIPTION = (
-    "Agent stats (CON/STR/DEX/WIS/INT/CHM) and named skills in private_data. "
+    "Agent stats (STR/DEX/CON/INT/WIS/CHA) and named skills in private_data. "
     "Attach handler skill_check to object actions for d20 checks "
     "(success uses action result/passive; fail uses fail_result/fail_passive params)."
 )
@@ -44,16 +44,15 @@ def _format_prompt(session, agent_id: str) -> str:
     if agent is None:
         return ""
     data = sheet.get_sheet(agent)
-    lines = ["Your abilities:"]
-    for name in dice.STAT_NAMES:
-        score = data["stats"][name]
-        mod = dice.stat_modifier(score)
-        lines.append(f"- {name} {score} ({mod:+d})")
+    # One line each: the AI needs every score, not one line per stat.
+    scores = ", ".join(
+        f"{name} {data['stats'][name]} ({dice.stat_modifier(data['stats'][name]):+d})"
+        for name in dice.STAT_NAMES
+    )
+    lines = [f"Your abilities: {scores}"]
     skills = data["skills"]
     if skills:
-        lines.append("Skills:")
-        for name in sorted(skills):
-            lines.append(f"- {name} {skills[name]}")
+        lines.append("Skills: " + ", ".join(f"{name} {skills[name]}" for name in sorted(skills)))
     else:
         lines.append("Skills: (none)")
     if data.get("parse_error"):
@@ -134,8 +133,8 @@ def _build_panel(session):
                 "private_data example (skills are name → level integers):\n"
                 "{\n"
                 '  "skills_plugin": {\n'
-                '    "stats": { "CON": 10, "STR": 10, "DEX": 14, '
-                '"WIS": 10, "INT": 10, "CHM": 10 },\n'
+                '    "stats": { "STR": 10, "DEX": 14, "CON": 10, '
+                '"INT": 10, "WIS": 10, "CHA": 10 },\n'
                 '    "skills": { "lockpicking": 3, "persuasion": 1 }\n'
                 "  }\n"
                 "}"

@@ -29,7 +29,7 @@ def _skills_sheet(agent) -> dict[str, Any]:
     if skills_dice is not None:
         return {"stats": skills_dice.normalize_stats(None), "skills": {}}
     return {
-        "stats": {"CON": 10, "STR": 10, "DEX": 10, "WIS": 10, "INT": 10, "CHM": 10},
+        "stats": {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 10, "CHA": 10},
         "skills": {},
     }
 

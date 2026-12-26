@@ -7,16 +7,10 @@ from typing import Any
 
 state = sys.modules["studio_plugin_rpg.combat.state"]
 sheet = sys.modules["studio_plugin_rpg.combat.sheet"]
+common = sys.modules["studio_plugin_rpg.common"]
 
 SECTION_ID = "equipment"
-STAT_OPTIONS = [
-    {"value": "STR", "label": "STR"},
-    {"value": "DEX", "label": "DEX"},
-    {"value": "CON", "label": "CON"},
-    {"value": "WIS", "label": "WIS"},
-    {"value": "INT", "label": "INT"},
-    {"value": "CHM", "label": "CHM"},
-]
+STAT_OPTIONS = [{"value": name, "label": name} for name in common.STAT_NAMES]
 
 
 def _req_str(req: dict[str, int] | None) -> str:
@@ -41,7 +35,7 @@ def _parse_req(raw: Any) -> dict[str, int]:
             name, value = piece.split("=", 1)
         else:
             continue
-        key = name.strip().upper()
+        key = common.canonical_stat_name(name)
         if not key:
             continue
         try:
@@ -173,7 +167,7 @@ def apply_equipment_values(
             accuracy = int(values.get("accuracy_bonus") or 0)
         except (TypeError, ValueError):
             accuracy = 0
-        attack_stat = str(values.get("attack_stat") or "STR").strip().upper() or "STR"
+        attack_stat = common.canonical_stat_name(values.get("attack_stat") or "STR") or "STR"
         damage = str(values.get("damage") or "1d4").strip() or "1d4"
         # Attack verb names live on Manage actions (combat_attack), not here.
         return {
@@ -189,7 +183,7 @@ def apply_equipment_values(
             base_ac = int(values.get("base_ac") or 10)
         except (TypeError, ValueError):
             base_ac = 10
-        ac_stat = str(values.get("ac_stat") or "").strip().upper() or None
+        ac_stat = common.canonical_stat_name(values.get("ac_stat")) or None
         cap_raw = values.get("ac_stat_cap")
         ac_stat_cap: int | None
         if cap_raw is None or str(cap_raw).strip() == "":

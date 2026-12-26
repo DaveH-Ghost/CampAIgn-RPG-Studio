@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import random
+import sys
 from typing import Any
 
-STAT_NAMES = ("CON", "STR", "DEX", "WIS", "INT", "CHM")
+common = sys.modules["studio_plugin_rpg.common"]
+
+STAT_NAMES = common.STAT_NAMES
+canonical_stat_name = common.canonical_stat_name
 DEFAULT_STAT = 10
 MIN_STAT = 1
 MAX_STAT = 20
@@ -24,10 +28,11 @@ def normalize_stats(raw: Any) -> dict[str, int]:
     stats = {name: DEFAULT_STAT for name in STAT_NAMES}
     if not isinstance(raw, dict):
         return stats
-    for name in STAT_NAMES:
-        if name in raw:
+    for key, value in raw.items():
+        name = canonical_stat_name(key)
+        if name in stats:
             try:
-                stats[name] = clamp_stat(int(raw[name]))
+                stats[name] = clamp_stat(int(value))
             except (TypeError, ValueError):
                 pass
     return stats
@@ -64,7 +69,7 @@ def resolve_check(
     rng: random.Random | None = None,
 ) -> dict[str, Any]:
     """Return roll breakdown and whether the check passed."""
-    stat_key = stat.strip().upper()
+    stat_key = canonical_stat_name(stat)
     score = stats.get(stat_key, DEFAULT_STAT)
     mod = stat_modifier(score)
     skill_name = (skill or "").strip()

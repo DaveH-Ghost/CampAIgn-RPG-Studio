@@ -297,7 +297,7 @@ def test_player_view_includes_hp_when_set(client):
     assert view["hp"] == 12
     assert view["max_hp"] == 18
     assert len(view["stats"]) == 6
-    assert view["stats"][0]["name"] == "CON"
+    assert view["stats"][0]["name"] == "STR"  # D&D order: STR DEX CON INT WIS CHA
     assert "skills" in view
 
 

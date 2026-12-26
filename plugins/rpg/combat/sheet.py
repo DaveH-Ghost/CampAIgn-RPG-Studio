@@ -7,6 +7,7 @@ import sys
 from typing import Any
 
 state = sys.modules["studio_plugin_rpg.combat.state"]
+common = sys.modules["studio_plugin_rpg.common"]
 
 WEAPON_SLOT = "weapon"
 ARMOR_SLOT = "armor"
@@ -35,7 +36,7 @@ def _parse_req(raw: Any) -> dict[str, int]:
     if not isinstance(raw, dict):
         return req
     for key, value in raw.items():
-        name = str(key).strip().upper()
+        name = common.canonical_stat_name(key)
         if not name:
             continue
         try:
@@ -67,7 +68,7 @@ def parse_item_combat(item: dict[str, Any]) -> dict[str, Any] | None:
             range_val = max(0, int(raw.get("range", 1)))
         except (TypeError, ValueError):
             range_val = 1
-        attack_stat = str(raw.get("attack_stat") or "STR").strip().upper() or "STR"
+        attack_stat = common.canonical_stat_name(raw.get("attack_stat") or "STR") or "STR"
         try:
             accuracy = int(raw.get("accuracy_bonus", 0))
         except (TypeError, ValueError):
@@ -88,7 +89,7 @@ def parse_item_combat(item: dict[str, Any]) -> dict[str, Any] | None:
         base_ac = int(raw.get("base_ac", 10))
     except (TypeError, ValueError):
         base_ac = 10
-    ac_stat = str(raw.get("ac_stat") or "").strip().upper() or None
+    ac_stat = common.canonical_stat_name(raw.get("ac_stat")) or None
     ac_stat_cap: int | None
     if "ac_stat_cap" in raw and raw.get("ac_stat_cap") is not None:
         try:

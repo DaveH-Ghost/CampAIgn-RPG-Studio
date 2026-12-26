@@ -40,9 +40,7 @@ PARAM_FIELDS = [
         "type": "select",
         "required": True,
         "default": "STR",
-        "options": [
-            {"value": name, "label": name} for name in ("CON", "STR", "DEX", "WIS", "INT", "CHM")
-        ],
+        "options": [{"value": name, "label": name} for name in dice.STAT_NAMES],
     },
     {
         "name": "dc",
@@ -120,8 +118,8 @@ def _is_allowed_param_key(key: str) -> bool:
 
 def validate_skill_check_params(params: dict[str, str]) -> str | None:
     if "stat" not in params or not str(params.get("stat", "")).strip():
-        return "skill_check requires param 'stat' (CON, STR, DEX, WIS, INT, or CHM)."
-    stat = str(params["stat"]).strip().upper()
+        return "skill_check requires param 'stat' (STR, DEX, CON, INT, WIS, or CHA)."
+    stat = dice.canonical_stat_name(params["stat"])
     if stat not in dice.STAT_NAMES:
         known = ", ".join(dice.STAT_NAMES)
         return f"Unknown stat {stat!r}. Known: {known}."

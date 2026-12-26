@@ -94,9 +94,10 @@ def test_defaults_all_tens_in_prompt(client):
     slots = client.get("/api/prompt-slots").json()["slots"]
     skills = next(item for item in slots if item["name"] == "skills")
     preview = skills["preview"]
-    assert "Your abilities:" in preview
-    for name in ("CON", "STR", "DEX", "WIS", "INT", "CHM"):
-        assert f"{name} 10 (+0)" in preview
+    assert (
+        "Your abilities: STR 10 (+0), DEX 10 (+0), CON 10 (+0), "
+        "INT 10 (+0), WIS 10 (+0), CHA 10 (+0)"
+    ) in preview
     assert "Skills: (none)" in preview
 
 
@@ -397,3 +398,26 @@ def test_reject_skill_check_as_followup():
     err = validate_skill_check_params({"stat": "STR", "dc": "10", "pass_handler": "skill_check"})
     assert err is not None
     assert "cannot be skill_check" in err
+
+
+def test_legacy_chm_stat_is_read_as_cha(client):
+    """Saves from before 2.0 spell Charisma "CHM"; they keep their score as CHA."""
+    import sys
+
+    dice = sys.modules["studio_plugin_rpg.skills.dice"]
+    stats = dice.normalize_stats({"CHM": 16, "STR": 12})
+    assert stats["CHA"] == 16
+    assert stats["STR"] == 12
+    assert "CHM" not in stats
+    assert dice.canonical_stat_name(" chm ") == "CHA"
+    check = dice.resolve_check(stats=stats, skills={}, stat="CHM", skill=None, dc=10, roll=10)
+    assert check["stat"] == "CHA"
+    assert check["modifier"] == 3
+
+
+def test_skill_check_accepts_legacy_chm_param(client):
+    import sys
+
+    handlers = sys.modules["studio_plugin_rpg.skills.handlers"]
+    assert handlers.validate_skill_check_params({"stat": "CHM", "dc": "12"}) is None
+    assert handlers.validate_skill_check_params({"stat": "CHA", "dc": "12"}) is None
