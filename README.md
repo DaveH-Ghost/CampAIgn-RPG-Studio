@@ -6,6 +6,10 @@
 
 
 
+**New here? Start with the [User Manual (PDF)](User%20Documents/CampAIgn-RPG-Studio-User-Manual.pdf)**: install, building a world, plugins, and inviting players. (The manual still describes 1.7.7; a 2.0 update is in progress. Where they differ, this README and the [changelog](CHANGELOG.md) are current.)
+
+
+
 **Distribution:** CampAIgn-RPG-Studio lives on **GitHub only** (clone and run). The engine library [`campaign-rpg-engine`](https://pypi.org/project/campaign-rpg-engine/) is installed from PyPI as a normal dependency — Studio is not published as a package.
 
 
@@ -98,10 +102,9 @@ Use `--no-browser` to skip opening the browser. Use `--host 0.0.0.0` (or `CAMPAI
 
 ## User manual
 
-Product-facing documentation for GMs and players lives in [`User Documents/`](User%20Documents/):
+The guide for game masters and players: [**CampAIgn RPG Studio — User Manual** (PDF)](User%20Documents/CampAIgn-RPG-Studio-User-Manual.pdf) in [`User Documents/`](User%20Documents/).
 
-- Markdown source, print HTML, and PDF: **CampAIgn RPG Studio — User Manual**
-- Regenerate with `User Documents/build-pdf.ps1`
+It currently describes 1.7.7. Main 2.0 differences until it is updated: the prompt layout is fixed (no reordering), lorebooks and enabled plugins reach the prompt automatically, Settings has Structured output, Reasoning and Local provider options, Create agent offers Recent turns and Affinity 2.0, and RPG stats are STR DEX CON INT WIS CHA. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Design docs
 
