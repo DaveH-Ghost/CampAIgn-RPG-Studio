@@ -146,6 +146,19 @@ def _drop_item(session, agent, item_id: str) -> dict[str, Any]:
         return {"ok": False, "message": "Agent is not in an area."}
 
     actions = serialization.deserialize_actions(item.get("actions"))
+    # A dropped item can always be picked up again, even if it came from a
+    # template (or the GM panel) without a pick_up action.
+    if not any(action.handler_id == "inventory_pick_up" for action in actions.values()):
+        from campaign_rpg_engine import ObjectAction
+
+        name = "pick_up" if "pick_up" not in actions else "pick_up_item"
+        actions[name] = ObjectAction(
+            name=name,
+            range=1,
+            handler_id="inventory_pick_up",
+            result="You pick up {object}.",
+            passive_result="{actor} picks up {object}.",
+        )
     created = None
     message = ""
     for position in _drop_positions(agent, area):

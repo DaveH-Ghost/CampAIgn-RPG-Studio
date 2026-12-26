@@ -761,3 +761,47 @@ def test_inventory_add_from_template_grants_item(client):
     assert len(items) == 1
     assert items[0]["name"] == "Ceramic Ball"
     assert items[0]["item_id"] not in before_ids
+
+
+def test_dropped_item_without_pick_up_can_be_picked_up_again(client):
+    """Items granted without a pick_up action (templates, GM panel) get one when dropped."""
+    _enable_inventory(client)
+    agent = create_agent(name="Carrier", position=(1, 1), personality=".", is_player=True)
+    session = get_session()
+    session.set_extension(
+        "inventory",
+        {"by_agent": {agent.id: [{"item_id": "obj_coin_9", "name": "Coin", "actions": {}}]}},
+    )
+    client.post("/api/active-agent", json={"name_or_id": agent.id})
+    drop = client.post(
+        "/api/turn/manual",
+        json={
+            "compound_turn": {
+                "reasoning": "Drop.",
+                "action": "verb",
+                "verb": "drop",
+                "target": "obj_coin_9",
+            },
+        },
+    ).json()
+    assert drop["ok"] is True, drop
+    coin = session.area.get_object_by_id("obj_coin_9")
+    assert coin is not None
+    assert coin.actions["pick_up"].handler_id == "inventory_pick_up"
+
+    pick = client.post(
+        "/api/turn/manual",
+        json={
+            "compound_turn": {
+                "reasoning": "Pick it back up.",
+                "action": "interact",
+                "target": "obj_coin_9",
+                "verb": "pick_up",
+            },
+        },
+    ).json()
+    assert pick["ok"] is True, pick
+    assert session.area.get_object_by_id("obj_coin_9") is None
+    assert [i["item_id"] for i in session.get_extension("inventory")["by_agent"][agent.id]] == [
+        "obj_coin_9"
+    ]
