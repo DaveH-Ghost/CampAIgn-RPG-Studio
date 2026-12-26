@@ -187,6 +187,60 @@ def unbind_enabled_plugin(session, plugin_id: str) -> None:
     unregister_event_listeners(plugin_id)
 
 
+def _plugin_prompt_slot_names(plugin_id: str) -> list[str]:
+    manifest = _REGISTRY.get(plugin_id)
+    if manifest is None:
+        return []
+    return list(dict.fromkeys(name for name, _renderer, _desc in manifest.prompt_slots if name))
+
+
+def add_plugin_prompt_slots(session, plugin_id: str) -> list[str]:
+    """Add the plugin's prompt slots to the session layout if missing.
+
+    Since 2.0 the prompt order is fixed (plugin slots sit in the user message
+    just before passive vision), so there is nothing for the GM to arrange:
+    enabling a plugin puts its prompt text in. Returns the slot names added.
+    """
+    from campaign_rpg_engine.prompt_blocks import PromptBlock
+
+    names = _plugin_prompt_slot_names(plugin_id)
+    if not names:
+        return []
+    blocks = list(session.get_prompt_blocks())
+    present = {b.name for b in blocks if b.type in ("slot", "plugin_slot")}
+    missing = [name for name in names if name not in present]
+    if not missing:
+        return []
+    insert_at = next(
+        (i for i, b in enumerate(blocks) if b.type == "slot" and b.name == "passive_vision"),
+        len(blocks),
+    )
+    blocks[insert_at:insert_at] = [PromptBlock(type="plugin_slot", name=name) for name in missing]
+    err = session.set_prompt_blocks(blocks)
+    return [] if err else missing
+
+
+def remove_plugin_prompt_slots(session, plugin_id: str) -> list[str]:
+    """Remove the plugin's prompt slots from the session layout."""
+    names = set(_plugin_prompt_slot_names(plugin_id))
+    if not names:
+        return []
+    blocks = list(session.get_prompt_blocks())
+    removed = [b.name for b in blocks if b.type == "plugin_slot" and b.name in names]
+    if not removed:
+        return []
+    kept = [b for b in blocks if not (b.type == "plugin_slot" and b.name in names)]
+    err = session.set_prompt_blocks(kept)
+    return [] if err else removed
+
+
+def add_enabled_plugin_prompt_slots(session) -> None:
+    """Make sure every enabled plugin's prompt slots are in the layout."""
+    for plugin_id in list(get_studio_plugin_state(session)["enabled"]):
+        if plugin_id in _REGISTRY:
+            add_plugin_prompt_slots(session, plugin_id)
+
+
 def sync_enabled_plugins_for_session(session) -> None:
     """Bind listeners for all plugins enabled in *session*."""
     try:
@@ -199,6 +253,8 @@ def sync_enabled_plugins_for_session(session) -> None:
     for plugin_id in list(state["enabled"]):
         if plugin_id in _REGISTRY:
             bind_enabled_plugin(session, plugin_id)
+    # Saves from before 2.0 may have a plugin enabled without its prompt slots.
+    add_enabled_plugin_prompt_slots(session)
 
 
 def enable_plugin(session, plugin_id: str) -> dict[str, Any]:
@@ -210,17 +266,25 @@ def enable_plugin(session, plugin_id: str) -> dict[str, Any]:
     err = bind_enabled_plugin(session, plugin_id)
     if err:
         return {"ok": False, "message": err}
+    added = add_plugin_prompt_slots(session, plugin_id)
     from campaign_rpg_engine import emit_session_event
 
     emit_session_event(session, "session_loaded")
-    return {"ok": True, "message": f"Enabled plugin {plugin_id!r}."}
+    message = f"Enabled plugin {plugin_id!r}."
+    if added:
+        message += f" Added to the prompt: {', '.join(added)}."
+    return {"ok": True, "message": message, "prompt_slots_added": added}
 
 
 def disable_plugin(session, plugin_id: str) -> dict[str, Any]:
     state = get_studio_plugin_state(session)
     state["enabled"] = [pid for pid in state["enabled"] if pid != plugin_id]
     unbind_enabled_plugin(session, plugin_id)
-    return {"ok": True, "message": f"Disabled plugin {plugin_id!r}."}
+    removed = remove_plugin_prompt_slots(session, plugin_id)
+    message = f"Disabled plugin {plugin_id!r}."
+    if removed:
+        message += f" Removed from the prompt: {', '.join(removed)}."
+    return {"ok": True, "message": message, "prompt_slots_removed": removed}
 
 
 def run_panel_action(session, plugin_id: str, action_id: str, params: dict) -> dict[str, Any]:

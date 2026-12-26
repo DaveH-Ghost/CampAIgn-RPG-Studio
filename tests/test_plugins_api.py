@@ -106,3 +106,49 @@ def test_upload_plugin_py(client, tmp_path, monkeypatch):
     response = client.post("/api/plugins/upload", files=files)
     assert response.status_code == 200
     assert response.json()["plugin_id"] == "uploaded_hello"
+
+
+def _plugin_slot_names(client) -> list[str]:
+    blocks = client.get("/api/prompt-blocks").json()["blocks"]
+    return [b["name"] for b in blocks if b["type"] == "plugin_slot"]
+
+
+def _block_names(client) -> list[str]:
+    return [b["name"] for b in client.get("/api/prompt-blocks").json()["blocks"]]
+
+
+def test_enable_adds_plugin_prompt_slot_before_passive_vision(client):
+    assert _plugin_slot_names(client) == []
+    enable = client.post("/api/plugins/hello_plugin/enable").json()
+    assert enable["prompt_slots_added"] == ["hello_plugin"]
+    names = _block_names(client)
+    assert names.index("memory") < names.index("hello_plugin") < names.index("passive_vision")
+
+    # Enabling again does not add a second copy.
+    again = client.post("/api/plugins/hello_plugin/enable").json()
+    assert again["prompt_slots_added"] == []
+    assert _plugin_slot_names(client) == ["hello_plugin"]
+
+
+def test_disable_removes_plugin_prompt_slot(client):
+    client.post("/api/plugins/hello_plugin/enable")
+    disable = client.post("/api/plugins/hello_plugin/disable").json()
+    assert disable["prompt_slots_removed"] == ["hello_plugin"]
+    assert _plugin_slot_names(client) == []
+
+
+def test_reset_layout_keeps_enabled_plugin_slots(client):
+    client.post("/api/plugins/hello_plugin/enable")
+    client.post("/api/prompt-blocks/reset")
+    assert _plugin_slot_names(client) == ["hello_plugin"]
+
+
+def test_loading_save_adds_missing_slots_for_enabled_plugin(client):
+    client.post("/api/plugins/hello_plugin/enable")
+    data = client.get("/api/session/export").json()
+    # A pre-2.0 save: plugin enabled, but its slot never added to the layout.
+    data["prompt_blocks"] = None
+    for key in ("prompt_blocks", "prompt_layout"):
+        data.pop(key, None)
+    assert client.post("/api/session/import", json=data).json()["ok"]
+    assert _plugin_slot_names(client) == ["hello_plugin"]

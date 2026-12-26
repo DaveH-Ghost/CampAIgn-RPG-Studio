@@ -74,6 +74,10 @@ def put_prompt_blocks(session: Session, items: list[dict[str, object]]) -> dict[
 
 def reset_prompt_blocks(session: Session) -> dict[str, object]:
     session.reset_prompt_blocks()
+    # Enabled plugins keep their prompt text after a reset to the default layout.
+    from backend.plugin_registry import add_enabled_plugin_prompt_slots
+
+    add_enabled_plugin_prompt_slots(session)
     return get_prompt_blocks(session)
 
 
