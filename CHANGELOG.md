@@ -12,7 +12,7 @@ Nothing yet.
 
 ## 2.0.0
 
-**Requires:** `campaign-rpg-engine>=2.0.0` (from PyPI)
+**Requires:** `campaign-rpg-engine>=2.0.1` (from PyPI)
 
 **Purpose:** Studio for engine 2.0: settings for structured output, reasoning and the request time limit; the fixed system/user prompt; Affinity 2.0 for named NPCs; local model support; plugins that add their prompt text automatically; and a fix for 1.7.7 not starting.
 
@@ -21,7 +21,7 @@ Nothing yet.
 | What changed | Before (1.7) | Now (2.0) | To get the old behavior |
 |---|---|---|---|
 | Studio starts | 1.7.7 crashed on start (`IndentationError` in `backend/app.py`) | Starts normally | — |
-| Engine | `campaign-rpg-engine>=1.7.6` | `>=2.0.0` from PyPI | — |
+| Engine | `campaign-rpg-engine>=1.7.6` | `>=2.0.1` from PyPI | — |
 | Prompt layout | Blocks could be reordered; plugin and lorebook slots added by hand | Fixed system/user order; enabled plugins and loaded lorebooks reach the prompt automatically | Old layouts still load (order ignored) |
 | Plugin prompt sections | GM added `plugin_slot` blocks after enabling a plugin | Enabling a plugin adds them; disabling removes them | Remove a section in Prompt layout |
 | Structured output | Plain JSON mode | **Automatic**: JSON mode for OpenRouter / Featherless, locked schema for local | Settings → Structured output, or `LLM_FORCE_JSON` |
@@ -66,6 +66,7 @@ Nothing yet.
 
 ### Housekeeping
 
+- Requires engine 2.0.1, which brings the positive interact rule, emotes written about the character (no more "Hilda leveled my spear") and no failed turn for an empty `reasoning`.
 - Studio installs the engine from PyPI again; uncomment `[tool.uv.sources]` in `pyproject.toml` to develop against a sibling engine checkout.
 - `ruff check` / `ruff format` and Biome are clean, so CI passes.
 

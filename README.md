@@ -2,7 +2,7 @@
 
 
 
-**CampAIgn RPG Studio 2.0.0** — GM host for [CampAIgn-RPG-Engine](https://github.com/DaveH-Ghost/CampAIgn-RPG-Engine) (`campaign-rpg-engine>=2.0.0`). Owns the world/session for authoring and play; players join via `/play/generic/` with a short-lived seat link.
+**CampAIgn RPG Studio 2.0.0** — GM host for [CampAIgn-RPG-Engine](https://github.com/DaveH-Ghost/CampAIgn-RPG-Engine) (`campaign-rpg-engine>=2.0.1`). Owns the world/session for authoring and play; players join via `/play/generic/` with a short-lived seat link.
 
 
 
@@ -117,7 +117,7 @@ How Studio and the engine fit together (for contributors): [`docs/design/`](docs
 
 - Clone this repo from GitHub (Studio is not on PyPI)
 
-- Python package [`campaign-rpg-engine`](https://pypi.org/project/campaign-rpg-engine/) from PyPI (`>=2.0.0`) — installed by `uv sync`
+- Python package [`campaign-rpg-engine`](https://pypi.org/project/campaign-rpg-engine/) from PyPI (`>=2.0.1`) — installed by `uv sync`
 
 - **OpenRouter API key** for LLM turns (area edits work without it)
 
