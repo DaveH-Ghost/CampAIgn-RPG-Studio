@@ -44,13 +44,21 @@ Panel `sections` may also use **`collapse`**: `{ "type": "collapse", "id": "…"
 
 `register_entity_form_section(kind, section_id, builder, private_key=..., apply_values=...)` — adds fields under create/edit **Plugins** (object or agent). Host merges via `GET /api/entity-form-sections` and `POST /api/entity-form-sections/merge`.
 
+## How plugin text reaches the AI
+
+Since 2.0 the prompt order is fixed: a system message that stays the same every turn (rules, output format, always-on lorebook entries, room, character) and a user message that changes every turn (keyword-triggered lorebook entries, memory, **plugin sections**, passive vision).
+
+Each `register_prompt_slot` name becomes a plugin section. When the GM enables the plugin, Studio adds its sections to the prompt layout, just before passive vision; disabling removes them, resetting the layout keeps them, and loading a save puts back any that are missing. Nothing to arrange by hand. A renderer that returns an empty string adds nothing to the prompt.
+
+Lorebooks need no setup either: loaded lorebooks are always in the prompt (always-on entries in the system message, keyword matches in the user message).
+
 ## Capabilities
 
 | Method | Engine primitive |
 |--------|------------------|
 | `register_handler` | Interaction handler (+ optional `param_fields` / `summary_template` for Studio UI) |
 | `register_turn_verb` | Compound `action: "verb"` |
-| `register_prompt_slot` | Prompt layout slot (active when enabled) |
+| `register_prompt_slot` | Prompt text for each agent (added to the prompt automatically when the plugin is enabled) |
 | `register_interact_template_vars` | Extra `{name}` entries in action-editor `?` help (when enabled); handlers must substitute them |
 | `register_player_turn_assist` | Verb/target rows for Studio player-turn panel (when enabled) |
 | `register_entity_form_section` | Create/edit modal Plugins fields → `private_data` merge |
@@ -73,7 +81,7 @@ Studio tracks enabled plugins in `session.extensions["_studio_plugins"]`.
 ### RPG setup (Inventory + Skills + Combat)
 
 1. Enable **RPG** on the Plugins tab (one click).
-2. Add Prompt layout `plugin_slot` blocks named `inventory`, `skills`, and (for fights) `combat` below inventory. Optional: `resources` for current/max pools.
+2. That's it for the prompt: enabling RPG adds its `inventory`, `skills`, `resources` and `combat` sections to every agent's prompt (disabling removes them). Sections with nothing to show stay out of the prompt.
 
 #### Inventory
 
@@ -94,7 +102,7 @@ Carried items live in `session.extensions["inventory"]` and round-trip in sessio
 ```json
 {
   "skills_plugin": {
-    "stats": { "CON": 10, "STR": 12, "DEX": 14, "WIS": 8, "INT": 16, "CHM": 11 },
+    "stats": { "STR": 12, "DEX": 14, "CON": 10, "INT": 16, "WIS": 8, "CHA": 11 },
     "skills": { "lockpicking": 3 }
   }
 }
@@ -109,7 +117,7 @@ Skills format — string name to integer level:
 ```
 
 2. On an object action, set handler `skill_check` with params:
-   - `stat` (required): `CON`/`STR`/`DEX`/`WIS`/`INT`/`CHM`
+   - `stat` (required): `STR`/`DEX`/`CON`/`INT`/`WIS`/`CHA` (the pre-2.0 spelling `CHM` is still read as `CHA`)
    - `dc` (required): difficulty number
    - `skill` (optional): skill name; bonus = skill level if present
    - `fail_result` / `fail_passive` (optional): fail templates (`{actor}`, `{object}` ok)

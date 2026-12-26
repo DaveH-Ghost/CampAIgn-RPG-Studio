@@ -67,7 +67,7 @@ def _build_panel(session):
             "content": (
                 "Combat uses initiative order as the fighter list. "
                 "Start refuses if initiative is off or empty. "
-                "Recommend a prompt layout block plugin_slot named combat below inventory. "
+                "The combat section is added to each agent's prompt automatically. "
                 "Weapon/armor stats: object Edit → Plugins. "
                 "Attack verbs + hit/miss copy: Manage actions → handler combat_attack "
                 "(one or more names, e.g. swing and shoot)."
