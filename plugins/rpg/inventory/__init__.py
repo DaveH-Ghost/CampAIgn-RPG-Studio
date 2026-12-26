@@ -119,9 +119,7 @@ def _format_inventory_prompt(session, agent_id: str) -> str:
             f'To drop: "verb": "{_DROP_VERB}", target = item id only.',
             f'To give or show to another agent within range {social.SOCIAL_RANGE}: "verb": "{_GIVE_VERB}" or '
             f'"{_SHOW_VERB}", target = "<agent_id> <item_id>" (recipient first).',
-            "Example give: "
-            f'"action": "verb", "verb": "{_GIVE_VERB}", '
-            '"target": "agent_shopkeeper_01 obj_mug_01"',
+            f'Example give: "action": "verb", "verb": "{_GIVE_VERB}", "target": "agent_* obj_*"',
             "Use agent ids from passive vision and item ids from this list.",
             "Do not use action interact for give/show.",
         ]

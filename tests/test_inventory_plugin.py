@@ -216,7 +216,7 @@ def test_inventory_prompt_slot_format(client):
 
     assert "give" in preview
     assert "show" in preview
-    assert "agent_shopkeeper_01 obj_mug_01" in preview
+    assert '"target": "agent_* obj_*"' in preview  # placeholders, no made-up ids
 
 
 def test_give_and_show_registered_as_turn_verbs(client):
