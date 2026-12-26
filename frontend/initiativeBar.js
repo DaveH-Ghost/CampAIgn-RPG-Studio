@@ -1,10 +1,6 @@
 /** Initiative bar + configure modal (Studio 1.7.1). */
 
-import {
-  postInitiativeNext,
-  postInitiativeOrder,
-  putInitiative,
-} from "./api.js";
+import { postInitiativeNext, postInitiativeOrder, putInitiative } from "./api.js";
 import { bindBackdropDismiss } from "./modalDismiss.js";
 import { asArray, normalizeSnapshot } from "./snapshot.js";
 import { showToast } from "./ui.js";
@@ -117,7 +113,7 @@ function renderModalList() {
   select.className = "session-meta-input";
   const empty = document.createElement("option");
   empty.value = "";
-    empty.textContent = "(select agent)";
+  empty.textContent = "(select agent)";
   select.appendChild(empty);
   for (const agent of agents) {
     if (inOrder.has(agent.id)) continue;

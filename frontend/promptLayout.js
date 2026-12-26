@@ -85,11 +85,9 @@ export function initPromptLayout({
   saveBtn = save;
   resetBtn = reset;
   showPreviewBtn = showPreview;
-  previewBackdropEl =
-    previewBackdrop ?? document.getElementById("prompt-preview-backdrop");
+  previewBackdropEl = previewBackdrop ?? document.getElementById("prompt-preview-backdrop");
   previewBodyEl = previewBody ?? document.getElementById("prompt-preview-body");
-  previewCloseBtn =
-    previewClose ?? document.getElementById("prompt-preview-close");
+  previewCloseBtn = previewClose ?? document.getElementById("prompt-preview-close");
   addTypeSelect = addType;
   addVariantWrap = variantWrap;
   addVariantLabel = variantLabel;

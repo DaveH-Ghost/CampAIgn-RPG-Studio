@@ -1,11 +1,6 @@
 /** Settings modal: LLM config + hosting / player join links. */
 
-import {
-  getHostingSettings,
-  getLlmSettings,
-  putHostingSettings,
-  putLlmSettings,
-} from "./api.js";
+import { getHostingSettings, getLlmSettings, putHostingSettings, putLlmSettings } from "./api.js";
 import { bindBackdropDismiss } from "./modalDismiss.js";
 
 /** DeepSeek V4 Flash — different catalog ids per provider. */
@@ -124,8 +119,7 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
 
   function applyHostingToForm(data) {
     if (seatTtlInput) {
-      const hours =
-        data.seat_ttl_hours ?? data.seat_ttl_hours_default ?? 3;
+      const hours = data.seat_ttl_hours ?? data.seat_ttl_hours_default ?? 3;
       seatTtlInput.value = String(hours);
     }
     if (seatTtlHint && data.seat_ttl_hint) {

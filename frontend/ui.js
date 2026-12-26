@@ -13,6 +13,7 @@ import {
   downloadAreaTemplateFromArea,
   downloadEntityTemplateFromEntity,
   fetchAreaTemplates,
+  fetchEntityFormSections,
   fetchEntityTemplates,
   getMemoryModules,
   getPrompt,
@@ -30,7 +31,6 @@ import {
   postEvent,
   postMergeEntityFormPrivateData,
   postSaveAreaTemplate,
-  fetchEntityFormSections,
   postSaveEntityTemplate,
   postSpawnAreaFromTemplate,
   postSpawnAreaTemplate,
@@ -210,9 +210,7 @@ function showMenu(x, y, items) {
     }
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = item.className
-      ? `context-menu-item ${item.className}`
-      : "context-menu-item";
+    btn.className = item.className ? `context-menu-item ${item.className}` : "context-menu-item";
     btn.textContent = item.label;
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -901,11 +899,7 @@ function openCreateObjectModal(x, y) {
         if (!result.ok) throw new Error(result.message);
         const objectId = parseCreatedObjectId(result.message);
         if (!objectId) throw new Error("Created object id not found in response.");
-        const privateData = await resolvePrivateDataWithPlugins(
-          "object",
-          data.privateData,
-          data,
-        );
+        const privateData = await resolvePrivateDataWithPlugins("object", data.privateData, data);
         const privateResult = await persistPrivateDataIfChanged(objectId, privateData, "");
         showToast(privateResult?.message ?? result.message, false);
         await onStateChanged(privateResult?.snapshot ?? result.snapshot);
@@ -1244,11 +1238,7 @@ function openEditObjectModal(entity, areaId) {
           hidden: data.hidden,
         });
         const result = await postCommand(line);
-        const privateData = await resolvePrivateDataWithPlugins(
-          "object",
-          data.privateData,
-          data,
-        );
+        const privateData = await resolvePrivateDataWithPlugins("object", data.privateData, data);
         const committed = await commitEditAndPrivateData(
           result,
           entity.id,
@@ -1608,10 +1598,11 @@ export async function openDeleteAreaModal() {
     showToast("No active area selected.", true);
     return;
   }
-  if (!window.confirm(
-    `Delete area "${areaId}"? Objects and agents in this area will be removed first. ` +
-      `This fails if it would delete the last agent in the session.`,
-  )) {
+  if (
+    !window.confirm(
+      `Delete area "${areaId}"? Objects and agents in this area will be removed first. This fails if it would delete the last agent in the session.`,
+    )
+  ) {
     return;
   }
   try {
