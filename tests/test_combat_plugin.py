@@ -462,7 +462,7 @@ def test_combat_prompt_says_not_in_combat_when_inactive(client):
 
     text = combat_prompt.format_combat_prompt(session, session.get_agent(fighter.id))
     assert "You are currently not in combat" in text
-    assert "Do not use attack verbs" in text
+    assert "Attack verbs (weapon actions or unarmed) work once combat starts." in text
 
 
 def test_remove_agent_repairs_index():

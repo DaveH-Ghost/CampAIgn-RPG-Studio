@@ -73,8 +73,8 @@ def format_combat_prompt(session, agent) -> str:
             [
                 "",
                 "You are currently not in combat.",
-                "Do not use attack verbs (weapon actions or unarmed) until combat starts.",
-                "You may still equip or unequip gear.",
+                "Attack verbs (weapon actions or unarmed) work once combat starts.",
+                "Until then you can move, talk, emote, use objects, and equip or unequip gear.",
             ]
         )
         return "\n".join(lines)

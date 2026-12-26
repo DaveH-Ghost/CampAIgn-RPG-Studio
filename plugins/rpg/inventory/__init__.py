@@ -121,7 +121,7 @@ def _format_inventory_prompt(session, agent_id: str) -> str:
             f'"{_SHOW_VERB}", target = "<agent_id> <item_id>" (recipient first).',
             f'Example give: "action": "verb", "verb": "{_GIVE_VERB}", "target": "agent_* obj_*"',
             "Use agent ids from passive vision and item ids from this list.",
-            "Do not use action interact for give/show.",
+            'Give and show always use "action": "verb" (interact is for objects in the room).',
         ]
     )
     return "\n".join(lines)
