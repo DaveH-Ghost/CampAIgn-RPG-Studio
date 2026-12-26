@@ -325,10 +325,7 @@ def _apply_damage_and_maybe_down(
         _deferred_downed_events.append(
             (
                 id(session),
-                (
-                    f"[Downed] {target.name} is downed by {attacker.name} "
-                    "and leaves the fight."
-                ),
+                (f"[Downed] {target.name} is downed by {attacker.name} and leaves the fight."),
             )
         )
     return new_hp, True
@@ -394,10 +391,7 @@ def resolve_attack(
                     "Add Manage actions with handler combat_attack (e.g. swing, shoot)."
                 )
             listed = ", ".join(repr(v) for v in allowed)
-            return (
-                f"You cannot use '{action_name}' right now "
-                f"(equipped weapon attacks: {listed})."
-            )
+            return f"You cannot use '{action_name}' right now (equipped weapon attacks: {listed})."
 
     action_range = int(profile.get("range", 1))
     dist = chebyshev_distance(agent.position, target.position)
@@ -488,7 +482,6 @@ def resolve_attack(
         ),
         passive_result=(
             f"{agent.name} hits {target.name} with {weapon_name} "
-            f"for {dmg['total']} damage."
-            + (" They fall!" if downed else "")
+            f"for {dmg['total']} damage." + (" They fall!" if downed else "")
         ),
     )

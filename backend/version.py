@@ -15,9 +15,7 @@ def studio_version() -> str:
     pyproject_path = _ROOT / "pyproject.toml"
     if pyproject_path.is_file():
         try:
-            return tomllib.loads(pyproject_path.read_text(encoding="utf-8"))["project"][
-                "version"
-            ]
+            return tomllib.loads(pyproject_path.read_text(encoding="utf-8"))["project"]["version"]
         except Exception:
             pass
     try:

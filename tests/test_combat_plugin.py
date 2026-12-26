@@ -12,7 +12,6 @@ from backend.plugin_registry import clear_plugin_registry_for_tests
 from backend.plugin_upload import load_all_plugins
 from backend.session_store import reset_session_store
 from campaign_rpg_engine import (
-    ObjectAction,
     clear_event_listeners_for_tests,
     clear_turn_verbs_for_tests,
 )
@@ -20,9 +19,7 @@ from campaign_rpg_engine.prompt_slots.registry import clear_prompt_slots_for_tes
 from fastapi.testclient import TestClient
 from reference_handlers import register_reference_handlers
 from tests.world_helpers import (
-    add_object_action,
     create_agent,
-    create_object,
     get_session,
 )
 
@@ -373,7 +370,6 @@ def test_downed_removes_from_initiative(client, monkeypatch):
     ).json()["ok"]
 
     # Set foe to 1 HP
-    foe_agent = session.get_agent(foe.id)
     session.set_entity_private_data(
         foe.id,
         json.dumps({"combat_plugin": {"hp": 1, "max_hp": 10}}),

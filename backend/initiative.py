@@ -273,7 +273,9 @@ def player_initiative_fields(session: Session, agent_id: str) -> dict[str, Any]:
     }
 
 
-def attach_initiative_to_snapshot(data: dict[str, Any], session: Session | None = None) -> dict[str, Any]:
+def attach_initiative_to_snapshot(
+    data: dict[str, Any], session: Session | None = None
+) -> dict[str, Any]:
     """Add top-level ``initiative`` for GM clients."""
     if session is not None:
         data["initiative"] = public_initiative_from_session(session)

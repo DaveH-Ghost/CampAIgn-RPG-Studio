@@ -52,9 +52,7 @@ def format_combat_prompt(session, agent) -> str:
         elif weapon.get("action"):
             verbs = [str(weapon["action"])]
         verb_part = f" [{', '.join(verbs)}]" if verbs else " (add combat_attack Manage actions)"
-        lines.append(
-            f"- Equipped weapon: {weapon.get('name')} ({item_id}){verb_part}"
-        )
+        lines.append(f"- Equipped weapon: {weapon.get('name')} ({item_id}){verb_part}")
     else:
         lines.append("- Equipped weapon: (none)")
     if armor:

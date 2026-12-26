@@ -12,7 +12,6 @@ from backend.plugin_registry import clear_plugin_registry_for_tests
 from backend.plugin_upload import load_all_plugins
 from backend.session_store import reset_session_store
 from campaign_rpg_engine import (
-    ObjectAction,
     clear_event_listeners_for_tests,
     clear_turn_verbs_for_tests,
 )
@@ -54,7 +53,9 @@ def _enable_all(client):
 def test_entity_form_sections_and_merge(client):
     _enable_all(client)
     obj = create_object(name="Blade", position=(1, 1), passive_description="Sharp.")
-    sections = client.get("/api/entity-form-sections", params={"kind": "object", "entity_id": obj.id})
+    sections = client.get(
+        "/api/entity-form-sections", params={"kind": "object", "entity_id": obj.id}
+    )
     assert sections.status_code == 200
     body = sections.json()
     assert body["ok"] is True

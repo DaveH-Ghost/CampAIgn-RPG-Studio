@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from backend.entity_form_sections import (
+    merge_entity_form_private_data,
+    merged_entity_form_sections,
+)
 from backend.plugin_registry import (
     disable_plugin,
     enable_plugin,
@@ -10,10 +14,6 @@ from backend.plugin_registry import (
     merged_player_turn_assist,
     run_panel_action,
     sync_enabled_plugins_for_session,
-)
-from backend.entity_form_sections import (
-    merge_entity_form_private_data,
-    merged_entity_form_sections,
 )
 from backend.snapshot_compat import normalize_state_snapshot
 

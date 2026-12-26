@@ -9,7 +9,7 @@ from typing import Any
 
 _revision = 0
 _lock = threading.Lock()
-_subscribers: list[queue.Queue["SessionPush"]] = []
+_subscribers: list[queue.Queue[SessionPush]] = []
 _shutdown = threading.Event()
 
 # Sentinel event: SSE generators exit so Ctrl+C need not force-cancel streams.
@@ -90,8 +90,7 @@ def publish_concurrency_limit(
             "error_code": "concurrency_limit_exceeded",
             "message": message
             or (
-                "LLM concurrency limit exceeded during memory consolidation "
-                "(or affinity Call A/B)."
+                "LLM concurrency limit exceeded during memory consolidation (or affinity Call A/B)."
             ),
             "agent_name": agent_name,
             "turn_number": turn_number,

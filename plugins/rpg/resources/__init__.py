@@ -40,8 +40,8 @@ PLUGIN_DESCRIPTION = (
 )
 
 _THRESHOLD_PLACEHOLDER = (
-    '[\n'
-    '  {\n'
+    "[\n"
+    "  {\n"
     '    "id": "getting_hungry",\n'
     '    "when": "below",\n'
     '    "at": 50,\n'
@@ -361,9 +361,7 @@ def _save_resource_template_action(session, params: dict[str, Any]) -> dict[str,
     )
 
 
-def _save_resource_template_from_agent_action(
-    session, params: dict[str, Any]
-) -> dict[str, Any]:
+def _save_resource_template_from_agent_action(session, params: dict[str, Any]) -> dict[str, Any]:
     if not state.plugin_enabled(session):
         return {"ok": False, "message": "RPG plugin is not enabled."}
     agent = session.get_active_agent()

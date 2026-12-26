@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
-
 from backend.app import create_app
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture
@@ -40,8 +39,8 @@ def test_asset_revision_changes_when_frontend_file_changes(tmp_path, monkeypatch
     fake_root.mkdir()
     (fake_root / "app.js").write_text("export {};\n", encoding="utf-8")
     (fake_root / "index.html").write_text(
-        "<head><!-- IMPORT_MAP --><link href=\"/static/styles.css?v={{ASSET_REV}}\" />"
-        "<script type=\"module\" src=\"/static/app.js?v={{ASSET_REV}}\"></script></head>",
+        '<head><!-- IMPORT_MAP --><link href="/static/styles.css?v={{ASSET_REV}}" />'
+        '<script type="module" src="/static/app.js?v={{ASSET_REV}}"></script></head>',
         encoding="utf-8",
     )
 

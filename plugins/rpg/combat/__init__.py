@@ -131,8 +131,7 @@ def _build_panel(session):
                     {
                         "key": "Armor",
                         "value": (
-                            (equip.get_equipped_armor(session, agent) or {}).get("name")
-                            or "(none)"
+                            (equip.get_equipped_armor(session, agent) or {}).get("name") or "(none)"
                         ),
                     },
                 ],

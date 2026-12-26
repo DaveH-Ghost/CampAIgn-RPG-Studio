@@ -61,9 +61,7 @@ def parse_item_combat(item: dict[str, Any]) -> dict[str, Any] | None:
         # Optional legacy field; attack verbs come from Manage actions (combat_attack).
         action_raw = raw.get("action")
         action = (
-            str(action_raw).strip()
-            if action_raw is not None and str(action_raw).strip()
-            else None
+            str(action_raw).strip() if action_raw is not None and str(action_raw).strip() else None
         )
         try:
             range_val = max(0, int(raw.get("range", 1)))

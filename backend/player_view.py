@@ -101,11 +101,7 @@ def _grouped_witness_entries(events: list[Any]) -> list[dict[str, Any]]:
 
 
 def _witness_entry_from_batch(events: list[Any]) -> dict[str, Any]:
-    lines = [
-        text
-        for text in ((getattr(e, "text", None) or "").strip() for e in events)
-        if text
-    ]
+    lines = [text for text in ((getattr(e, "text", None) or "").strip() for e in events) if text]
     first = events[0]
     actor_id = getattr(first, "actor_id", "") or ""
     if actor_id == AREA_EVENT_ACTOR_ID:

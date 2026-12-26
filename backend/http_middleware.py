@@ -20,6 +20,7 @@ _ASSET_NO_STORE = {
     "pragma": "no-cache",
 }
 
+
 class PublishApiMutationsMiddleware:
     """Fan out session SSE wakes after successful mutating API calls."""
 
@@ -78,8 +79,7 @@ class FrontendCacheHeadersMiddleware:
                     for key, value in _NO_STORE.items():
                         headers[key] = value
                 elif path.endswith((".js", ".mjs", ".css")) and (
-                    path.startswith("/static/")
-                    or path.startswith("/play/generic/assets/")
+                    path.startswith("/static/") or path.startswith("/play/generic/assets/")
                 ):
                     for key, value in _ASSET_NO_STORE.items():
                         headers[key] = value

@@ -164,6 +164,7 @@ def test_save_unique_agent_preserves_id_and_rejects_duplicate(client):
     assert body["entity_id"] == original_id
     assert session.get_agent(original_id) is not None
 
+
 def test_spawn_object_template_twice_new_ids(client):
     obj = create_object(name="Table", position=(0, 0), passive_description=".")
     client.post(

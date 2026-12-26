@@ -177,9 +177,7 @@ def set_resource(
         "current": int(current),
         "max": int(max_value),
         "thresholds": (
-            list(thresholds)
-            if thresholds is not None
-            else list(existing.get("thresholds") or [])
+            list(thresholds) if thresholds is not None else list(existing.get("thresholds") or [])
         ),
     }
     resources[cleaned] = entry

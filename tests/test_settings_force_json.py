@@ -1,4 +1,3 @@
-
 """Studio Settings: structured-output (LLM_FORCE_JSON) dropdown backend."""
 
 import os

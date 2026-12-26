@@ -75,9 +75,7 @@ def render_index_html() -> str:
     """Load index.html and inject import map + asset revision query params."""
     rev = asset_revision()
     raw = (_FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
-    import_map = (
-        f'<script type="importmap">\n{import_map_json(rev)}\n</script>\n'
-    )
+    import_map = f'<script type="importmap">\n{import_map_json(rev)}\n</script>\n'
     if "<!-- IMPORT_MAP -->" in raw:
         html = raw.replace("<!-- IMPORT_MAP -->", import_map, 1)
     else:

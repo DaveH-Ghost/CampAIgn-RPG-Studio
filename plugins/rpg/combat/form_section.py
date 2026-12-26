@@ -139,11 +139,7 @@ def build_equipment_section(session, entity) -> dict[str, Any]:
             "name": "ac_stat_cap",
             "label": "AC stat bonus cap (optional)",
             "type": "number",
-            "value": (
-                ""
-                if armor.get("ac_stat_cap") is None
-                else str(armor.get("ac_stat_cap"))
-            ),
+            "value": ("" if armor.get("ac_stat_cap") is None else str(armor.get("ac_stat_cap"))),
             "showWhen": {"field": "kind", "values": ["armor"]},
         },
         {

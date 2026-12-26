@@ -221,9 +221,7 @@ def test_threshold_below_emits_to_self_once(client):
     assert feed.count("You are starting to get hungry.") == 1
 
     other_live = get_session().get_agent(other.id)
-    other_feed = "\n".join(
-        entry.get("text") or "" for entry in build_player_history(other_live)
-    )
+    other_feed = "\n".join(entry.get("text") or "" for entry in build_player_history(other_live))
     assert "You are starting to get hungry." not in other_feed
 
     assert _manual(client, verb="tick", target=clock.id).json()["ok"] is True

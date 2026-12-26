@@ -110,9 +110,7 @@ async def upload_lorebook_route(file: UploadFile = File(...)) -> dict[str, objec
     try:
         source = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise HTTPException(
-            status_code=400, detail="Lorebook file must be UTF-8 text."
-        ) from exc
+        raise HTTPException(status_code=400, detail="Lorebook file must be UTF-8 text.") from exc
     result = upload_lorebook(
         get_session_store().session,
         source=source,

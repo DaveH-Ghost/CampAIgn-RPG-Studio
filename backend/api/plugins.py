@@ -82,9 +82,7 @@ async def upload_plugin_route(file: UploadFile = File(...)) -> dict[str, object]
         raise HTTPException(status_code=400, detail="Missing filename.")
     lower = file.filename.lower()
     if not (lower.endswith(".py") or lower.endswith(".zip")):
-        raise HTTPException(
-            status_code=400, detail="Upload must be a .py file or .zip package."
-        )
+        raise HTTPException(status_code=400, detail="Upload must be a .py file or .zip package.")
     raw = await file.read()
     try:
         if lower.endswith(".py"):

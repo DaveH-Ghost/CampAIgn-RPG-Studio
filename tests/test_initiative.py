@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from backend.app import create_app
 from backend.initiative import INITIATIVE_KEY
-from backend.session_store import get_session_store, reset_session_store
+from backend.session_store import reset_session_store
 from fastapi.testclient import TestClient
 from tests.world_helpers import create_agent, get_session
 

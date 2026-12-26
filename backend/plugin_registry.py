@@ -141,10 +141,11 @@ def merged_player_turn_assist(session) -> list[dict[str, Any]]:
                 if verb not in seen:
                     existing["verbs"].append(verb)
                     seen.add(verb)
-            # Prefer equipped marker / richer label from combat assist.
-            if "[equipped]" in label and "[equipped]" not in existing["label"]:
-                existing["label"] = label
-            elif len(label) > len(existing["label"]) and "[equipped]" not in existing["label"]:
+            # Prefer equipped marker / richer label from combat assist: keep an
+            # "[equipped]" label; otherwise prefer the longer label.
+            if "[equipped]" not in existing["label"] and (
+                "[equipped]" in label or len(label) > len(existing["label"])
+            ):
                 existing["label"] = label
             if manifest.plugin_id == "rpg":
                 existing["plugin_id"] = "rpg"
