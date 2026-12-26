@@ -73,7 +73,7 @@ def format_combat_prompt(session, agent) -> str:
             [
                 "",
                 "You are currently not in combat.",
-                "Attack verbs (weapon actions or unarmed) work once combat starts.",
+                "The game master starts combat; attack verbs (weapon actions or unarmed) work from then on.",
                 "Until then you can move, talk, emote, use objects, and equip or unequip gear.",
             ]
         )

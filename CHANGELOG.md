@@ -56,7 +56,7 @@ Nothing yet.
 - Plugin README explains how plugin text reaches the AI; combat panel and lorebook hints updated.
 - A dropped item can always be picked up again (items granted from a template or the GM panel had no `pick_up` action once dropped).
 - The inventory prompt's give example uses `agent_* obj_*` placeholders instead of made-up ids.
-- Prompt rules say what to do instead of what not to do: "Attack verbs work once combat starts. Until then you can move, talk, emote, use objects, and equip or unequip gear." (was "Do not use attack verbs until combat starts") and "Give and show always use "action": "verb" (interact is for objects in the room)." (was "Do not use action interact for give/show"). Checked live: no attacks before combat, no failed turns.
+- Prompt rules say what to do instead of what not to do: "The game master starts combat; attack verbs work from then on. Until then you can move, talk, emote, use objects, and equip or unequip gear." (was "Do not use attack verbs until combat starts"; saying who starts combat stopped hostile characters trying attacks before it began: 2 attempts in 32 turns before, 0 after) and "Give and show always use "action": "verb" (interact is for objects in the room)." (was "Do not use action interact for give/show"). Checked live: no attacks before combat, no failed turns.
 - Played live with DeepSeek V4.1 Flash on OpenRouter: a 14-turn standoff (the goblin surrendered and dropped his sword) and a 10-turn fight (hits, misses, HP and AC math correct; the downed goblin left initiative and combat ended), with no failed turns.
 
 ### Fixes
