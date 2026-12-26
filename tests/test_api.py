@@ -656,7 +656,7 @@ def test_get_memory_modules(client):
         "memory-summary-tail",
     }
     assert options["memory-budget"]["default"] == 3000
-    assert options["memory-summary-max"]["default"] == 4000
+    assert options["memory-summary-max"]["default"] == 2000
     assert options["memory-summary-tail"]["default"] == 2
 
 

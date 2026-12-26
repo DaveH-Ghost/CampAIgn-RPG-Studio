@@ -10,6 +10,10 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 ### Development
 
+- Settings: **Structured output** has a new default, **Automatic (default)**, matching the engine's new `auto` mode: JSON mode for OpenRouter and Featherless, the locked schema for local servers (in DeepSeek tests on OpenRouter the locked schema caused cut-off replies and cost extra prompt tokens). **Locked schema (per-turn)** is still available. `GET /api/settings/llm` returns the setting as chosen (`auto` included) and `defaults.force_json` is `auto`; `PUT` accepts `auto`. Saving settings keeps Automatic, so switching provider later picks the right mode.
+- AI requests now time out (engine `LLM_REQUEST_TIMEOUT`: 90 s, 300 s for local), so a hung provider shows a "did not answer within 90 seconds" turn error instead of freezing the game for 10+ minutes.
+- Create agent: Affinity 2.0's max summary chars now defaults to 2000 (was 4000), from the engine.
+
 - Create agent: memory module descriptions now say that **Recent turns** trims to about two thirds of the window at once when full, and that **Affinity 2.0** trims its detail in batches (engine prompt-caching changes; see the engine changelog). OpenRouter turns now also send an `x-session-id` header from the engine so a game stays on one provider and reuses its prompt cache.
 
 - Create agent: the **Memory module** dropdown now offers only **Recent turns** (default; cheap, for simple enemies) and **Affinity 2.0** (named NPCs). **Salient turns**, **Rolling summary** and **Affinity** are hidden from the dropdown but still load and run for existing agents, saves and templates (Affinity 2.0 also builds on their code). `GET /api/memory-modules` still lists all modules and adds `hidden: true/false` to each.

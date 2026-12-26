@@ -106,7 +106,7 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
         data.concurrent_llm_calls ?? data.defaults?.concurrent_llm_calls ?? true;
     }
     if (forceJsonSelect) {
-      forceJsonSelect.value = data.force_json ?? data.defaults?.force_json ?? "json_schema";
+      forceJsonSelect.value = data.force_json ?? data.defaults?.force_json ?? "auto";
     }
     if (reasoningSelect) {
       reasoningSelect.value = data.reasoning ?? data.defaults?.reasoning ?? "default";
@@ -181,7 +181,7 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
         max_input_tokens: Number(maxTokensInput?.value || 32768),
         input_warning_percent: Number(warningPercentInput?.value || 90),
         concurrent_llm_calls: concurrentLlmInput ? concurrentLlmInput.checked : true,
-        force_json: forceJsonSelect?.value || "json_schema",
+        force_json: forceJsonSelect?.value || "auto",
         reasoning: reasoningSelect?.value || "default",
       };
       const key = apiKeyInput?.value?.trim();

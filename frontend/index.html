@@ -717,15 +717,18 @@
         <label class="settings-field">
           <span>Structured output</span>
           <select id="settings-force-json">
+            <option value="auto" selected>Automatic (default)</option>
             <option value="off">Off (plain JSON mode)</option>
             <option value="json">JSON mode</option>
-            <option value="json_schema" selected>Locked schema (per-turn, default)</option>
+            <option value="json_schema">Locked schema (per-turn)</option>
             <option value="json_schema_static">Static schema</option>
           </select>
         </label>
         <p class="settings-hint">
-          Locked schema limits each turn to the actions the agent can see are valid.
-          Sent best-effort to local servers and OpenRouter; Featherless stays on JSON mode.
+          Automatic uses JSON mode for OpenRouter and Featherless, and the locked schema
+          for local servers. Locked schema limits each turn to the actions the agent can
+          see are valid; it helps small local models but can cut off replies and cost
+          extra tokens on hosted models. Featherless always uses JSON mode.
           Providers are never filtered.
         </p>
         <label class="settings-field">

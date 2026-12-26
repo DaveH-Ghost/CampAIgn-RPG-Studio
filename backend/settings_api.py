@@ -10,7 +10,7 @@ from campaign_rpg_engine import (
     DEFAULT_MAX_INPUT_TOKENS,
     concurrent_llm_calls_enabled,
     get_input_warning_percent,
-    get_llm_force_json,
+    get_llm_force_json_setting,
     get_llm_provider,
     get_llm_reasoning,
     get_max_input_tokens,
@@ -62,7 +62,7 @@ def get_llm_settings() -> dict[str, Any]:
         "max_input_tokens": get_max_input_tokens(),
         "input_warning_percent": get_input_warning_percent(),
         "concurrent_llm_calls": concurrent_llm_calls_enabled(),
-        "force_json": get_llm_force_json(),
+        "force_json": get_llm_force_json_setting(),
         "force_json_modes": list(FORCE_JSON_MODES),
         "reasoning": get_llm_reasoning(),
         "reasoning_modes": list(REASONING_MODES),
@@ -72,7 +72,7 @@ def get_llm_settings() -> dict[str, Any]:
             "max_input_tokens": DEFAULT_MAX_INPUT_TOKENS,
             "input_warning_percent": DEFAULT_INPUT_WARNING_PERCENT,
             "concurrent_llm_calls": True,
-            "force_json": "json_schema",
+            "force_json": "auto",
             "reasoning": "default",
         },
     }
@@ -138,7 +138,7 @@ def put_llm_settings(
             return {
                 "ok": False,
                 "message": (
-                    "force_json must be off, json, json_schema or json_schema_static "
+                    "force_json must be auto, off, json, json_schema or json_schema_static "
                     f"(got {force_json!r})."
                 ),
             }
