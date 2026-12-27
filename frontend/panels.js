@@ -123,7 +123,7 @@ export function renderTurnLog(listEl, emptyEl) {
 
     const head = document.createElement("div");
     head.className = "turn-log-head";
-    head.textContent = `Session ${entry.sessionTurn} — ${entry.agentName}`;
+    head.textContent = `Turn ${entry.sessionTurn} — ${entry.agentName}`;
     item.appendChild(head);
 
     const composite = document.createElement("p");
@@ -136,7 +136,9 @@ export function renderTurnLog(listEl, emptyEl) {
       steps.className = "turn-log-steps";
       for (const step of entry.steps) {
         const li = document.createElement("li");
-        li.textContent = `[${step.kind}] ${step.result}`;
+        const label = `[${step.kind}]`;
+        const text = String(step.result ?? "");
+        li.textContent = text.startsWith(label) ? text : `${label} ${text}`;
         steps.appendChild(li);
       }
       item.appendChild(steps);
