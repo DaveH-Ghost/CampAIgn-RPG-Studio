@@ -591,7 +591,10 @@ function renderSidebar(view, opts = {}) {
   subtitleEl.textContent = `Playing as ${view.agent_name}`;
   renderHistory(view, opts);
 
-  const assist = asArray(view.assist);
+  // Rows aimed at a character (Attack Goblin, Untie Mira) live on that
+  // character's right-click menu; the Inventory list keeps carried items.
+  const agentIds = new Set(asArray(view.agents).map((a) => a.id));
+  const assist = asArray(view.assist).filter((row) => !agentIds.has(row.id));
   inventoryEl.innerHTML = "";
   if (!assist.length) {
     inventoryEmptyEl.classList.remove("hidden");
@@ -833,6 +836,19 @@ function showAgentMenu(x, y, agent) {
       label: `Look at ${agent.name}`,
       action: () => queueLook(agent.id, agent.name),
     });
+    const rows = asArray(lastView?.assist).filter((row) => row.id === agent.id);
+    if (rows.length) items.push({ sep: true });
+    for (const row of rows) {
+      const verbs = asArray(row.verbs);
+      for (const verb of verbs) {
+        const label = verbs.length === 1 ? row.label || verb : `${verb} · ${agent.name}`;
+        items.push({
+          label,
+          action: () =>
+            queueAction({ kind: "verb", verb, target: agent.id, label: `${verb} · ${agent.name}` }),
+        });
+      }
+    }
   } else {
     items.push({ label: "(you)", action: () => {}, hidden: false });
   }
