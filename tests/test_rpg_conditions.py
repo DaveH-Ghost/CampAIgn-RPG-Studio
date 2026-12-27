@@ -1,4 +1,4 @@
-"""RPG conditions: rooted agents cannot move; untie_agent frees them."""
+"""RPG conditions: Rooted and Stunned with turn counts; untie; apply handlers."""
 
 import json
 from pathlib import Path
@@ -45,10 +45,16 @@ def client():
     return c
 
 
-def _tie(agent):
+def _set(agent, **conditions):
     get_session().set_entity_private_data(
-        agent.id, json.dumps({"rpg_conditions": {"rooted": True}})
+        agent.id, json.dumps({"rpg_conditions": conditions}) if conditions else ""
     )
+
+
+def _conds(agent):
+    from studio_plugin_rpg import conditions
+
+    return conditions.get_conditions(get_session().get_agent(agent.id))
 
 
 def _manual(client, agent, **turn):
@@ -62,28 +68,105 @@ def _manual(client, agent, **turn):
     ).json()
 
 
+def _player(name, pos):
+    return create_agent(name=name, position=pos, personality=".", is_player=True)
+
+
 def test_rooted_agent_cannot_move_but_can_speak(client):
-    captive = create_agent(name="Mira", position=(2, 2), personality=".", is_player=True)
-    _tie(captive)
+    captive = _player("Mira", (2, 2))
+    _set(captive, rooted={"turns": 0})
     body = _manual(client, captive, move="0,0", say="Help!")
     assert body["ok"] is True, body
     assert "rooted and cannot move" in body["message"]
     assert get_session().get_agent(captive.id).position == (2, 2)
+    assert _conds(captive)["rooted"]["turns"] == 0, "0 = until removed, never counts down"
 
 
 def test_free_agent_still_moves(client):
-    hero = create_agent(name="Hero", position=(2, 2), personality=".", is_player=True)
-    body = _manual(client, hero, move="0,0")
-    assert body["ok"] is True, body
+    hero = _player("Hero", (2, 2))
+    _manual(client, hero, move="0,0")
     assert get_session().get_agent(hero.id).position == (0, 0)
 
 
-def test_untie_action_frees_captive_and_removes_ropes(client):
-    from studio_plugin_rpg import conditions
+def test_timed_root_counts_down_and_wears_off(client):
+    hero = _player("Hero", (2, 2))
+    _set(hero, rooted={"turns": 2})
+    _manual(client, hero, move="0,0")
+    assert get_session().get_agent(hero.id).position == (2, 2)
+    assert _conds(hero)["rooted"]["turns"] == 1
+    _manual(client, hero, move="0,0")
+    assert get_session().get_agent(hero.id).position == (2, 2)
+    assert "rooted" not in _conds(hero)
+    _manual(client, hero, move="0,0")
+    assert get_session().get_agent(hero.id).position == (0, 0)
 
-    captive = create_agent(name="Mira", position=(2, 2), personality=".", is_player=True)
-    _tie(captive)
-    hero = create_agent(name="Hero", position=(1, 2), personality=".", is_player=True)
+
+def test_stunned_loses_whole_turn(client):
+    hero = _player("Hero", (2, 2))
+    _set(hero, stunned={"turns": 1})
+    body = _manual(client, hero, move="0,0", say="I act!")
+    assert body["ok"] is True, body
+    assert body["message"] == "Hero is stunned and loses the turn."
+    assert body["turn_overridden"] is True
+    assert get_session().get_agent(hero.id).position == (2, 2)
+    assert _conds(hero) == {}
+    _manual(client, hero, move="0,0")
+    assert get_session().get_agent(hero.id).position == (0, 0)
+
+
+def test_stunned_ai_agent_skips_llm(client, monkeypatch):
+    import backend.turn_runner as runner
+
+    goblin = create_agent(name="Goblin", position=(1, 1), personality=".")
+    _set(goblin, stunned={"turns": 0})
+
+    def boom(prompt):
+        raise AssertionError("LLM must not be called for a stunned agent")
+
+    monkeypatch.setattr(runner, "get_compound_turn", boom)
+    client.post("/api/active-agent", json={"name_or_id": goblin.id})
+    body = client.post("/api/turn", json={"agent_id": goblin.id}).json()
+    assert body["ok"] is True, body
+    assert "stunned" in body["message"]
+    assert _conds(goblin)["stunned"]["turns"] == 0
+
+
+def test_rooted_agent_does_not_walk_to_reach_an_object(client):
+    hero = _player("Hero", (0, 0))
+    _set(hero, rooted={"turns": 0})
+    chest = create_object(name="Chest", position=(4, 4))
+    add_object_action(
+        chest.id, ObjectAction(name="open", range=1, result="Opened.", passive_result="")
+    )
+    body = _manual(client, hero, action="interact", target=chest.id, verb="open")
+    assert body["ok"] is True, body
+    assert "out of reach" in body["message"]
+    assert get_session().get_agent(hero.id).position == (0, 0)
+
+
+def test_untie_verb_frees_neighbor_but_not_self(client):
+    captive = _player("Mira", (2, 2))
+    hero = _player("Hero", (1, 2))
+    _set(captive, rooted={"turns": 0, "untie": True})
+    selfish = _manual(client, captive, action="verb", verb="untie", target=captive.id)
+    assert "rooted" in _conds(captive), selfish
+    body = _manual(client, hero, action="verb", verb="untie", target=captive.id)
+    assert body["ok"] is True, body
+    assert _conds(captive) == {}
+
+
+def test_untie_refused_for_magic_root(client):
+    captive = _player("Mira", (2, 2))
+    hero = _player("Hero", (1, 2))
+    _set(captive, rooted={"turns": 0})
+    _manual(client, hero, action="verb", verb="untie", target=captive.id)
+    assert "rooted" in _conds(captive)
+
+
+def test_untie_action_on_ropes_frees_captive_and_removes_ropes(client):
+    captive = _player("Mira", (2, 2))
+    _set(captive, rooted={"turns": 0})
+    hero = _player("Hero", (1, 2))
     ropes = create_object(name="Ropes", position=(2, 1), blocks_movement=False)
     add_object_action(
         ropes.id,
@@ -91,43 +174,138 @@ def test_untie_action_frees_captive_and_removes_ropes(client):
             name="untie",
             range=1,
             result="You cut Mira free.",
-            passive_result="{actor} cuts Mira free.",
+            passive_result="",
             handler_id="untie_agent",
             handler_params={"agent": "", "remove_object": "yes"},
         ),
     )
     body = _manual(client, hero, action="interact", target=ropes.id, verb="untie")
     assert body["ok"] is True, body
-    session = get_session()
-    assert not conditions.is_rooted(session.get_agent(captive.id))
-    assert session.find_object(ropes.id) is None
-    moved = _manual(client, captive, move="0,0")
-    assert session.get_agent(captive.id).position == (0, 0), moved
+    assert _conds(captive) == {}
+    assert get_session().find_object(ropes.id) is None
 
 
-def test_condition_form_section_and_prompt_line(client):
+def test_bear_trap_roots_whoever_triggers_it_for_full_turns(client):
+    hero = _player("Hero", (1, 0))
+    trap = create_object(name="Bear trap", position=(1, 1), blocks_movement=False)
+    add_object_action(
+        trap.id,
+        ObjectAction(
+            name="step",
+            range=1,
+            result="Snap! The trap bites your leg.",
+            passive_result="",
+            handler_id="apply_condition",
+            handler_params={"condition": "rooted", "turns": "2", "untie": "no"},
+        ),
+    )
+    body = _manual(client, hero, action="interact", target=trap.id, verb="step")
+    assert body["ok"] is True, body
+    # Trap went off during Hero's own turn, so that turn does not count.
+    assert _conds(hero)["rooted"]["turns"] == 2
+    _manual(client, hero)
+    assert _conds(hero)["rooted"]["turns"] == 2 - 1
+
+
+def _give_rope(client, owner):
+    from studio_plugin_rpg.inventory import state as inv
+
+    inv.set_agent_items(
+        get_session(),
+        owner.id,
+        [
+            {
+                "item_id": "obj_rope_01",
+                "name": "Rope",
+                "description": "Rough hemp rope.",
+                "actions": {
+                    "tie_up": {
+                        "name": "tie_up",
+                        "range": 1,
+                        "result": "You bind {target} tight.",
+                        "passive_result": "{actor} ties up {target}.",
+                        "handler_id": "apply_condition_to_target",
+                        "handler_params": {"condition": "rooted", "turns": "0", "untie": "yes"},
+                    }
+                },
+            }
+        ],
+    )
+
+
+def test_rope_ties_up_a_target_who_can_then_be_untied(client):
+    goblin = _player("Goblin", (1, 1))
+    captive = _player("Mira", (2, 1))
+    _give_rope(client, goblin)
+    body = _manual(client, goblin, action="verb", verb="tie_up", target=captive.id)
+    assert body["ok"] is True, body
+    assert _conds(captive)["rooted"] == {"turns": 0, "untie": True}
     from studio_plugin_rpg.combat import prompt as combat_prompt
 
-    captive = create_agent(name="Mira", position=(2, 2), personality=".")
+    goblin_text = combat_prompt.format_combat_prompt(
+        get_session(), get_session().get_agent(goblin.id)
+    )
+    assert '"verb": "untie", "target": "' + captive.id in goblin_text
+    assert '"verb": "tie_up"' in goblin_text
+    captive_text = combat_prompt.format_combat_prompt(
+        get_session(), get_session().get_agent(captive.id)
+    )
+    assert "you are rooted (until someone frees you)" in captive_text
+    assert '"verb": "untie"' not in captive_text
+
+
+def test_rope_refused_on_healthy_target_during_combat(client):
+    goblin = _player("Goblin", (1, 1))
+    hero = _player("Hero", (2, 1))
+    _give_rope(client, goblin)
+    assert client.post(
+        "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": {}}
+    ).json()["ok"]
+    client.post("/api/active-agent", json={"name_or_id": goblin.id})
+    from backend.initiative import put_initiative
+
+    put_initiative(get_session(), enabled=True, order=[goblin.id, hero.id], index=0)
+    _manual(client, goblin, action="verb", verb="tie_up", target=hero.id)
+    assert _conds(hero) == {}
+
+
+def test_weapon_on_hit_stun(client, monkeypatch):
+    from studio_plugin_rpg.combat import handlers
+    from studio_plugin_rpg.conditions import apply_condition, get_conditions
+
+    class _Action:
+        handler_params = {"on_hit_stun": "1", "on_hit_root": ""}
+
+    assert handlers.on_hit_conditions(_Action()) == [("stunned", 1)]
+    assert handlers.validate_combat_attack_params({"on_hit_root": "x"})
+    hero = _player("Hero", (2, 1))
+    apply_condition(get_session(), get_session().get_agent(hero.id), "rooted", 3)
+    apply_condition(get_session(), get_session().get_agent(hero.id), "rooted", 1)
+    assert get_conditions(get_session().get_agent(hero.id))["rooted"]["turns"] == 3, "longer wins"
+
+
+def test_condition_form_section_round_trip(client):
     merged = client.post(
         "/api/entity-form-sections/merge",
         json={
             "kind": "agent",
             "private_data": "",
-            "values": {"efs_rpg_condition_rooted": True},
+            "values": {
+                "efs_rpg_condition_rooted": "0",
+                "efs_rpg_condition_stunned": "",
+                "efs_rpg_condition_rooted_untie": True,
+            },
         },
     ).json()
-    assert json.loads(merged["private_data"]) == {"rpg_conditions": {"rooted": True}}
-    get_session().set_entity_private_data(captive.id, merged["private_data"])
-    text = combat_prompt.format_combat_prompt(get_session(), get_session().get_agent(captive.id))
-    assert "you are rooted" in text
-    assert "Until then you can move" not in text
-    untied = client.post(
+    assert json.loads(merged["private_data"]) == {
+        "rpg_conditions": {"rooted": {"turns": 0, "untie": True}}
+    }
+    cleared = client.post(
         "/api/entity-form-sections/merge",
         json={
             "kind": "agent",
             "private_data": merged["private_data"],
-            "values": {"efs_rpg_condition_rooted": False},
+            "values": {"efs_rpg_condition_rooted": "", "efs_rpg_condition_stunned": ""},
         },
     ).json()
-    assert untied["private_data"] == ""
+    assert cleared["private_data"] == ""

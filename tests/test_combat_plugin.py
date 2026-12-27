@@ -658,3 +658,43 @@ def test_agent_template_keeps_gear_and_equipment(client, tmp_path, monkeypatch):
         assert cstate.get_equipped_weapon_id(session, spawned["entity_id"]) == items[0]["item_id"]
         ids.add(items[0]["item_id"])
     assert len(ids) == 3, "every copy gets its own spear id"
+
+
+def test_weapon_on_hit_stun_skips_targets_next_turn(client, monkeypatch):
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    assert client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "grant_from_template", "params": {"template_id": "rpg-club"}},
+    ).json()["ok"]
+    items = session.extensions["inventory"]["by_agent"][fighter.id]
+    club = next(item for item in items if item["name"] == "Club")
+    club["actions"]["bash"]["handler_params"]["on_hit_stun"] = "1"
+    assert client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "equip_item", "params": {"item_id": club["item_id"]}},
+    ).json()["ok"]
+    assert client.post(
+        "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": {}}
+    ).json()["ok"]
+    put_initiative(session, enabled=True, order=[fighter.id, foe.id], index=0)
+
+    import studio_plugin_rpg.combat.dice as combat_dice
+
+    monkeypatch.setattr(combat_dice, "roll_d20", lambda rng=None: 20)
+    hit = client.post(
+        "/api/turn/manual",
+        json={
+            "compound_turn": {
+                "reasoning": "Bash.",
+                "action": "verb",
+                "verb": "bash",
+                "target": foe.id,
+            }
+        },
+    ).json()
+    assert hit["ok"] is True, hit
+    assert "stunned for 1 turn" in hit["message"]
+    from studio_plugin_rpg import conditions
+
+    assert conditions.is_stunned(session.get_agent(foe.id))

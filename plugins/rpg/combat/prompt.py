@@ -37,7 +37,7 @@ def format_combat_prompt(session, agent) -> str:
         f"- AC: {ac}",
     ]
     if conditions is not None:
-        lines.extend(conditions.condition_prompt_lines(agent))
+        lines.extend(conditions.condition_prompt_lines(session, agent))
 
     weapon = equip.get_equipped_weapon(session, agent)
     armor = equip.get_equipped_armor(session, agent)
@@ -120,6 +120,8 @@ def format_combat_prompt(session, agent) -> str:
                 tags.append("you")
             if other.id == current_id:
                 tags.append("current turn")
+            if conditions is not None:
+                tags.extend(conditions.status_tags(other))
             tag_part = f" [{', '.join(tags)}]" if tags else ""
             lines.append(f"- {other.name} ({other.id}) {hp_part}{tag_part}")
 

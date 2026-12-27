@@ -146,6 +146,9 @@ def ensure_attack_verb(ctx, action_name: str) -> None:
 
     def path_range(session, agent, area, turn):
         del area, turn
+        conditions = sys.modules.get("studio_plugin_rpg.conditions")
+        if conditions is not None and conditions.is_rooted(agent):
+            return -1  # rooted: no walking into range
         profile = attack_profile_for_agent(session, agent)
         if name == sheet.UNARMED_ACTION and equip.get_equipped_weapon(session, agent):
             return sheet.UNARMED_RANGE
@@ -368,6 +371,15 @@ def flush_deferred_downed_events(session) -> None:
     _deferred_downed_events = remaining
 
 
+def _with_effect(outcome: ActionOutcome, note: str) -> ActionOutcome:
+    if not note:
+        return outcome
+    return ActionOutcome(
+        result=(outcome.result or "").rstrip() + note,
+        passive_result=(outcome.passive_result or "").rstrip() + note,
+    )
+
+
 def resolve_attack(
     session,
     agent,
@@ -478,23 +490,35 @@ def resolve_attack(
     if isinstance(dmg, str):
         return dmg
     new_hp, downed = _apply_damage_and_maybe_down(session, agent, target, int(dmg["total"]))
+    effect_note = ""
+    conditions = sys.modules.get("studio_plugin_rpg.conditions")
+    if combat_action is not None and handlers is not None and conditions is not None and not downed:
+        applied = []
+        for name, turns in handlers.on_hit_conditions(combat_action):
+            if conditions.apply_condition(session, target, name, turns) is None:
+                applied.append(conditions.describe(name, turns))
+        if applied:
+            effect_note = f" {target.name} is {' and '.join(applied)}."
     if combat_action is not None and handlers is not None:
-        return handlers.format_attack_outcome(
-            action=combat_action,
-            actor_name=agent.name,
-            target_name=target.name,
-            action_name=action_name,
-            weapon_name=str(weapon_name),
-            hit=True,
-            attack_roll=d20,
-            attack_bonus=attack_bonus,
-            attack_total=total,
-            target_ac=ac,
-            attack_detail=roll_detail,
-            damage_detail=str(dmg["detail"]),
-            damage_total=int(dmg["total"]),
-            target_hp=new_hp,
-            downed=downed,
+        return _with_effect(
+            handlers.format_attack_outcome(
+                action=combat_action,
+                actor_name=agent.name,
+                target_name=target.name,
+                action_name=action_name,
+                weapon_name=str(weapon_name),
+                hit=True,
+                attack_roll=d20,
+                attack_bonus=attack_bonus,
+                attack_total=total,
+                target_ac=ac,
+                attack_detail=roll_detail,
+                damage_detail=str(dmg["detail"]),
+                damage_total=int(dmg["total"]),
+                target_hp=new_hp,
+                downed=downed,
+            ),
+            effect_note,
         )
     down_note = f" {target.name} is downed!" if downed else f" ({target.name} HP {new_hp})."
     return ActionOutcome(

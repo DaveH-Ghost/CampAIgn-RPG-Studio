@@ -41,6 +41,9 @@ def set_agent_items(session, agent_id: str, items: list[dict[str, Any]]) -> None
     combat_equip = sys.modules.get("studio_plugin_rpg.combat.equip")
     if combat_equip is not None:
         combat_equip.clear_stale_equipment(session, agent_id)
+    conditions = sys.modules.get("studio_plugin_rpg.conditions")
+    if conditions is not None:
+        conditions.ensure_item_verbs_for_items(items)
 
 
 def find_item(session, agent_id: str, item_id: str) -> tuple[list[dict[str, Any]], int | None]:

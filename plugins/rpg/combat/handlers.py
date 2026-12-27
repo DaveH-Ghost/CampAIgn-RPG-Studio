@@ -28,6 +28,18 @@ PARAM_FIELDS = [
         "template_vars": True,
         "default": "{actor} misses {target}.",
     },
+    {
+        "name": "on_hit_root",
+        "label": "On hit: root target for N turns (blank = no, 0 = until freed)",
+        "type": "number",
+        "required": False,
+    },
+    {
+        "name": "on_hit_stun",
+        "label": "On hit: stun target for N turns (blank = no, 0 = until freed)",
+        "type": "number",
+        "required": False,
+    },
 ]
 
 SUMMARY_TEMPLATE = "combat_attack"
@@ -80,8 +92,22 @@ INTERACT_TEMPLATE_VARS = (
 )
 
 
+def on_hit_conditions(action) -> list[tuple[str, int]]:
+    """[(condition, turns)] from on_hit_root / on_hit_stun params (blank = none)."""
+    params = dict(getattr(action, "handler_params", None) or {})
+    out: list[tuple[str, int]] = []
+    for key, name in (("on_hit_root", "rooted"), ("on_hit_stun", "stunned")):
+        raw = str(params.get(key) or "").strip()
+        if raw.isdigit():
+            out.append((name, int(raw)))
+    return out
+
+
 def validate_combat_attack_params(params: dict[str, str]) -> str | None:
-    del params
+    for key in ("on_hit_root", "on_hit_stun"):
+        raw = str(params.get(key) or "").strip()
+        if raw and not raw.isdigit():
+            return f"{key} must be blank or a whole number (0 = until freed)."
     return None
 
 

@@ -43,7 +43,11 @@ def is_inventory_only_handler(handler_id: str | None) -> bool:
 
 def hides_from_world_interactions(handler_id: str | None) -> bool:
     """True when the action must not appear on map object interaction lists."""
-    return is_inventory_only_handler(handler_id) or is_combat_attack_handler(handler_id)
+    return (
+        is_inventory_only_handler(handler_id)
+        or is_combat_attack_handler(handler_id)
+        or handler_id == "apply_condition_to_target"
+    )
 
 
 def item_as_object(item: dict[str, Any], agent) -> Object:
