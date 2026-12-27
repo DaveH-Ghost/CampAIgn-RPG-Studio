@@ -26,6 +26,7 @@ def _import_plugin_module(relative_name: str):
 
 state = _import_plugin_module("state")
 sheet = _import_plugin_module("sheet")
+requirements = _import_plugin_module("requirements")
 dice = _import_plugin_module("dice")
 equip = _import_plugin_module("equip")
 attack = _import_plugin_module("attack")

@@ -144,8 +144,31 @@ def _equipped_weapon_item(session, agent) -> dict[str, Any] | None:
     return items[index]
 
 
+def blocked_weapon_verbs(session, agent) -> dict[str, str]:
+    """Attack actions on the equipped weapon this agent lacks the skill for: verb -> why."""
+    handlers = sys.modules.get("studio_plugin_rpg.combat.handlers")
+    requirements = sys.modules.get("studio_plugin_rpg.combat.requirements")
+    if handlers is None or requirements is None:
+        return {}
+    if equip.get_equipped_weapon(session, agent) is None:
+        return {}
+    item = _equipped_weapon_item(session, agent)
+    out = {}
+    for name in handlers.combat_attack_action_names(item):
+        why = requirements.action_problem(
+            agent, item, handlers.find_combat_attack_action(item, name)
+        )
+        if why:
+            out[name] = why
+    return out
+
+
 def weapon_verbs_for_agent(session, agent) -> list[str]:
-    """Allowed attack verb names for the agent's current weapon (or unarmed)."""
+    """Allowed attack verb names for the agent's current weapon (or unarmed).
+
+    Attack actions that need a skill the agent lacks are left out; if that
+    leaves nothing, the agent fights unarmed.
+    """
     if equip.get_equipped_weapon(session, agent) is None:
         return [sheet.UNARMED_ACTION]
     handlers = sys.modules.get("studio_plugin_rpg.combat.handlers")
@@ -155,7 +178,11 @@ def weapon_verbs_for_agent(session, agent) -> list[str]:
         if profile.get("action"):
             return [str(profile["action"])]
         return []
-    return handlers.weapon_attack_verbs(item, profile)
+    blocked = blocked_weapon_verbs(session, agent)
+    verbs = [v for v in handlers.weapon_attack_verbs(item, profile) if v not in blocked]
+    if not verbs and blocked:
+        return [sheet.UNARMED_ACTION]
+    return verbs
 
 
 def ensure_attack_verb(ctx, action_name: str) -> None:
@@ -552,8 +579,11 @@ def resolve_attack(
         return target_gate
 
     profile = attack_profile_for_agent(session, agent)
+    blocked = blocked_weapon_verbs(session, agent)
+    if action_name in blocked:
+        return blocked[action_name]
     if action_name == sheet.UNARMED_ACTION:
-        if equip.get_equipped_weapon(session, agent) is not None:
+        if sheet.UNARMED_ACTION not in weapon_verbs_for_agent(session, agent):
             return "You have a weapon equipped; use its attack action instead of unarmed."
         profile = sheet.unarmed_profile()
     else:

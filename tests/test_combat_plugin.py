@@ -1779,3 +1779,59 @@ def test_items_with_a_skill_requirement_only_work_for_the_trained(client, monkey
     session.set_entity_private_data(foe.id, json.dumps(blob))
     text = prompt.format_combat_prompt(session, session.get_agent(foe.id))
     assert '"verb": "drink"' in text and '"verb": "fireball"' not in text
+
+
+def test_weapon_attack_and_rope_can_require_a_skill(client, monkeypatch):
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    _no_llm(monkeypatch)
+    put_initiative(session, enabled=False, order=[], index=0)
+    sword = _grant(client, session, fighter, "rpg-longsword")
+    client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "equip_item", "params": {"item_id": sword["item_id"]}},
+    )
+    from studio_plugin_rpg.inventory import state as inv_state
+
+    # Give the sword a second, trained-only attack: "riposte" needs swordplay 2.
+    items = session.extensions["inventory"]["by_agent"][fighter.id]
+    sw = next(i for i in items if i["item_id"] == sword["item_id"])
+    (basic_name,) = [n for n, a in sw["actions"].items() if a.get("handler_id") == "combat_attack"]
+    special = json.loads(json.dumps(sw["actions"][basic_name]))
+    special["handler_params"]["requires_skill"] = "swordplay 2"
+    sw["actions"]["riposte"] = special
+    inv_state.set_agent_items(session, fighter.id, items)
+    assert _start_with_teams(client, {fighter.id: "party", foe.id: "goblins"})["ok"]
+    put_initiative(session, enabled=True, order=[fighter.id, foe.id], index=0)
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+
+    from studio_plugin_rpg.combat import attack, prompt
+
+    me = session.get_agent(fighter.id)
+    assert attack.weapon_verbs_for_agent(session, me) == [basic_name]
+    assert "riposte" not in prompt.format_combat_prompt(session, me)
+    body = _fighter_turn(client, action="verb", verb="riposte", target=foe.id)
+    assert "needs swordplay 2" in body["message"]
+
+    blob = json.loads(me.private_data)
+    blob["skills_plugin"] = {"skills": {"Swordplay": 2}}
+    session.set_entity_private_data(fighter.id, json.dumps(blob))
+    assert "riposte" in attack.weapon_verbs_for_agent(session, session.get_agent(fighter.id))
+
+    # A weapon whose only attack needs a skill: untrained wielders fight unarmed.
+    sw["actions"].pop("riposte")
+    sw["actions"][basic_name]["handler_params"]["requires_skill"] = "polearms 1"
+    inv_state.set_agent_items(session, fighter.id, items)
+    assert attack.weapon_verbs_for_agent(session, session.get_agent(fighter.id)) == ["unarmed"]
+
+    # Rope: tie_up can need a skill too.
+    rope = _grant(client, session, foe, "rpg-rope")
+    gob_items = session.extensions["inventory"]["by_agent"][foe.id]
+    next(i for i in gob_items if i["item_id"] == rope["item_id"])["actions"]["tie_up"][
+        "handler_params"
+    ]["requires_skill"] = "rope use 1"
+    inv_state.set_agent_items(session, foe.id, gob_items)
+    from studio_plugin_rpg import conditions
+
+    lines = conditions.condition_prompt_lines(session, session.get_agent(foe.id))
+    assert not any("tie_up" in line for line in lines)

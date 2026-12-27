@@ -8,6 +8,7 @@ from typing import Any
 from campaign_rpg_engine.action_outcome import ActionOutcome
 
 state = sys.modules["studio_plugin_rpg.combat.state"]
+requirements = sys.modules["studio_plugin_rpg.combat.requirements"]
 
 HANDLER_ID = "combat_attack"
 
@@ -40,6 +41,7 @@ PARAM_FIELDS = [
         "type": "number",
         "required": False,
     },
+    requirements.field("swordplay 2"),
 ]
 
 SUMMARY_TEMPLATE = "combat_attack"

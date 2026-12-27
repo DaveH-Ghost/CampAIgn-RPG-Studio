@@ -84,11 +84,7 @@ PARAM_FIELDS = [
         "label": "On hit: stun for N turns (blank = no, 0 = until freed)",
         "type": "number",
     },
-    {
-        **next(f for f in healing.PARAM_FIELDS if f["name"] == "requires_skill"),
-        "label": "Requires skill (blank = anyone), e.g. arcane magic 1",
-        "placeholder": "arcane magic 1",
-    },
+    sys.modules["studio_plugin_rpg.combat.requirements"].field("arcane magic 1"),
     *[f for f in healing.PARAM_FIELDS if f["name"] in ("cost_resource", "cost_amount", "use_up")],
 ]
 

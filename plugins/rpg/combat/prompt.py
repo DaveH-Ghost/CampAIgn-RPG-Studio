@@ -86,14 +86,8 @@ def format_combat_prompt(session, agent) -> str:
         item_id = weapon.get("item_id")
         verbs: list[str] = []
         handlers = sys.modules.get("studio_plugin_rpg.combat.handlers")
-        inv = sys.modules.get("studio_plugin_rpg.inventory.state")
-        item = None
-        if inv is not None and item_id:
-            items, index = inv.find_item(session, agent.id, str(item_id))
-            if index is not None:
-                item = items[index]
         if handlers is not None:
-            verbs = handlers.weapon_attack_verbs(item, weapon)
+            verbs = attack.weapon_verbs_for_agent(session, agent)
         elif weapon.get("action"):
             verbs = [str(weapon["action"])]
         verb_part = f" [{', '.join(verbs)}]" if verbs else " (add combat_attack Manage actions)"

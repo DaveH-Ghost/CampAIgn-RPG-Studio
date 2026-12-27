@@ -315,6 +315,8 @@ def condition_prompt_lines(session, agent) -> list[str]:
                 )
             lines.append(line)
     for verb, item, action in _item_condition_actions(session, agent):
+        if _skill_problem(agent, item, action):
+            continue  # not told about items it cannot use
         detail = describe(
             str(action.handler_params.get("condition") or ROOTED),
             _int(action.handler_params.get("turns")),
@@ -467,7 +469,23 @@ APPLY_PARAM_FIELDS = [
 APPLY_TO_TARGET_PARAM_FIELDS = [
     *APPLY_PARAM_FIELDS[:2],
     {**APPLY_PARAM_FIELDS[2], "default": "yes"},
+    {
+        "name": "requires_skill",
+        "label": "Requires skill (blank = anyone), e.g. rope use 1",
+        "type": "text",
+        "required": False,
+        "placeholder": "rope use 1",
+    },
 ]
+
+
+def _skill_problem(agent, item, action) -> str | None:
+    requirements = sys.modules.get("studio_plugin_rpg.combat.requirements")
+    if requirements is None:
+        return None
+    return requirements.action_problem(agent, item, action)
+
+
 UNTIE_PARAM_FIELDS = [
     {
         "name": "agent",
@@ -670,6 +688,9 @@ def _make_item_verb_executor(verb: str):
         if match is None:
             return f"You are not carrying anything you can {verb} with."
         item, action = match
+        skill = _skill_problem(agent, item, action)
+        if skill:
+            return skill
         target_id = (turn.target or "").strip()
         if target_id == agent.id:
             return f"You cannot {verb} yourself."

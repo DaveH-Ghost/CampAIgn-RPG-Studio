@@ -28,6 +28,7 @@ state = sys.modules["studio_plugin_rpg.combat.state"]
 sheet = sys.modules["studio_plugin_rpg.combat.sheet"]
 dice = sys.modules["studio_plugin_rpg.combat.dice"]
 attack = sys.modules["studio_plugin_rpg.combat.attack"]
+requirements = sys.modules["studio_plugin_rpg.combat.requirements"]
 
 HANDLER_ID = "combat_heal"
 WHO = ("anyone", "self", "others")
@@ -53,13 +54,7 @@ PARAM_FIELDS = [
         ],
         "default": "anyone",
     },
-    {
-        "name": "requires_skill",
-        "label": "Requires skill (blank = anyone), e.g. divine magic 1",
-        "type": "text",
-        "required": False,
-        "placeholder": "divine magic 1",
-    },
+    requirements.field("divine magic 1"),
     {
         "name": "area_radius",
         "label": "Area radius in tiles (0 = one person); heals you and allies around the target",
@@ -93,39 +88,12 @@ PARAM_FIELDS = [
 # --- shared helpers (also used by area attacks) --------------------------------
 
 
-def _norm(name: str) -> str:
-    return " ".join(str(name or "").lower().split())
-
-
 def required_skills(params: dict[str, Any]) -> dict[str, int]:
-    """``"divine magic 1, healing 2"`` -> ``{"divine magic": 1, "healing": 2}``."""
-    raw = str(params.get("requires_skill") or "").strip()
-    if not raw:
-        return {}
-    form = sys.modules.get("studio_plugin_rpg.skills.form_section")
-    if form is not None:
-        parsed = form.parse_skills_text(raw)
-    else:
-        parsed = {}
-        for piece in raw.split(","):
-            head, _, tail = piece.strip().rpartition(" ")
-            if tail.isdigit() and head:
-                parsed[head] = int(tail)
-            elif piece.strip():
-                parsed[piece.strip()] = 1
-    return {_norm(k): int(v) for k, v in parsed.items() if _norm(k)}
+    return requirements.required_skills(params)
 
 
 def requirement_problem(agent, item: dict, params: dict[str, Any]) -> str | None:
-    """None if *agent* has every skill the action needs, else why not."""
-    needed = required_skills(params)
-    if not needed:
-        return None
-    have = {_norm(k): int(v) for k, v in (attack._skills_sheet(agent).get("skills") or {}).items()}
-    missing = [f"{name} {level}" for name, level in needed.items() if have.get(name, 0) < level]
-    if not missing:
-        return None
-    return f"You don't know how to use {item.get('name') or 'that'} (needs {', '.join(missing)})."
+    return requirements.problem(agent, str(item.get("name") or "that"), params)
 
 
 def cost_of(params: dict[str, Any]) -> tuple[str, int]:
