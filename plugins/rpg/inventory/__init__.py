@@ -33,6 +33,7 @@ handlers = _import_plugin_module("handlers")
 interact = _import_plugin_module("interact")
 social = _import_plugin_module("social")
 from_template = _import_plugin_module("from_template")
+template_data = _import_plugin_module("template_data")
 
 PLUGIN_ID = state.RPG_PLUGIN_ID
 PLUGIN_LABEL = "Inventory"
@@ -378,6 +379,10 @@ def register(ctx):
             interact.register_all_carried_action_verbs(ctx, session)
 
     ctx.on("session_loaded", on_session_loaded)
+    ctx.register_agent_template_data(
+        template_data.export_agent_items,
+        template_data.apply_agent_items,
+    )
 
     def inventory_pick_up(session, area, agent, obj, action) -> str | None:
         del area, action

@@ -140,9 +140,56 @@ def export_entity_template(
             include_memory=include_memory,
             preserve_id=preserve_id,
         )
+        plugin_data = _export_plugin_agent_data(session, agent)
+        if plugin_data:
+            template["plugin_data"] = plugin_data
     else:
         return {"ok": False, "message": "kind must be 'object' or 'agent'."}
     return {"ok": True, "template": template}
+
+
+def _export_plugin_agent_data(session: Session, agent) -> dict[str, Any]:
+    from backend.plugin_registry import is_plugin_enabled, list_installed_plugins
+
+    out: dict[str, Any] = {}
+    for manifest in list_installed_plugins():
+        if not manifest.agent_template_data:
+            continue
+        if not is_plugin_enabled(session, manifest.plugin_id):
+            continue
+        merged: dict[str, Any] = {}
+        for export, _apply in manifest.agent_template_data:
+            data = export(session, agent)
+            if isinstance(data, dict) and data:
+                merged.update(data)
+        if merged:
+            out[manifest.plugin_id] = merged
+    return out
+
+
+def _apply_plugin_agent_data(session: Session, agent, plugin_data: Any) -> list[str]:
+    """Restore plugin data from a template onto a freshly spawned agent."""
+    if not isinstance(plugin_data, dict) or not plugin_data:
+        return []
+    from backend.plugin_registry import is_plugin_enabled, list_installed_plugins
+
+    manifests = {m.plugin_id: m for m in list_installed_plugins()}
+    notes: list[str] = []
+    for plugin_id, data in plugin_data.items():
+        manifest = manifests.get(plugin_id)
+        if manifest is None or not manifest.agent_template_data:
+            notes.append(f"Skipped {plugin_id} data (plugin not installed).")
+            continue
+        if not is_plugin_enabled(session, plugin_id):
+            notes.append(
+                f"Skipped {manifest.label} data (enable the {manifest.label} plugin first)."
+            )
+            continue
+        for _export, apply in manifest.agent_template_data:
+            note = apply(session, agent, data)
+            if note:
+                notes.append(str(note))
+    return notes
 
 
 def save_entity_from_world(
@@ -223,9 +270,14 @@ def spawn_entity_from_template_data(
 
     if not result.ok:
         return {"ok": False, "message": result.message}
+    message = result.message
+    if kind == "agent" and result.agent is not None:
+        notes = _apply_plugin_agent_data(session, result.agent, template.get("plugin_data"))
+        if notes:
+            message = " ".join([message, *notes])
     return {
         "ok": True,
-        "message": result.message,
+        "message": message,
         "kind": kind,
         "entity_id": (
             result.object.id

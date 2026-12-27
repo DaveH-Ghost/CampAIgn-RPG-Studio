@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -616,3 +617,44 @@ def test_starter_dagger_grants_equips_and_attacks(client, monkeypatch):
     assert hit.json()["ok"] is True, hit.text
     hp = json.loads(session.get_agent(foe.id).private_data)["combat_plugin"]["hp"]
     assert hp < 10
+
+
+def test_agent_template_keeps_gear_and_equipment(client, tmp_path, monkeypatch):
+    """Save a goblin with a spear as a template; each copy gets its own equipped spear."""
+    import backend.entity_templates_api as eta
+
+    _enable_deps(client)
+    goblin = create_agent(name="Goblin", position=(1, 1), personality=".")
+    client.post("/api/active-agent", json={"name_or_id": goblin.id})
+    granted = client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "grant_from_template", "params": {"template_id": "rpg-spear"}},
+    )
+    assert granted.json()["ok"], granted.text
+    session = get_session()
+    spear_id = session.extensions["inventory"]["by_agent"][goblin.id][0]["item_id"]
+    assert client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "equip_item", "params": {"item_id": spear_id}},
+    ).json()["ok"]
+
+    monkeypatch.setattr(eta, "_template_path", lambda name: tmp_path / name)
+    monkeypatch.setattr(eta, "_ensure_templates_dir", lambda: tmp_path)
+    saved = eta.save_entity_from_world(
+        session, kind="agent", entity_id=goblin.id, filename="goblin.json"
+    )
+    assert saved["ok"], saved
+    data = json.loads((tmp_path / "goblin.json").read_text(encoding="utf-8"))
+    assert data["plugin_data"]["rpg"]["equipped_weapon"] == 0
+
+    cstate = sys.modules["studio_plugin_rpg.combat.state"]
+    ids = {spear_id}
+    for pos in ((3, 1), (3, 3)):
+        spawned = eta.spawn_entity_template(session, "goblin", position=pos)
+        assert spawned["ok"], spawned
+        assert "Equipped: Spear" in spawned["message"]
+        items = session.extensions["inventory"]["by_agent"][spawned["entity_id"]]
+        assert len(items) == 1
+        assert cstate.get_equipped_weapon_id(session, spawned["entity_id"]) == items[0]["item_id"]
+        ids.add(items[0]["item_id"])
+    assert len(ids) == 3, "every copy gets its own spear id"

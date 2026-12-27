@@ -55,7 +55,10 @@ def _manual(client, agent, **turn):
     client.post("/api/active-agent", json={"name_or_id": agent.id})
     return client.post(
         "/api/turn/manual",
-        json={"compound_turn": {"reasoning": "test", "action": "none", **turn}, "agent_id": agent.id},
+        json={
+            "compound_turn": {"reasoning": "test", "action": "none", **turn},
+            "agent_id": agent.id,
+        },
     ).json()
 
 

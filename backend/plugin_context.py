@@ -37,6 +37,10 @@ class PluginManifest:
     )
     # fn(session, agent, compound_turn) -> (compound_turn, note | None)
     turn_filters: list[Callable[..., Any]] = field(default_factory=list)
+    # (export(session, agent) -> dict | None, apply(session, agent, data) -> str | None)
+    agent_template_data: list[tuple[Callable[..., Any], Callable[..., Any]]] = field(
+        default_factory=list
+    )
 
     def to_catalog_dict(self, *, enabled: bool) -> dict[str, Any]:
         return {
@@ -187,6 +191,21 @@ class PluginContext:
         plugin is enabled for the session.
         """
         self._manifest.turn_filters.append(fn)
+
+    def register_agent_template_data(
+        self,
+        export: Callable[..., Any],
+        apply: Callable[..., Any],
+    ) -> None:
+        """
+        Carry plugin data (e.g. inventory) inside saved agent templates.
+
+        *export(session, agent)* returns a JSON-safe dict (or ``None`` for
+        nothing); it is stored under ``template["plugin_data"][plugin_id]``.
+        *apply(session, new_agent, data)* restores it when the template is
+        loaded and may return a short note for the toast.
+        """
+        self._manifest.agent_template_data.append((export, apply))
 
     def register_entity_form_section(
         self,
