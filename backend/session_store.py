@@ -11,6 +11,7 @@ implemented here.
 
 from __future__ import annotations
 
+import copy
 import os
 from collections import deque
 from typing import Any
@@ -92,8 +93,14 @@ class SessionStore:
         self.clear_undo()
 
     def capture_checkpoint(self) -> dict[str, Any]:
-        """Full save-dict snapshot for turn undo."""
-        return self._session.to_save_dict()
+        """Full save-dict snapshot for turn undo.
+
+        Deep-copied: the engine's save dict shares plugin extension dicts
+        (inventory, combat, ...) with the live session, so without a copy a
+        turn's in-place changes would leak into the checkpoint and Undo would
+        not take them back.
+        """
+        return copy.deepcopy(self._session.to_save_dict())
 
     def push_undo(self, checkpoint: dict[str, Any]) -> None:
         """Record a pre-turn checkpoint after a successful turn."""
