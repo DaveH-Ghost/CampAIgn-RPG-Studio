@@ -145,17 +145,17 @@ def register_reference_handlers() -> None:
     register_interaction_handler(
         "delete_self",
         delete_self,
-        description="Remove the interacted object from the area",
+        description="Remove this object (eat the apple, smash the vase)",
     )
     register_interaction_handler(
         "random_move_self",
         random_move_self,
-        description="Move the interacted object to a different random in-bounds grid position",
+        description="Send this object to a random spot (kick the ball)",
     )
     register_interaction_handler(
         "move_area",
         move_area,
-        description="Transfer the interacting agent to another area at dest-at (requires dest-area, dest-at)",
+        description="Take the agent to another area (doors, stairs, portals)",
         validate_params=validate_move_area_params,
         param_fields=MOVE_AREA_PARAM_FIELDS,
         summary_template="move_area → {dest-area} ({dest-at})",
@@ -163,7 +163,7 @@ def register_reference_handlers() -> None:
     register_interaction_handler(
         "set_object_text",
         set_object_text,
-        description="Update this object's passive and/or detailed description",
+        description="Change how this object looks (the chest is now open)",
         validate_params=validate_set_object_text_params,
         param_fields=SET_OBJECT_TEXT_PARAM_FIELDS,
         summary_template="set_object_text",
@@ -171,7 +171,7 @@ def register_reference_handlers() -> None:
     register_interaction_handler(
         "set_action_enabled",
         set_action_enabled,
-        description="Show or hide an action on this object (target=_self or action name)",
+        description="Turn an action on this object on or off (unlock a door)",
         validate_params=validate_set_action_enabled_params,
         param_fields=SET_ACTION_ENABLED_PARAM_FIELDS,
         summary_template="set_action_enabled {target}={enabled}",
@@ -179,7 +179,7 @@ def register_reference_handlers() -> None:
     register_interaction_handler(
         "sequence",
         sequence,
-        description="Run handler_1, handler_2, … in order (nested params use 1_/2_/… prefixes)",
+        description="Do several of these in a row",
         validate_params=validate_sequence_params,
         param_fields=SEQUENCE_PARAM_FIELDS,
         summary_template="sequence",
@@ -187,7 +187,7 @@ def register_reference_handlers() -> None:
     register_interaction_handler(
         "spawn_from_template",
         spawn_from_template,
-        description="Spawn an object template into the world (near agent, or dest-area/dest-at)",
+        description="Make a new object appear from a saved template",
         validate_params=validate_spawn_from_template_params,
         param_fields=SPAWN_FROM_TEMPLATE_PARAM_FIELDS,
         summary_template="spawn_from_template {template_id}",

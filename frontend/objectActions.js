@@ -250,8 +250,8 @@ async function openActionForm(existingName, existingAction) {
   const kindSelect = document.createElement("select");
   kindSelect.name = "kind";
   for (const choice of [
-    { id: "interact", label: "interact — LLM compound-turn action" },
-    { id: "trigger", label: "trigger — fires on path step (area event)" },
+    { id: "interact", label: "interact — agents choose to do it on their turn" },
+    { id: "trigger", label: "trigger — goes off when someone walks onto or near it (traps)" },
   ]) {
     const opt = document.createElement("option");
     opt.value = choice.id;

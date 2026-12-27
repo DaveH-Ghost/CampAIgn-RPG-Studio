@@ -433,12 +433,12 @@ def register(ctx):
     ctx.register_handler(
         _HANDLER_ID,
         inventory_pick_up,
-        description="Pick up object into agent inventory (inventory plugin)",
+        description="Pick this object up and carry it",
     )
     ctx.register_handler(
         _HANDLER_ADD_FROM_TEMPLATE,
         inventory_add_from_template,
-        description="Add an object template into agent inventory (inventory plugin)",
+        description="Give the agent an item from a saved template",
         validate_params=validate_add_from_template_params,
         param_fields=_ADD_FROM_TEMPLATE_PARAM_FIELDS,
         summary_template="inventory_add_from_template {template_id}",
@@ -446,7 +446,7 @@ def register(ctx):
     ctx.register_handler(
         handlers._HANDLER_CONSUME,
         handlers.inventory_consume,
-        description="Consume a carried item (inventory plugin; not usable on the map)",
+        description="Use up a carried item (drink, eat); carried items only",
     )
 
     ctx.register_turn_verb(

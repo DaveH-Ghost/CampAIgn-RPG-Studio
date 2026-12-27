@@ -821,6 +821,7 @@ function objectMovementFields({ blocksMovement, movementExceptions }) {
     {
       name: "movementExceptions",
       label: "Movement exceptions (entity ids, comma-separated)",
+      hint: "Ids of agents or objects that can pass through anyway.",
       value: movementExceptions ?? "",
       placeholder: "agent_01, obj_door_01",
       showWhen: { field: "blocksMovement", values: ["true"] },
@@ -839,6 +840,7 @@ function openCreateObjectModal(x, y) {
         {
           name: "pdesc",
           label: "Passive description",
+          hint: "What others notice at a glance, e.g. a scrawny goblin in a dented helmet, or a rusty iron chest.",
           value: "An object.",
           type: "textarea",
           group: "descriptions",
@@ -846,6 +848,7 @@ function openCreateObjectModal(x, y) {
         {
           name: "desc",
           label: "Detailed description",
+          hint: "What someone sees when they look closely.",
           value: "A new object.",
           type: "textarea",
           group: "descriptions",
@@ -887,6 +890,7 @@ function openCreateObjectModal(x, y) {
         {
           name: "appearance",
           label: "Token image path",
+          hint: "Optional picture for the token, e.g. tokens/goblin.svg.",
           value: "",
           placeholder: "tokens/my-object.svg",
           group: "advanced",
@@ -958,6 +962,7 @@ function openCreateHiddenTriggerModal(x, y) {
       {
         name: "range",
         label: "Range (Chebyshev tiles beyond footprint)",
+        hint: "How close someone must come to set it off: 0 = stepping on it, 1 = next to it (diagonals count).",
         value: "0",
         type: "number",
         required: true,
@@ -977,6 +982,7 @@ function openCreateHiddenTriggerModal(x, y) {
       {
         name: "triggerExceptions",
         label: "Trigger exceptions (agent ids, comma-separated)",
+        hint: "Agents who can pass without setting it off.",
         value: "",
         placeholder: "agent_01",
         advanced: true,
@@ -1043,6 +1049,7 @@ function openCreateAgentModal(x, y) {
       {
         name: "personality",
         label: "Personality (LLM)",
+        hint: "Who they are and what they want; the AI plays them this way. Example: a cowardly goblin guard who hates the cold and wants to keep his post.",
         value: "You are a calm agent in a small room.",
         type: "textarea",
         rows: 2,
@@ -1051,6 +1058,7 @@ function openCreateAgentModal(x, y) {
       {
         name: "memoryModule",
         label: "Memory module",
+        hint: "Recent turns suits simple enemies. Affinity 2.0 suits named NPCs who should remember people.",
         type: "select",
         value: catalog.default_id,
         options: selectableModules.map((mod) => ({
@@ -1063,6 +1071,7 @@ function openCreateAgentModal(x, y) {
       {
         name: "pdesc",
         label: "Passive description",
+        hint: "What others notice at a glance, e.g. a scrawny goblin in a dented helmet, or a rusty iron chest.",
         value: "A figure.",
         type: "textarea",
         group: "descriptions",
@@ -1070,6 +1079,7 @@ function openCreateAgentModal(x, y) {
       {
         name: "desc",
         label: "Detailed description",
+        hint: "What someone sees when they look closely.",
         value: "A new agent.",
         type: "textarea",
         group: "descriptions",
@@ -1077,6 +1087,7 @@ function openCreateAgentModal(x, y) {
       {
         name: "moveSpeed",
         label: "Move speed (steps per turn)",
+        hint: "Tiles per turn (6 tiles = 30 ft with 5 ft tiles). Blank means no limit.",
         value: "",
         type: "number",
         placeholder: "blank = unlimited (teleport)",
@@ -1085,6 +1096,7 @@ function openCreateAgentModal(x, y) {
       {
         name: "isPlayer",
         label: "Player (manual turns, no LLM)",
+        hint: "Tick this for a character a person plays. The AI never takes its turn.",
         type: "checkbox",
         value: false,
         group: "simulation",
@@ -1093,6 +1105,7 @@ function openCreateAgentModal(x, y) {
       {
         name: "appearance",
         label: "Token image path",
+        hint: "Optional picture for the token, e.g. tokens/goblin.svg.",
         value: "",
         placeholder: "tokens/my-agent.svg",
         group: "advanced",
@@ -1170,6 +1183,7 @@ function openEditObjectModal(entity, areaId) {
         {
           name: "pdesc",
           label: "Passive description",
+          hint: "What others notice at a glance, e.g. a scrawny goblin in a dented helmet, or a rusty iron chest.",
           value: entity.passive_description ?? "",
           type: "textarea",
           group: "descriptions",
@@ -1177,6 +1191,7 @@ function openEditObjectModal(entity, areaId) {
         {
           name: "desc",
           label: "Detailed description",
+          hint: "What someone sees when they look closely.",
           value: entity.description ?? "",
           type: "textarea",
           group: "descriptions",
@@ -1229,6 +1244,7 @@ function openEditObjectModal(entity, areaId) {
         {
           name: "appearance",
           label: "Token image path",
+          hint: "Optional picture for the token, e.g. tokens/goblin.svg.",
           value: entity.appearance ?? "",
           placeholder: "tokens/my-object.svg",
           group: "advanced",
@@ -1281,6 +1297,7 @@ function openEditAgentModal(entity, areaId) {
         {
           name: "personality",
           label: "Personality (LLM)",
+          hint: "Who they are and what they want; the AI plays them this way. Example: a cowardly goblin guard who hates the cold and wants to keep his post.",
           value: entity.personality ?? "",
           type: "textarea",
           group: "basic",
@@ -1288,6 +1305,7 @@ function openEditAgentModal(entity, areaId) {
         {
           name: "pdesc",
           label: "Passive description",
+          hint: "What others notice at a glance, e.g. a scrawny goblin in a dented helmet, or a rusty iron chest.",
           value: entity.passive_description ?? "",
           type: "textarea",
           group: "descriptions",
@@ -1295,6 +1313,7 @@ function openEditAgentModal(entity, areaId) {
         {
           name: "desc",
           label: "Detailed description",
+          hint: "What someone sees when they look closely.",
           value: entity.description ?? "",
           type: "textarea",
           group: "descriptions",
@@ -1302,6 +1321,7 @@ function openEditAgentModal(entity, areaId) {
         {
           name: "moveSpeed",
           label: "Move speed (steps per turn)",
+          hint: "Tiles per turn (6 tiles = 30 ft with 5 ft tiles). Blank means no limit.",
           value: entity.move_speed != null ? String(entity.move_speed) : "",
           type: "number",
           placeholder: "blank = unlimited (teleport)",
@@ -1310,6 +1330,7 @@ function openEditAgentModal(entity, areaId) {
         {
           name: "isPlayer",
           label: "Player (manual turns, no LLM)",
+          hint: "Tick this for a character a person plays. The AI never takes its turn.",
           type: "checkbox",
           value: Boolean(entity.is_player),
           group: "simulation",
@@ -1352,6 +1373,7 @@ function openEditAgentModal(entity, areaId) {
         {
           name: "appearance",
           label: "Token image path",
+          hint: "Optional picture for the token, e.g. tokens/goblin.svg.",
           value: entity.appearance ?? "",
           placeholder: "tokens/my-agent.svg",
           group: "advanced",
@@ -1679,6 +1701,7 @@ async function openSaveEntityModal(kind, entity) {
     fields.push({
       name: "preserveId",
       label: "Is this agent unique? (Save ID)",
+      hint: "Keeps the same agent id when loaded, so the same NPC comes back.",
       type: "checkbox",
       value: false,
       group: "basic",

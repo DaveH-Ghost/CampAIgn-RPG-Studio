@@ -323,10 +323,7 @@ def register(ctx):
     ctx.register_handler(
         handlers.HANDLER_ID,
         handlers.combat_attack_stub,
-        description=(
-            "Weapon attack narrative for combat turn verbs "
-            "(hit = action result/passive; miss = miss_result/miss_passive params)"
-        ),
+        description="Weapon attack: rolls to hit and for damage (RPG combat)",
         validate_params=handlers.validate_combat_attack_params,
         param_fields=handlers.PARAM_FIELDS,
         summary_template=handlers.SUMMARY_TEMPLATE,

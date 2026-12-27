@@ -419,7 +419,7 @@ def register(ctx):
     ctx.register_handler(
         handlers.ADJUST_HANDLER_ID,
         handlers.resource_adjust,
-        description="Add amount (+/−) to a named resource on the acting agent",
+        description="Add to or take from a resource such as mana or arrows",
         validate_params=handlers.validate_adjust_params,
         param_fields=handlers.ADJUST_PARAM_FIELDS,
         summary_template=handlers.ADJUST_SUMMARY,
@@ -427,7 +427,7 @@ def register(ctx):
     ctx.register_handler(
         handlers.REQUIRE_HANDLER_ID,
         handlers.resource_require,
-        description="Fail the action if the acting agent has insufficient resource",
+        description="Only works if the agent has enough of a resource",
         validate_params=handlers.validate_require_params,
         param_fields=handlers.REQUIRE_PARAM_FIELDS,
         summary_template=handlers.REQUIRE_SUMMARY,

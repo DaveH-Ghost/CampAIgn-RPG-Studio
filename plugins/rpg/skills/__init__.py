@@ -164,7 +164,7 @@ def register(ctx):
     ctx.register_handler(
         handlers.HANDLER_ID,
         handlers.skill_check,
-        description="d20 check using agent stats/skills; fail returns ActionOutcome",
+        description="Roll d20 + ability against a difficulty, with pass and fail text",
         validate_params=handlers.validate_skill_check_params,
         param_fields=handlers.PARAM_FIELDS,
         summary_template=handlers.SUMMARY_TEMPLATE,
