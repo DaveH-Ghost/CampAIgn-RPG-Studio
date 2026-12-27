@@ -450,7 +450,8 @@ function renderGrid(data) {
     gridEl,
   });
 
-  maybeCenterGrid(gridEl);
+  const areaId = normalizeSnapshot(data)?.active_area_id ?? "";
+  maybeCenterGrid(gridEl, `${areaId}:${grid.min_x},${grid.min_y},${grid.max_x},${grid.max_y}`);
 }
 
 function renderSessionMeta(data) {

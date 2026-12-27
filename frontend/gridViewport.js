@@ -12,7 +12,7 @@ let pointerStartX = 0;
 let pointerStartY = 0;
 let panAtStartX = 0;
 let panAtStartY = 0;
-let centered = false;
+let centeredKey = null;
 
 let viewportEl = null;
 let worldEl = null;
@@ -59,15 +59,18 @@ export function initGridViewport(viewport, world) {
   document.addEventListener("mouseup", onMouseUp);
 }
 
-/** Center the grid in the viewport once, after first successful render. */
-export function maybeCenterGrid(gridEl) {
-  if (centered || !viewportEl || !gridEl) return;
+/**
+ * Center the grid in the viewport the first time each area (and grid size)
+ * is shown. Panning inside the same area is kept across re-renders.
+ */
+export function maybeCenterGrid(gridEl, key = "") {
+  if (!viewportEl || !gridEl || centeredKey === key) return;
   const gw = gridEl.offsetWidth;
   const gh = gridEl.offsetHeight;
   if (!gw || !gh) return;
 
   panX = (viewportEl.clientWidth - gw) / 2;
   panY = (viewportEl.clientHeight - gh) / 2;
-  centered = true;
+  centeredKey = key;
   applyPan();
 }
