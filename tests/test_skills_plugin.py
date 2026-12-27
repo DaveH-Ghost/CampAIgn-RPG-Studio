@@ -511,3 +511,109 @@ def test_agent_form_prefills_existing_sheet_and_keeps_legacy_chm(client):
     assert values["efs_rpg_abilities_skills"] == "perform 4"
     assert values["efs_rpg_hit_points_max_hp"] == "9"
     assert values["efs_rpg_hit_points_hp"] == "3"
+
+
+def _barista_setup(*, barista: int, milk: int, gap: bool = False):
+    import json
+
+    maid = create_agent(name="Yuki", position=(0, 0), personality="Cheerful.", is_player=True)
+    machine = create_object(
+        name="Espresso machine",
+        position=(0, 1),
+        passive_description="Gleaming.",
+        blocks_movement=False,
+    )
+    params = {
+        "handler_1": "skill_require",
+        "1_skill": "Barista 3",
+        "handler_2": "resource_adjust",
+        "2_resource": "milk",
+        "2_amount": "-1",
+        "2_fail_if_short": "yes",
+        "handler_4": "resource_adjust",
+        "4_resource": "barista xp",
+        "4_amount": "15",
+    }
+    if not gap:
+        params["handler_3"] = "none"
+    add_object_action(
+        machine.id,
+        ObjectAction(
+            name="make_specialty_latte",
+            range=1,
+            handler_id="sequence",
+            handler_params=params,
+            result="You pour a perfect rosetta latte.",
+            passive_result="{actor} makes a latte.",
+        ),
+    )
+    get_session().set_entity_private_data(
+        maid.id,
+        json.dumps(
+            {
+                "skills_plugin": {"skills": {"barista": barista}},
+                "resources_plugin": {
+                    "milk": {"current": milk, "max": 5},
+                    "barista xp": {"current": 0, "max": 100},
+                },
+            }
+        ),
+    )
+    return maid, machine
+
+
+def _make_latte(client, maid, machine):
+    client.post("/api/active-agent", json={"name_or_id": maid.id})
+    return client.post(
+        "/api/turn/manual",
+        json={
+            "compound_turn": {
+                "reasoning": "Latte.",
+                "action": "interact",
+                "target": machine.id,
+                "verb": "make_specialty_latte",
+            }
+        },
+    ).json()
+
+
+def _pools(maid):
+    import json
+
+    blob = json.loads(get_session().get_agent(maid.id).private_data)["resources_plugin"]
+    return blob["milk"]["current"], blob["barista xp"]["current"]
+
+
+def test_skill_require_stops_a_sequence_and_the_ai_is_told(client):
+    _enable_skills(client)
+    maid, machine = _barista_setup(barista=1, milk=3)
+    client.post("/api/active-agent", json={"name_or_id": maid.id})
+    slots = client.get("/api/prompt-slots").json()["slots"]
+    preview = next(s for s in slots if s["name"] == "skills")["preview"]
+    assert "not skilled enough" in preview
+    assert "- Espresso machine: make_specialty_latte (needs barista 3 (you have 1))" in preview
+
+    body = _make_latte(client, maid, machine)
+    assert "You need barista 3 (you have 1) for that." in body["message"]
+    assert "rosetta" not in body["message"]
+    assert _pools(maid) == (3, 0)  # nothing spent, no XP
+
+
+def test_resource_adjust_can_refuse_when_short(client):
+    _enable_skills(client)
+    maid, machine = _barista_setup(barista=3, milk=0)
+    body = _make_latte(client, maid, machine)
+    assert "Not enough milk (0/5; need 1)." in body["message"]
+    assert _pools(maid) == (0, 0)  # the XP step after it never ran
+
+
+def test_sequence_runs_all_steps_and_skips_empty_ones(client):
+    _enable_skills(client)
+    maid, machine = _barista_setup(barista=4, milk=2, gap=True)
+    body = _make_latte(client, maid, machine)
+    assert "rosetta" in body["message"], body["message"]
+    assert _pools(maid) == (1, 15)
+    client.post("/api/active-agent", json={"name_or_id": maid.id})
+    slots = client.get("/api/prompt-slots").json()["slots"]
+    preview = next(s for s in slots if s["name"] == "skills")["preview"]
+    assert "not skilled enough" not in preview

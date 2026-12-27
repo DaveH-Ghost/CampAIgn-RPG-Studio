@@ -29,6 +29,7 @@ dice = _import_plugin_module("dice")
 sheet = _import_plugin_module("sheet")
 handlers = _import_plugin_module("handlers")
 form_section = _import_plugin_module("form_section")
+require = _import_plugin_module("require")
 
 PLUGIN_ID = state.RPG_PLUGIN_ID
 PLUGIN_LABEL = "Skills"
@@ -58,6 +59,11 @@ def _format_prompt(session, agent_id: str) -> str:
         lines.append("Skills: (none)")
     if data.get("parse_error"):
         lines.append(f"(Note: {data['parse_error']})")
+    area = session.get_area_for_agent(agent)
+    locked = require.locked_action_lines(session, agent, area) if area is not None else []
+    if locked:
+        lines.append("Actions you are not skilled enough for yet (they will be refused):")
+        lines.extend(locked)
     return "\n".join(lines)
 
 
@@ -168,6 +174,14 @@ def register(ctx):
         validate_params=handlers.validate_skill_check_params,
         param_fields=handlers.PARAM_FIELDS,
         summary_template=handlers.SUMMARY_TEMPLATE,
+    )
+    ctx.register_handler(
+        require.HANDLER_ID,
+        require.skill_require,
+        description="Stop here unless the character has a skill level (e.g. barista 3)",
+        validate_params=require.validate_params,
+        param_fields=require.PARAM_FIELDS,
+        summary_template=require.SUMMARY_TEMPLATE,
     )
     ctx.register_interact_template_vars(list(handlers.INTERACT_TEMPLATE_VARS))
     ctx.register_prompt_slot(
