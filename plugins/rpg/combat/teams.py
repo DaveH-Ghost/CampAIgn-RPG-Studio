@@ -1,7 +1,8 @@
 """Combat teams, ranks and leaders.
 
 - Teams are picked when combat starts (Start combat form: one Team box per
-  character; blank = stays out of the fight). More than two teams is fine.
+  character; blank = a bystander who takes turns to talk but cannot attack or
+  be attacked). More than two teams is fine.
 - Each character remembers its last team (``combat_plugin.team``) so the next
   fight suggests it; characters without one get "party" (players) or "foes".
 - Rank is a number the GM sets per character (``combat_plugin.rank``). The

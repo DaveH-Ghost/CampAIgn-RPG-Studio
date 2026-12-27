@@ -164,6 +164,8 @@ def format_combat_prompt(session, agent) -> str:
             if other is None:
                 lines.append(f"- {aid} (missing)")
                 continue
+            if attack.is_bystander(session, aid):
+                continue  # takes turns to talk, but is not a combatant
             other_block = sheet.get_hp_block(other)
             ohp = other_block.get("hp")
             omax = other_block.get("max_hp")
@@ -188,6 +190,17 @@ def format_combat_prompt(session, agent) -> str:
                 tags.extend(sheet.get_traits(other))
             tag_part = f" [{', '.join(tags)}]" if tags else ""
             lines.append(f"- {other.name} ({other.id}) {hp_part}{tag_part}")
+
+    if attack.is_bystander(session, agent.id):
+        lines.extend(
+            [
+                "",
+                "You are not part of this fight. Nobody can attack you and you cannot attack.",
+                "On your turn you can talk, emote and look; you cannot move or use things "
+                "until the fight is over.",
+            ]
+        )
+        return "\n".join(lines)
 
     profile = attack.attack_profile_for_agent(session, agent)
     verbs = attack.weapon_verbs_for_agent(session, agent)

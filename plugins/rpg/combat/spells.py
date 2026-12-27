@@ -150,9 +150,7 @@ def caught_in_area(session, agent, center, params) -> list:
             continue
         if attack.can_be_attacked(session, other) and other.id != agent.id:
             continue
-        if other.id == agent.id and not (
-            hits_allies and attack.agent_in_initiative(session, agent.id)
-        ):
+        if other.id == agent.id and not (hits_allies and attack.in_fight(session, agent.id)):
             continue
         rel = teams.relation(session, agent.id, other.id) if teams is not None else ""
         if rel == "truce" or (rel == "ally" and not hits_allies):

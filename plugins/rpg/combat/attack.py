@@ -74,13 +74,51 @@ def agent_in_initiative(session, agent_id: str) -> bool:
     return agent_id in order
 
 
+def in_fight(session, agent_id: str) -> bool:
+    """In the turn order *and* on a side. Bystanders take turns but do not fight."""
+    if not agent_in_initiative(session, agent_id):
+        return False
+    teams_mod = sys.modules.get("studio_plugin_rpg.combat.teams")
+    if teams_mod is None or not teams_mod.fight_teams(session):
+        return True  # fights from before teams existed: everyone in the order fights
+    return bool(teams_mod.team_of(session, agent_id))
+
+
+def is_bystander(session, agent_id: str) -> bool:
+    """Watching the fight: gets a turn to talk, cannot attack or be attacked."""
+    return (
+        state.combat_active(session)
+        and agent_in_initiative(session, agent_id)
+        and not in_fight(session, agent_id)
+    )
+
+
+BYSTANDER_NOTE = "is not part of this fight and can only talk, emote and look"
+
+
+def bystander_turn_filter(session, agent, turn):
+    """A bystander's turn keeps say / emote / look; moving and acting are dropped."""
+    if not is_bystander(session, agent.id):
+        return turn, None
+    update: dict[str, Any] = {}
+    if (getattr(turn, "move", None) or "").strip():
+        update["move"] = None
+    if getattr(turn, "action", "none") not in ("none", "emote"):
+        update.update({"action": "none", "target": None, "verb": None})
+    if not update:
+        return turn, None
+    return turn.model_copy(update=update), f"{agent.name} {BYSTANDER_NOTE}."
+
+
 def can_attack(session, agent_id: str) -> str | None:
     """Return an error message if *agent_id* cannot attack, else None."""
     if not state.plugin_enabled(session):
         return "RPG plugin is not enabled."
     if not state.combat_active(session):
         return "You cannot attack outside of combat."
-    if not agent_in_initiative(session, agent_id):
+    if is_bystander(session, agent_id):
+        return "You are not part of this fight; you can talk, but not attack."
+    if not in_fight(session, agent_id):
         return "You are not in the initiative order."
     return None
 
@@ -95,7 +133,7 @@ def can_be_attacked(session, target) -> str | None:
     hp = block.get("hp")
     if hp is not None and int(hp) <= 0:
         return f"{target.name} is downed and cannot be attacked."
-    if not agent_in_initiative(session, target.id):
+    if not in_fight(session, target.id):
         return f"{target.name} is not in the fight."
     return None
 
@@ -312,12 +350,23 @@ def roll_initiative_for_area(
     return order, note
 
 
+def _bystanders(session, fighters: set[str]) -> set[str]:
+    """Everyone else in the area who could act: they watch, and get turns to talk."""
+    area = session.areas.get(session.active_area_id)
+    return {
+        a.id
+        for a in (getattr(area, "agents", None) or [])
+        if a.id not in fighters and _can_fight(a)
+    }
+
+
 def start_combat(session, teams: dict[str, str] | None = None) -> dict[str, Any]:
     """Start a fight.
 
     *teams* maps agent id -> team name (from the Start combat form); a blank
-    team keeps that character out. Without *teams*, everyone in the turn order
-    (or the area) fights on their remembered / default team.
+    team makes that character a bystander (in the turn order to talk, on no
+    side). Without *teams*, everyone in the turn order (or the area) fights on
+    their remembered / default team, and anyone without one watches.
     """
     from backend.initiative import get_initiative_state, initiative_enabled, put_initiative
 
@@ -340,14 +389,15 @@ def start_combat(session, teams: dict[str, str] | None = None) -> dict[str, Any]
                 sheet.write_combat_field(session, left_out, "team", "none")  # remember it
         if not joining:
             return {"ok": False, "message": "Give at least one character a team to fight."}
+        present = joining | _bystanders(session, joining)
         if have_order:
-            order = [aid for aid in order if aid in joining]
-            missing = joining - set(order)
+            order = [aid for aid in order if aid in present]
+            missing = present - set(order)
             if missing:
                 extra, rolled_note = roll_initiative_for_area(session, only=missing)
                 order.extend(extra)
         else:
-            order, rolled_note = roll_initiative_for_area(session, only=joining)
+            order, rolled_note = roll_initiative_for_area(session, only=present)
         _, err = put_initiative(session, enabled=True, order=order, index=0)
         if err:
             return {"ok": False, "message": err}
@@ -357,7 +407,14 @@ def start_combat(session, teams: dict[str, str] | None = None) -> dict[str, Any]
         with_team = {
             a.id for a in (getattr(area, "agents", None) or []) if teams_mod.default_team(a)
         }
-        order, rolled_note = roll_initiative_for_area(session, only=with_team)
+        if not with_team:
+            return {
+                "ok": False,
+                "message": "There is nobody in this area to fight. Add some agents first.",
+            }
+        order, rolled_note = roll_initiative_for_area(
+            session, only=with_team | _bystanders(session, with_team)
+        )
         if not order:
             return {
                 "ok": False,
@@ -379,7 +436,9 @@ def start_combat(session, teams: dict[str, str] | None = None) -> dict[str, Any]
         sheet.ensure_default_hp(session, agent)
         if not before.get("initialized"):
             seeded.append(agent.name)
-        team = chosen.get(agent_id) or teams_mod.default_team(agent)
+        team = chosen.get(agent_id) if teams is not None else teams_mod.default_team(agent)
+        if not team:
+            continue  # bystander: in the turn order, on no side
         fight[agent_id] = team
         if teams_mod.saved_team(agent) != team:
             sheet.write_combat_field(session, agent, "team", team)  # suggest it next time
@@ -395,6 +454,13 @@ def start_combat(session, teams: dict[str, str] | None = None) -> dict[str, Any]
     seed_note = f" Seeded HP {state.DEFAULT_HP} for: {', '.join(seeded)}." if seeded else ""
     roll_note = f" (initiative rolls: {rolled_note})" if rolled_note else ""
     team_note = f" Teams: {teams_mod.summary(session)}."
+    watching = [
+        session.get_agent(aid).name
+        for aid in order
+        if session.get_agent(aid) is not None and aid not in fight
+    ]
+    if watching:
+        team_note += f" Not fighting (can only talk): {', '.join(watching)}."
     text = f"[Combat Start] Combat begins! Initiative: {names}{roll_note}.{team_note}{seed_note}"
     emit = session.emit_area_event(text.strip())
     if not emit.ok:

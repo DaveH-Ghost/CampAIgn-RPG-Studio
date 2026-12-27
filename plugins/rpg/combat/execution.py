@@ -96,7 +96,7 @@ def why_cannot_execute(session, agent, target) -> str | None:
         return "You can only execute someone during combat."
     if not sheet.has_trait(agent, TRAIT):
         return "Only a Ruthless character can execute a downed foe."
-    if not attack.agent_in_initiative(session, agent.id):
+    if not attack.in_fight(session, agent.id):
         return "You are not in the fight."
     if target is None:
         return "No such target."

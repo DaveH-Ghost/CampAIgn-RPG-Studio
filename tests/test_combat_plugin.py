@@ -1223,8 +1223,10 @@ def test_teams_ranks_and_leaders(client, monkeypatch):
     )
     assert body["ok"] is True, body
     order = get_initiative_state(session)["order"]
-    assert set(order) == {fighter.id, foe.id, boss.id}  # blank team = stays out
+    # Blank team = bystander: in the turn order to talk, on no side.
+    assert set(order) == {fighter.id, foe.id, boss.id, captive.id, "agent_01"}
     msg = body["message"]
+    assert "Not fighting (can only talk):" in msg and "Captive" in msg
     assert "party: Fighter (leader)" in msg  # team order follows the rolled turn order
     assert "goblins: Boss (leader), Foe" in msg or "goblins: Foe, Boss (leader)" in msg
     from studio_plugin_rpg.combat import prompt, teams
@@ -1962,3 +1964,48 @@ def test_who_can_be_searched(client, monkeypatch):
     # Allies can be looted (grab a fallen friend's potion).
     teams.set_fight_teams(session, {fighter.id: "party", foe.id: "party"})
     assert loot.target_problem(session, me, session.get_agent(foe.id)) is None
+
+
+def test_bystanders_talk_but_cannot_attack_or_be_attacked(client):
+    """A caged captive with no team gets turns to talk; nobody can hit them, they hit nobody."""
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    put_initiative(session, enabled=False, order=[], index=0)
+    captive = create_agent(name="Captive", position=(0, 1), personality=".", is_player=True)
+    body = _start_with_teams(
+        client, {fighter.id: "party", foe.id: "goblins", captive.id: "", "agent_01": ""}
+    )
+    assert body["ok"] is True, body
+    from studio_plugin_rpg.combat import attack, prompt, teams
+
+    assert attack.is_bystander(session, captive.id)
+    assert not attack.is_bystander(session, foe.id)
+    assert captive.id not in teams.fight_teams(session)
+
+    # Nobody can attack the captive (they stand right next to the fighter).
+    assert attack.can_be_attacked(session, session.get_agent(captive.id)) == (
+        "Captive is not in the fight."
+    )
+    foe_prompt = prompt.format_combat_prompt(session, session.get_agent(foe.id))
+    assert f"({captive.id})" not in foe_prompt.split("Combatants")[1].split("Combat is active")[0]
+
+    # The captive's own turn: talking works, the attack and the move are dropped.
+    order = get_initiative_state(session)["order"]
+    put_initiative(session, index=order.index(captive.id))
+    client.post("/api/active-agent", json={"name_or_id": captive.id})
+    turn = _fighter_turn(
+        client, say="Help me!", move="3,3", action="verb", verb="unarmed", target=fighter.id
+    )
+    assert 'You said: "Help me!"' in turn["message"], turn
+    assert "not part of this fight" in turn["message"]
+    assert session.get_agent(captive.id).position == (0, 1)
+    hp = json.loads(session.get_agent(fighter.id).private_data)["combat_plugin"]["hp"]
+    assert hp == 10
+    assert attack.can_attack(session, captive.id).startswith("You are not part of this fight")
+
+    text = prompt.format_combat_prompt(session, session.get_agent(captive.id))
+    assert "You are not part of this fight." in text
+    assert "Attack actions" not in text
+
+    # Their side is never "down" because of them: a lone captive doesn't keep a team alive.
+    assert teams.members(session, "party") == [fighter.id]

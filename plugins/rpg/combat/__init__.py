@@ -83,7 +83,7 @@ def _start_combat_section(session) -> dict[str, Any]:
                 "type": "text",
                 "label": f"Team for {other.name}",
                 "value": teams.default_team(other),
-                "placeholder": "blank = stays out",
+                "placeholder": "blank = only watches",
             }
         )
         mapping[f"{TEAM_PARAM}{other.id}"] = input_id
@@ -111,9 +111,10 @@ def _build_panel(session):
             "type": "text",
             "content": (
                 "Quick fight: set each fighter's HP, team, rank and gear in their Edit "
-                "dialog (Combat and Gear sections), check the Team boxes below (blank = "
-                "stays out, e.g. a captive), then Start combat. Everyone with a team "
-                "rolls initiative (d20 + DEX). Potions, wands and bombs come from "
+                "dialog (Combat and Gear sections), check the Team boxes below, then Start combat. Leave a Team box "
+                "blank for someone who only watches (a caged captive, a shopkeeper): "
+                "they get turns to talk, but cannot attack or be attacked, and do not "
+                "count for any side. Everyone rolls initiative (d20 + DEX). Potions, wands and bombs come from "
                 "Inventory → Add to inventory."
             ),
         },
@@ -466,6 +467,7 @@ def register(ctx):
     )
     ctx.register_player_turn_assist(_player_turn_assist)
     ctx.register_turn_override(attack.out_of_action_turn_override)
+    ctx.register_turn_filter(attack.bystander_turn_filter)
     execution.register(ctx)
     surrender.register(ctx)
     healing.register(ctx)
