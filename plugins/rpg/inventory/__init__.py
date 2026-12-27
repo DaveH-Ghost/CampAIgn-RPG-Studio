@@ -426,7 +426,9 @@ def register(ctx):
         if not isinstance(template, dict):
             return f"Template {template_id!r} is invalid."
         try:
-            item = from_template.item_from_object_template(session, agent, template)
+            item = from_template.item_from_object_template(
+                session, agent, template, template_id=template_id
+            )
         except ValueError as exc:
             return str(exc)
         items = state.agent_items(session, agent.id)
@@ -508,7 +510,9 @@ def register(ctx):
         if not isinstance(template, dict):
             return {"ok": False, "message": f"Template {template_id!r} is invalid."}
         try:
-            item = from_template.item_from_object_template(session, agent, template)
+            item = from_template.item_from_object_template(
+                session, agent, template, template_id=template_id
+            )
         except ValueError as exc:
             return {"ok": False, "message": str(exc)}
         items = state.agent_items(session, agent.id)

@@ -32,6 +32,7 @@ attack = _import_plugin_module("attack")
 prompt = _import_plugin_module("prompt")
 handlers = _import_plugin_module("handlers")
 form_section = _import_plugin_module("form_section")
+gear_section = _import_plugin_module("gear_section")
 
 PLUGIN_ID = state.RPG_PLUGIN_ID
 PLUGIN_LABEL = "Combat"
@@ -342,6 +343,12 @@ def register(ctx):
         form_section.build_hit_points_section,
         private_key=state.PRIVATE_KEY,
         apply_values=form_section.apply_hit_points_values,
+    )
+    ctx.register_entity_form_section(
+        "agent",
+        gear_section.SECTION_ID,
+        gear_section.build_gear_section,
+        after_save=gear_section.apply_gear,
     )
 
     ctx.register_turn_verb(

@@ -1,0 +1,38 @@
+{
+  "template_version": 1,
+  "kind": "object",
+  "name": "Rope",
+  "description": "Fifty feet of rough hemp rope.",
+  "passive_description": "A coil of rope.",
+  "appearance": "",
+  "width": 1,
+  "height": 1,
+  "blocks_movement": false,
+  "movement_exceptions": [],
+  "hidden": false,
+  "private_data": "",
+  "actions_detail": {
+    "tie_up": {
+      "range": 1,
+      "result": "You tie up {target} tightly.",
+      "passive_result": "{actor} ties up {target}.",
+      "handler_id": "apply_condition_to_target",
+      "handler_params": {
+        "condition": "rooted",
+        "turns": "0",
+        "untie": "yes"
+      },
+      "kind": "interact",
+      "enabled": true
+    },
+    "pick_up": {
+      "range": 1,
+      "result": "You pick up the rope.",
+      "passive_result": "{actor} picks up a coil of rope.",
+      "handler_id": "inventory_pick_up",
+      "handler_params": {},
+      "kind": "interact",
+      "enabled": true
+    }
+  }
+}

@@ -36,7 +36,9 @@ def _actions_from_template(template: dict[str, Any]) -> dict[str, Any]:
     return actions
 
 
-def item_from_object_template(session, agent, template: dict[str, Any]) -> dict[str, Any]:
+def item_from_object_template(
+    session, agent, template: dict[str, Any], *, template_id: str = ""
+) -> dict[str, Any]:
     """Create a serialized inventory item from an object template (never places on map)."""
     if template.get("kind") != "object":
         raise ValueError("Template kind must be 'object'.")
@@ -66,4 +68,7 @@ def item_from_object_template(session, agent, template: dict[str, Any]) -> dict[
         private_data=str(template.get("private_data", "")),
         actions=actions,
     )
-    return serialization.serialize_object(obj)
+    item = serialization.serialize_object(obj)
+    if template_id:
+        item["template_id"] = template_id  # lets the Gear dialog show what is equipped
+    return item

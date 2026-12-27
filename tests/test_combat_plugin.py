@@ -559,7 +559,9 @@ def test_equip_armor_and_swing_attack(client, monkeypatch):
 
 
 STARTER_TEMPLATES = sorted(
-    (Path(__file__).resolve().parent.parent / "entity_templates").glob("rpg-*.json")
+    p
+    for p in (Path(__file__).resolve().parent.parent / "entity_templates").glob("rpg-*.json")
+    if p.stem != "rpg-rope"  # a tool, not equipment
 )
 
 
@@ -698,3 +700,71 @@ def test_weapon_on_hit_stun_skips_targets_next_turn(client, monkeypatch):
     from studio_plugin_rpg import conditions
 
     assert conditions.is_stunned(session.get_agent(foe.id))
+
+
+def test_gear_section_gives_and_equips_chosen_items(client):
+    _enable_deps(client)
+    goblin = create_agent(name="Goblin", position=(1, 1), personality=".")
+    form = client.get(
+        "/api/entity-form-sections", params={"kind": "agent", "entity_id": goblin.id}
+    ).json()
+    gear = next(s for s in form["sections"] if s["title"] == "Gear")
+    weapon_field = next(f for f in gear["fields"] if f["name"].endswith("_weapon"))
+    labels = [o["label"] for o in weapon_field["options"]]
+    assert "Spear" in labels and "Leather armor" not in labels and "Rope" not in labels
+
+    body = client.post(
+        "/api/entity-form-sections/after-save",
+        json={
+            "kind": "agent",
+            "entity_id": goblin.id,
+            "values": {
+                "efs_rpg_gear_weapon": "rpg-spear",
+                "efs_rpg_gear_armor": "rpg-leather-armor",
+            },
+        },
+    ).json()
+    assert body["ok"], body
+    assert "Equipped Spear." in body["message"] and "Equipped Leather armor." in body["message"]
+    session = get_session()
+    cstate = sys.modules["studio_plugin_rpg.combat.state"]
+    items = session.extensions["inventory"]["by_agent"][goblin.id]
+    assert {i["name"] for i in items} == {"Spear", "Leather armor"}
+    assert cstate.get_equipped_weapon_id(session, goblin.id) is not None
+
+    # Saving again with the same picks changes nothing; the form shows them selected.
+    again = client.post(
+        "/api/entity-form-sections/after-save",
+        json={
+            "kind": "agent",
+            "entity_id": goblin.id,
+            "values": {
+                "efs_rpg_gear_weapon": "rpg-spear",
+                "efs_rpg_gear_armor": "rpg-leather-armor",
+            },
+        },
+    ).json()
+    assert again["message"] == ""
+    assert len(session.extensions["inventory"]["by_agent"][goblin.id]) == 2
+    form = client.get(
+        "/api/entity-form-sections", params={"kind": "agent", "entity_id": goblin.id}
+    ).json()
+    gear = next(s for s in form["sections"] if s["title"] == "Gear")
+    assert next(f for f in gear["fields"] if f["name"].endswith("_weapon"))["value"] == "rpg-spear"
+
+    # "(none)" unequips but keeps the item.
+    client.post(
+        "/api/entity-form-sections/after-save",
+        json={"kind": "agent", "entity_id": goblin.id, "values": {"efs_rpg_gear_weapon": ""}},
+    )
+    assert cstate.get_equipped_weapon_id(session, goblin.id) is None
+    assert len(session.extensions["inventory"]["by_agent"][goblin.id]) == 2
+
+
+def test_starter_rope_template_is_valid():
+    from campaign_rpg_engine.entity_templates import validate_template
+
+    path = Path(__file__).resolve().parent.parent / "entity_templates" / "rpg-rope.json"
+    template = json.loads(path.read_text(encoding="utf-8"))
+    assert validate_template(template) is None
+    assert template["actions_detail"]["tie_up"]["handler_id"] == "apply_condition_to_target"
