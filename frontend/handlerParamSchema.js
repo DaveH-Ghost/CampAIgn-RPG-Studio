@@ -255,7 +255,7 @@ export function renderParamFields(host, fields, ctx) {
  * Show step 1 and every filled step; hide the rest behind an "Add step" button.
  * @param {HTMLElement} host
  * @param {HTMLElement[]} steps
- * @param {{ onChange?: () => void, catalogById?: Record<string, object> }} ctx
+ * @param {{ onChange?: () => void, catalogById?: Record<string, object>, namePrefix?: string }} ctx
  */
 function renderAddStepButton(host, steps, ctx) {
   let lastFilled = 0;
@@ -276,7 +276,7 @@ function renderAddStepButton(host, steps, ctx) {
     steps
       .map((wrap, i) => {
         const id = wrap.querySelector("select")?.value || "none";
-        const prefix = `${i + 1}_`;
+        const prefix = `${ctx.namePrefix || ""}${i + 1}_`;
         /** @type {Record<string, string>} */
         const nested = {};
         for (const el of wrap.querySelectorAll("[name]")) {
@@ -317,7 +317,9 @@ function renderHandlerRefField(host, field, ctx) {
     attachTemplateHelp,
   } = ctx;
   const paramName = namePrefix + field.name;
-  const prefix = field.param_prefix || "";
+  // Nested prefixes add up: a sequence inside another handler's "pass_" step
+  // names its step params pass_1_..., not 1_....
+  const prefix = namePrefix + (field.param_prefix || "");
   const exclude = new Set(field.exclude_handlers || []);
   if (field.exclude_self && ctx.parentHandlerId) {
     exclude.add(ctx.parentHandlerId);
@@ -410,7 +412,7 @@ export function collectHandlerParams(form, fields, catalogById, namePrefix = "")
       const refId = form.elements[paramName]?.value?.trim() || "none";
       if (!refId || refId === "none") continue;
       out[paramName] = refId;
-      const prefix = field.param_prefix || "";
+      const prefix = namePrefix + (field.param_prefix || "");
       const nestedFields = catalogById[refId]?.param_fields || [];
       Object.assign(out, collectHandlerParams(form, nestedFields, catalogById, prefix));
       continue;
