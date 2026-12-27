@@ -13,6 +13,9 @@ let pointerStartY = 0;
 let panAtStartX = 0;
 let panAtStartY = 0;
 let centeredKey = null;
+let lastGridEl = null;
+let lastGridKey = "";
+let lastViewportSize = "";
 
 let viewportEl = null;
 let worldEl = null;
@@ -57,13 +60,30 @@ export function initGridViewport(viewport, world) {
   });
   document.addEventListener("mousemove", onMouseMove);
   document.addEventListener("mouseup", onMouseUp);
+
+  // The map's space changes when a side panel opens (Player turn) or the
+  // window is resized: center the grid again in the new space.
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(() => {
+      const size = `${viewport.clientWidth}x${viewport.clientHeight}`;
+      if (size === lastViewportSize) return;
+      lastViewportSize = size;
+      if (lastGridEl) {
+        centeredKey = null;
+        maybeCenterGrid(lastGridEl, lastGridKey);
+      }
+    }).observe(viewport);
+  }
 }
 
 /**
  * Center the grid in the viewport the first time each area (and grid size)
- * is shown. Panning inside the same area is kept across re-renders.
+ * is shown, and again when the viewport changes size. Panning inside the
+ * same area is kept across re-renders.
  */
 export function maybeCenterGrid(gridEl, key = "") {
+  lastGridEl = gridEl;
+  lastGridKey = key;
   if (!viewportEl || !gridEl || centeredKey === key) return;
   const gw = gridEl.offsetWidth;
   const gh = gridEl.offsetHeight;

@@ -482,7 +482,8 @@ function renderGrid(view) {
       gridEl,
     },
   );
-  maybeCenterGrid(gridEl);
+  // Center again when the player walks into another area (or its size changes).
+  maybeCenterGrid(gridEl, `${areaId}:${grid.min_x},${grid.min_y},${grid.max_x},${grid.max_y}`);
 }
 
 function historyMeta(entry) {
