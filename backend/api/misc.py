@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from backend.command_dispatch import dispatch_command
@@ -68,13 +70,23 @@ def put_coordinate_mode_route(body: CoordinateModeRequest) -> dict[str, object]:
     )
 
 
+_CLI_ID_HINT = re.compile(
+    r"\s*Use '(?:agents|objects)' or 'list' to (?:look up|see all)(?: \w+)? ids\."
+)
+
+
+def strip_cli_hints(message: str) -> str:
+    """Drop the engine's text-console tips ("Use 'objects' or 'list'…"); Studio has a map."""
+    return _CLI_ID_HINT.sub("", message or "").strip()
+
+
 @router.post("/api/command")
 def post_command(body: CommandRequest) -> dict[str, object]:
     """Run a stepper-style command (create/edit/delete, listings)."""
     store = get_session_store()
     session = store.session
     result = dispatch_command(session, body.line.strip())
-    payload: dict[str, object] = {"ok": result.ok, "message": result.message}
+    payload: dict[str, object] = {"ok": result.ok, "message": strip_cli_hints(result.message)}
     if result.ok:
         store.clear_undo()
         payload["snapshot"] = normalize_state_snapshot(session.snapshot(include_private=True))
