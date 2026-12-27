@@ -866,3 +866,30 @@ def test_loaded_copies_get_numbered_names(client, tmp_path, monkeypatch):
         assert "memory=" not in spawned["message"] and "'list'" not in spawned["message"]
         names.append(session.get_agent(spawned["entity_id"]).name)
     assert names == ["Goblin 2", "Goblin 3"]
+
+
+def test_deleted_agent_gear_does_not_pass_to_a_new_agent_with_the_same_id(client):
+    """Ids are reused: a new Goblin 2 must not inherit the deleted one's spear."""
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    client.post("/api/active-agent", json={"name_or_id": foe.id})
+    assert client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "grant_from_template", "params": {"template_id": "rpg-spear"}},
+    ).json()["ok"]
+    spear = session.extensions["inventory"]["by_agent"][foe.id][0]
+    assert client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "equip_item", "params": {"item_id": spear["item_id"]}},
+    ).json()["ok"]
+
+    assert session.delete_agent(foe.id).ok
+    assert foe.id not in session.extensions["inventory"]["by_agent"]
+    assert foe.id not in session.extensions["combat"]["by_agent"]
+
+    # Simulate gear left behind while the plugin was off: a new agent starts empty.
+    session.extensions["inventory"]["by_agent"]["agent_new_01"] = [dict(spear)]
+    reborn = session.create_agent(name="New", position=(3, 3), personality=".")
+    assert reborn.ok, reborn.message
+    assert reborn.agent.id == "agent_new_01"
+    assert "agent_new_01" not in session.extensions["inventory"]["by_agent"]

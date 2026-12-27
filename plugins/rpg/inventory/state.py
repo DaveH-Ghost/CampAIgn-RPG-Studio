@@ -46,6 +46,24 @@ def set_agent_items(session, agent_id: str, items: list[dict[str, Any]]) -> None
         conditions.ensure_item_verbs_for_items(items)
 
 
+def forget_agent(session, agent=None, **payload) -> None:
+    """Drop a character's carried items and equipped slots.
+
+    Runs when a character is removed, and when one is created (a new
+    character starts empty-handed). Ids are reused, so without this a new
+    "Goblin 2" would inherit the deleted one's spear.
+    """
+    del payload
+    agent_id = str(getattr(agent, "id", "") or "").strip()
+    if not agent_id:
+        return
+    for key in (EXT_KEY, "combat"):
+        ext = session.get_extension(key)
+        by_agent = ext.get("by_agent") if isinstance(ext, dict) else None
+        if isinstance(by_agent, dict):
+            by_agent.pop(agent_id, None)
+
+
 def find_item(session, agent_id: str, item_id: str) -> tuple[list[dict[str, Any]], int | None]:
     items = agent_items(session, agent_id)
     for index, item in enumerate(items):

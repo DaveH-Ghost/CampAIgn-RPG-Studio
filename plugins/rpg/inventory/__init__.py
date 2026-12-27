@@ -379,6 +379,8 @@ def register(ctx):
             interact.register_all_carried_action_verbs(ctx, session)
 
     ctx.on("session_loaded", on_session_loaded)
+    ctx.on("agent_removed", state.forget_agent)
+    ctx.on("agent_created", state.forget_agent)
     ctx.register_agent_template_data(
         template_data.export_agent_items,
         template_data.apply_agent_items,
