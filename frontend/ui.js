@@ -199,10 +199,23 @@ function listAreaOptions() {
     .map((areaId) => ({ value: areaId, label: areaId }));
 }
 
+/** "downed, frail" → "Downed · Frail" for the top of a character's menu. */
+function statusMenuLine(entity) {
+  const words = Array.isArray(entity?.status) ? entity.status : [];
+  return words.map((w) => String(w).charAt(0).toUpperCase() + String(w).slice(1)).join(" · ");
+}
+
 function showMenu(x, y, items) {
   menuEl.innerHTML = "";
   for (const item of items) {
     if (item.hidden) {
+      continue;
+    }
+    if (item.info) {
+      const info = document.createElement("div");
+      info.className = "context-menu-info";
+      info.textContent = item.info;
+      menuEl.appendChild(info);
       continue;
     }
     if (item.separator) {
@@ -311,7 +324,9 @@ async function showEntityMenu(x, y, kind, id) {
         runTurnClass = "";
       }
     }
+    const statusLine = statusMenuLine(entity);
     showMenu(x, y, [
+      { info: statusLine, hidden: !statusLine },
       {
         label: "Run turn ▶",
         action: () => onRunAgentTurn(entity.id),

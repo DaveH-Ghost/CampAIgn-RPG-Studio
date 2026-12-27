@@ -319,12 +319,15 @@ def _player_turn_assist(session):
 
 
 def _token_status(session, agent) -> list[str]:
-    del session
+    """Dead / downed always; traits only while combat is on (so foes can read them)."""
+    words: list[str] = []
     if sheet.is_dead(agent):
-        return ["dead"]
-    if sheet.is_downed(agent):
-        return ["downed"]
-    return []
+        words.append("dead")
+    elif sheet.is_downed(agent):
+        words.append("downed")
+    if state.combat_active(session):
+        words.extend(sheet.get_traits(agent))
+    return words
 
 
 def register(ctx):

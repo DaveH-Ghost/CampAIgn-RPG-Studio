@@ -2943,3 +2943,12 @@ textarea.player-turn-control {
     linear-gradient(-45deg, transparent 45%, #b3261e 45%, #b3261e 55%, transparent 55%);
   pointer-events: none;
 }
+
+.context-menu-info {
+  padding: 4px 12px 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #e0b25a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 2px;
+}

@@ -964,13 +964,13 @@ def test_frail_dies_at_zero_hp_and_status_reaches_both_maps(client, monkeypatch)
 
     state = client.get("/api/state").json()
     row = next(a for a in state["agents"] if a["id"] == foe.id)
-    assert row["status"] == ["dead"]
+    assert row["status"] == ["dead", "frail"]  # traits show during combat
     seat = client.post("/api/seats", json={"agent_id": fighter.id}).json()
     view = client.get(
         "/api/player/view", headers={"Authorization": f"Bearer {seat['token']}"}
     ).json()
     row = next(a for a in view["agents"] if a["id"] == foe.id)
-    assert row["status"] == ["dead"]
+    assert row["status"] == ["dead", "frail"]  # traits show during combat
     assert "private_data" not in row
 
 
@@ -985,3 +985,59 @@ def test_traits_and_dead_form_fields_round_trip():
         block, {"max_hp": "7", "hp": "7", "traits": "", "dead": False}
     )
     assert block == {"hp": 7, "max_hp": 7}
+
+
+def test_traits_show_in_combat_and_ai_sees_who_is_down(client):
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    session.set_entity_private_data(
+        foe.id, json.dumps({"combat_plugin": {"hp": 4, "max_hp": 4, "traits": ["frail"]}})
+    )
+    ally = create_agent(name="Ally", position=(0, 1), personality=".")
+    session.set_entity_private_data(ally.id, json.dumps({"combat_plugin": {"hp": 0, "max_hp": 8}}))
+
+    # Out of combat: traits stay hidden on the map; downed still shows.
+    rows = {a["id"]: a.get("status") for a in client.get("/api/state").json()["agents"]}
+    assert rows[foe.id] is None and rows[ally.id] == ["downed"]
+
+    assert client.post(
+        "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": {}}
+    ).json()["ok"]
+    rows = {a["id"]: a.get("status") for a in client.get("/api/state").json()["agents"]}
+    assert rows[foe.id] == ["frail"]
+
+    from studio_plugin_rpg.combat import prompt
+
+    mine = prompt.format_combat_prompt(session, session.get_agent(foe.id))
+    assert "- Your traits: frail (dies at 0 HP instead of being downed)" in mine
+    theirs = prompt.format_combat_prompt(session, session.get_agent(fighter.id))
+    assert f"- Foe ({foe.id}) HP 4/4 [frail]" in theirs
+    assert f"- Ally ({ally.id}) is downed (0 HP, cannot act)." in theirs
+
+
+def test_downed_and_dead_stay_out_of_a_new_turn_order(client):
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    put_initiative(session, enabled=False, order=[], index=0)
+    knocked = create_agent(name="Knocked", position=(2, 2), personality=".")
+    corpse = create_agent(name="Corpse", position=(3, 3), personality=".")
+    session.set_entity_private_data(
+        knocked.id, json.dumps({"combat_plugin": {"hp": 0, "max_hp": 5}})
+    )
+    session.set_entity_private_data(
+        corpse.id, json.dumps({"combat_plugin": {"hp": 0, "max_hp": 5, "dead": True}})
+    )
+    assert client.post(
+        "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": {}}
+    ).json()["ok"]
+    order = get_initiative_state(session)["order"]
+    assert {fighter.id, foe.id} <= set(order)
+    assert knocked.id not in order and corpse.id not in order
+
+    # A GM-made order that still lists a downed character is cleaned up too.
+    client.post("/api/plugins/rpg/action", json={"action_id": "end_combat", "params": {}})
+    put_initiative(session, enabled=True, order=[fighter.id, knocked.id, foe.id], index=0)
+    assert client.post(
+        "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": {}}
+    ).json()["ok"]
+    assert get_initiative_state(session)["order"] == [fighter.id, foe.id]

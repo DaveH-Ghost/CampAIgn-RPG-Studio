@@ -10,6 +10,22 @@ equip = sys.modules["studio_plugin_rpg.combat.equip"]
 attack = sys.modules["studio_plugin_rpg.combat.attack"]
 
 
+def _out_of_action_lines(session, agent) -> list[str]:
+    """Characters in the same area who are downed or dead (they look normal otherwise)."""
+    area = session.get_area_for_agent(agent)
+    rows: list[str] = []
+    for other in list(area.agents) if area is not None else []:
+        if other.id == agent.id:
+            continue
+        if sheet.is_dead(other):
+            rows.append(f"- {other.name} ({other.id}) is dead.")
+        elif sheet.is_downed(other):
+            rows.append(f"- {other.name} ({other.id}) is downed (0 HP, cannot act).")
+    if not rows:
+        return []
+    return ["", "Out of the fight nearby (cannot be attacked):", *rows]
+
+
 def format_combat_prompt(session, agent) -> str:
     if not state.plugin_enabled(session):
         return ""
@@ -36,6 +52,10 @@ def format_combat_prompt(session, agent) -> str:
         f"- {hp_line}",
         f"- AC: {ac}",
     ]
+    traits = sheet.get_traits(agent)
+    if traits:
+        described = [f"{t} ({sheet.TRAIT_HELP[t]})" if t in sheet.TRAIT_HELP else t for t in traits]
+        lines.append(f"- Your traits: {', '.join(described)}")
     if conditions is not None:
         lines.extend(conditions.condition_prompt_lines(session, agent))
 
@@ -64,6 +84,7 @@ def format_combat_prompt(session, agent) -> str:
     else:
         lines.append("- Equipped armor: (none)")
 
+    lines.extend(_out_of_action_lines(session, agent))
     lines.extend(
         [
             "",
@@ -122,6 +143,8 @@ def format_combat_prompt(session, agent) -> str:
                 tags.append("current turn")
             if conditions is not None:
                 tags.extend(conditions.status_tags(other))
+            if other.id != agent.id:
+                tags.extend(sheet.get_traits(other))
             tag_part = f" [{', '.join(tags)}]" if tags else ""
             lines.append(f"- {other.name} ({other.id}) {hp_part}{tag_part}")
 

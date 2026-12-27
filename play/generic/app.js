@@ -234,11 +234,24 @@ function hideMenu() {
   menuEl && (menuEl.innerHTML = "");
 }
 
+/** "downed, frail" → "Downed · Frail" for the top of a character's menu. */
+function statusMenuLine(entity) {
+  const words = Array.isArray(entity?.status) ? entity.status : [];
+  return words.map((w) => String(w).charAt(0).toUpperCase() + String(w).slice(1)).join(" · ");
+}
+
 function showMenu(x, y, items) {
   if (!menuEl) return;
   menuEl.innerHTML = "";
   for (const item of items) {
     if (item.hidden) continue;
+    if (item.info) {
+      const info = document.createElement("div");
+      info.className = "context-menu-info";
+      info.textContent = item.info;
+      menuEl.appendChild(info);
+      continue;
+    }
     if (item.sep) {
       const sep = document.createElement("div");
       sep.className = "context-menu-sep";
@@ -840,6 +853,8 @@ function showObjectMenu(x, y, object) {
 
 function showAgentMenu(x, y, agent) {
   const items = [];
+  const statusLine = statusMenuLine(agent);
+  if (statusLine) items.push({ info: statusLine });
   if (agent.id !== lastView?.agent_id) {
     items.push({
       label: `Move to ${agent.name}`,

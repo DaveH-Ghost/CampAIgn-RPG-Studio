@@ -235,14 +235,29 @@ def register_known_attack_verbs(ctx, session=None) -> None:
                     ensure_attack_verb(ctx, str(name))
 
 
+def _can_fight(agent) -> bool:
+    """Downed and dead characters stay out of the turn order."""
+    return agent is not None and not sheet.is_dead(agent) and not sheet.is_downed(agent)
+
+
+def _drop_out_of_action(session, order: list[str]) -> list[str]:
+    """Remove downed/dead ids from an existing order (and save it when it changed)."""
+    from backend.initiative import put_initiative
+
+    kept = [aid for aid in order if _can_fight(session.get_agent(aid))]
+    if kept != order and kept:
+        put_initiative(session, enabled=True, order=kept, index=0)
+    return kept
+
+
 def roll_initiative_for_area(session, *, rng: random.Random | None = None) -> tuple[list[str], str]:
-    """Roll d20 + DEX bonus for every agent in the active area.
+    """Roll d20 + DEX bonus for every agent in the active area who can fight.
 
     Returns ``(order, note)``: agent ids highest roll first, and a short
     "Goblin 17, Mira 12" line for the combat start message.
     """
     area = session.areas.get(session.active_area_id)
-    agents = list(getattr(area, "agents", None) or [])
+    agents = [a for a in (getattr(area, "agents", None) or []) if _can_fight(a)]
     rolls = []
     for agent in agents:
         bonus = _stat_mod(_skills_sheet(agent).get("stats") or {}, "DEX")
@@ -273,6 +288,8 @@ def start_combat(session) -> dict[str, Any]:
         _, err = put_initiative(session, enabled=True, order=order, index=0)
         if err:
             return {"ok": False, "message": err}
+    else:
+        order = _drop_out_of_action(session, order)
 
     seeded = []
     for agent_id in order:
@@ -340,6 +357,7 @@ def _start_combat_quiet(session) -> dict[str, Any]:
     order = list(get_initiative_state(session).get("order") or [])
     if not order:
         return {"ok": False, "message": "Initiative order is empty."}
+    order = _drop_out_of_action(session, order)
     for agent_id in order:
         agent = session.get_agent(agent_id)
         if agent is not None:
