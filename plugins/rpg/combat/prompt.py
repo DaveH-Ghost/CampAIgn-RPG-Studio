@@ -33,7 +33,8 @@ def _out_of_action_lines(session, agent) -> list[str]:
                     name = who.name if who else eid
                     line += (
                         f" {name} is about to execute them: it happens at the start of "
-                        f"{name}'s next turn unless {name} is stopped or they are healed."
+                        f"{name}'s next turn unless they are healed, or {name} is downed, "
+                        "stunned or moved more than 5 ft away (wounding alone does not stop it)."
                     )
             rows.append(line)
     if not rows:

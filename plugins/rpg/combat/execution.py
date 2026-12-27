@@ -134,12 +134,14 @@ def execute_turn_verb(session, agent, area, turn):
         session,
         f"[Execution] {agent.name} prepares to execute {target.name}. "
         f"{target.name} dies at the start of {agent.name}'s next turn unless "
-        f"{agent.name} is stopped or {target.name} is healed.",
+        f"{target.name} is healed, or {agent.name} is downed, stunned or moved more "
+        "than 5 ft away (just wounding them does not stop it).",
     )
     return ActionOutcome(
         result=(
             f"You stand over {target.name}, ready to finish them. Unless you are "
-            f"stopped, {target.name} dies at the start of your next turn."
+            f"downed, stunned or moved away, or {target.name} is healed, "
+            f"{target.name} dies at the start of your next turn."
         ),
         passive_result=f"{agent.name} stands over the downed {target.name}, ready to finish them.",
     )
