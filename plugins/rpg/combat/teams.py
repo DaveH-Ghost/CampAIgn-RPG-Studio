@@ -83,6 +83,7 @@ def clear(session) -> None:
     ext = state.ensure_combat_state(session)
     ext["teams"] = {}
     ext["truces"] = []
+    ext.pop("lethal_noted", None)
 
 
 def team_of(session, agent_id: str) -> str:
@@ -157,6 +158,17 @@ def add_truce(session, a: str, b: str) -> None:
 
 def at_peace(session, team_a: str, team_b: str) -> bool:
     return tuple(sorted([team_a, team_b])) in {tuple(sorted(p)) for p in truces(session)}
+
+
+def fight_over(session) -> bool:
+    """No two hostile sides both still have someone standing."""
+    names = team_names(session)
+    if len(names) < 2:
+        return False  # a fight without sides: the GM ends it
+    standing = [
+        t for t in names if any(_can_lead(session.get_agent(aid)) for aid in members(session, t))
+    ]
+    return not any(not at_peace(session, a, b) for a in standing for b in standing if a < b)
 
 
 def are_enemies(session, a_id: str, b_id: str) -> bool:

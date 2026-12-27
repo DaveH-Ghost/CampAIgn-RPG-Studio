@@ -4,9 +4,10 @@ Rule: once every enemy of a Lethal character is downed or dead (and no
 surrender was accepted between them), that character can kill any downed
 enemy it can reach after combat ends, without spending an action.
 
-In Studio the GM decides: while such kills are possible, the Combat panel
-shows who would die and offers "End combat — Lethal finishes them" or
-"End combat — spare them". Teams with an accepted surrender are not enemies,
+In Studio the GM decides: a fight normally ends by itself once a side is
+all down, but while such kills are possible it stays open, the log says
+"The fight is won" once, and the Combat panel shows who would die and offers
+"End combat — Lethal finishes them" or "End combat — spare them". Teams with an accepted surrender are not enemies,
 so their downed members are safe. "Reach" = in the same area.
 """
 

@@ -259,6 +259,32 @@ def _start_combat_action(session, params: dict[str, Any]) -> dict[str, Any]:
     return attack.start_combat(session, _teams_from_params(params))
 
 
+def _end_when_won(session, agent) -> None:
+    """After any turn: once a side is all down (or gave up), the fight ends.
+
+    If a Lethal winner could finish off the downed, the GM chooses instead
+    (Combat panel: "Lethal finishes them" / "spare them"); say so once.
+    """
+    del agent
+    if not state.plugin_enabled(session) or not state.combat_active(session):
+        return
+    if not teams.fight_over(session):
+        return
+    pairs = lethal.finishing_blows(session)
+    if not pairs:
+        attack.end_combat(session)
+        return
+    ext = state.ensure_combat_state(session)
+    if ext.get("lethal_noted"):
+        return
+    ext["lethal_noted"] = True
+    who = ", ".join(f"{v.name} (by {k.name})" for k, v in pairs)
+    session.emit_area_event(
+        f"[Combat] The fight is won. Lethal: {who} will be finished off unless the "
+        "game master spares them (Combat panel)."
+    )
+
+
 def _end_combat_action(session, params: dict[str, Any]) -> dict[str, Any]:
     killed = []
     if (params or {}).get("lethal") in (True, "true", "True", 1, "1"):
@@ -468,6 +494,7 @@ def register(ctx):
     ctx.register_player_turn_assist(_player_turn_assist)
     ctx.register_turn_override(attack.out_of_action_turn_override)
     ctx.register_turn_filter(attack.bystander_turn_filter)
+    ctx.register_after_turn(_end_when_won)
     execution.register(ctx)
     surrender.register(ctx)
     healing.register(ctx)

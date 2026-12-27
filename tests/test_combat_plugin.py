@@ -378,6 +378,17 @@ def test_combat_prompt_lists_initiative_combatants(client):
     assert "current turn" in text
 
 
+def _add_lackey(session, foe):
+    """A second foe on Foe's side who stays up, so downing Foe does not end the fight."""
+    from studio_plugin_rpg.combat import teams
+
+    lackey = create_agent(name="Lackey", position=(4, 4), personality=".")
+    fight = teams.fight_teams(session)
+    fight[lackey.id] = fight.get(foe.id) or "foes"
+    teams.set_fight_teams(session, fight)
+    return lackey
+
+
 def test_downed_removes_from_initiative(client, monkeypatch):
     fighter, foe = _setup_fighters(client)
     session = get_session()
@@ -385,6 +396,7 @@ def test_downed_removes_from_initiative(client, monkeypatch):
         "/api/plugins/rpg/action",
         json={"action_id": "start_combat", "params": {}},
     ).json()["ok"]
+    _add_lackey(session, foe)
 
     # Set foe to 1 HP
     session.set_entity_private_data(
@@ -945,6 +957,7 @@ def test_frail_dies_at_zero_hp_and_status_reaches_both_maps(client, monkeypatch)
     assert client.post(
         "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": {}}
     ).json()["ok"]
+    _add_lackey(session, foe)
     session.set_entity_private_data(
         foe.id, json.dumps({"combat_plugin": {"hp": 1, "max_hp": 4, "traits": ["frail"]}})
     )
@@ -1058,6 +1071,7 @@ def _ruthless_setup(client, monkeypatch):
     assert client.post(
         "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": {}}
     ).json()["ok"]
+    _add_lackey(session, foe)
     put_initiative(session, enabled=True, order=[fighter.id, foe.id], index=0)
     session.set_entity_private_data(
         fighter.id, json.dumps({"combat_plugin": {"hp": 10, "max_hp": 10, "traits": ["ruthless"]}})
@@ -2009,3 +2023,57 @@ def test_bystanders_talk_but_cannot_attack_or_be_attacked(client):
 
     # Their side is never "down" because of them: a lone captive doesn't keep a team alive.
     assert teams.members(session, "party") == [fighter.id]
+
+
+def _down_foe_with_a_punch(client, session, monkeypatch, fighter, foe, traits):
+    import studio_plugin_rpg.combat.dice as combat_dice
+
+    session.set_entity_private_data(
+        fighter.id, json.dumps({"combat_plugin": {"hp": 10, "max_hp": 10, "traits": traits}})
+    )
+    monkeypatch.setattr(combat_dice, "roll_d20", lambda rng=None: 20)
+    monkeypatch.setattr(
+        combat_dice,
+        "roll_damage",
+        lambda expr, rng=None: {
+            "expr": expr,
+            "rolls": [9],
+            "modifier": 0,
+            "total": 9,
+            "detail": "1d4=9",
+        },
+    )
+    order = get_initiative_state(session)["order"]
+    put_initiative(session, index=order.index(fighter.id))
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    return _fighter_turn(client, action="verb", verb="unarmed", target=foe.id)
+
+
+def test_fight_ends_by_itself_when_a_side_is_all_down(client, monkeypatch):
+    session, fighter, foe, gob2 = _lethal_setup(client, monkeypatch, foe_hp=3)
+    hit = _down_foe_with_a_punch(client, session, monkeypatch, fighter, foe, traits=[])
+    assert "Foe is downed" in hit["message"], hit
+    events = _events(session)
+    assert "[Combat] Everyone on the goblins side is down." in events
+    assert events[-1] == "[Combat End] Combat is over."
+    from backend.initiative import initiative_enabled
+
+    assert session.get_extension("combat")["active"] is False
+    assert initiative_enabled(session) is False
+
+
+def test_lethal_winner_leaves_the_finishing_blow_to_the_gm(client, monkeypatch):
+    session, fighter, foe, gob2 = _lethal_setup(client, monkeypatch, foe_hp=3)
+    hit = _down_foe_with_a_punch(client, session, monkeypatch, fighter, foe, traits=["lethal"])
+    assert "Foe is downed" in hit["message"], hit
+    assert session.get_extension("combat")["active"] is True  # the GM decides
+    won = [e for e in _events(session) if e.startswith("[Combat] The fight is won.")]
+    assert len(won) == 1
+    assert "Foe (by Fighter)" in won[0] and "Goblin 2 (by Fighter)" in won[0]
+    assert won[0].endswith(
+        "will be finished off unless the game master spares them (Combat panel)."
+    )
+    labels = [label for _id, label, _p in _panel_buttons(client)]
+    assert "End combat — spare them" in labels
+    _fighter_turn(client, say="Stay down.")  # said once, not every turn
+    assert sum(e.startswith("[Combat] The fight is won.") for e in _events(session)) == 1
