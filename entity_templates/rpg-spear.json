@@ -1,0 +1,34 @@
+{
+  "template_version": 1,
+  "kind": "object",
+  "name": "Spear",
+  "description": "A wooden spear with an iron tip.",
+  "passive_description": "A spear.",
+  "appearance": "",
+  "width": 1,
+  "height": 1,
+  "blocks_movement": false,
+  "movement_exceptions": [],
+  "hidden": false,
+  "private_data": "{\n  \"combat_plugin\": {\n    \"accuracy_bonus\": 0,\n    \"attack_stat\": \"STR\",\n    \"damage\": \"1d6\",\n    \"range\": 1,\n    \"req\": {},\n    \"slot\": \"weapon\"\n  }\n}",
+  "actions_detail": {
+    "thrust": {
+      "range": 1,
+      "result": "",
+      "passive_result": "",
+      "handler_id": "combat_attack",
+      "handler_params": {},
+      "kind": "interact",
+      "enabled": true
+    },
+    "pick_up": {
+      "range": 1,
+      "result": "You pick up the spear.",
+      "passive_result": "{actor} picks up a spear.",
+      "handler_id": "inventory_pick_up",
+      "handler_params": {},
+      "kind": "interact",
+      "enabled": true
+    }
+  }
+}

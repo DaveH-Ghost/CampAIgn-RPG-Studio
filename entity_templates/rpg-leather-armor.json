@@ -1,0 +1,25 @@
+{
+  "template_version": 1,
+  "kind": "object",
+  "name": "Leather armor",
+  "description": "Stiff boiled leather.",
+  "passive_description": "A leather armor.",
+  "appearance": "",
+  "width": 1,
+  "height": 1,
+  "blocks_movement": false,
+  "movement_exceptions": [],
+  "hidden": false,
+  "private_data": "{\n  \"combat_plugin\": {\n    \"ac_stat\": \"DEX\",\n    \"base_ac\": 11,\n    \"req\": {},\n    \"slot\": \"armor\"\n  }\n}",
+  "actions_detail": {
+    "pick_up": {
+      "range": 1,
+      "result": "You pick up the leather armor.",
+      "passive_result": "{actor} picks up leather armor.",
+      "handler_id": "inventory_pick_up",
+      "handler_params": {},
+      "kind": "interact",
+      "enabled": true
+    }
+  }
+}

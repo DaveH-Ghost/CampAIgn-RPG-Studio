@@ -1,0 +1,25 @@
+{
+  "template_version": 1,
+  "kind": "object",
+  "name": "Chain mail",
+  "description": "Heavy interlocking metal rings.",
+  "passive_description": "A chain mail.",
+  "appearance": "",
+  "width": 1,
+  "height": 1,
+  "blocks_movement": false,
+  "movement_exceptions": [],
+  "hidden": false,
+  "private_data": "{\n  \"combat_plugin\": {\n    \"base_ac\": 16,\n    \"req\": {\n      \"STR\": 13\n    },\n    \"slot\": \"armor\"\n  }\n}",
+  "actions_detail": {
+    "pick_up": {
+      "range": 1,
+      "result": "You pick up the chain mail.",
+      "passive_result": "{actor} picks up chain mail.",
+      "handler_id": "inventory_pick_up",
+      "handler_params": {},
+      "kind": "interact",
+      "enabled": true
+    }
+  }
+}

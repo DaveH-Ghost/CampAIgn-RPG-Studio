@@ -29,6 +29,8 @@ frontend/assets/*
 # Entity template library (local only — keep .gitkeep)
 entity_templates/*
 !entity_templates/.gitkeep
+# Starter weapons and armor for the RPG plugin (rpg-*.json)
+!entity_templates/rpg-*.json
 
 # Resource template library (local only — keep .gitkeep)
 resource_templates/*

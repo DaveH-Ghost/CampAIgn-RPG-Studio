@@ -1,0 +1,25 @@
+{
+  "template_version": 1,
+  "kind": "object",
+  "name": "Chain shirt",
+  "description": "A shirt of metal rings worn under clothes.",
+  "passive_description": "A chain shirt.",
+  "appearance": "",
+  "width": 1,
+  "height": 1,
+  "blocks_movement": false,
+  "movement_exceptions": [],
+  "hidden": false,
+  "private_data": "{\n  \"combat_plugin\": {\n    \"ac_stat\": \"DEX\",\n    \"ac_stat_cap\": 2,\n    \"base_ac\": 13,\n    \"req\": {},\n    \"slot\": \"armor\"\n  }\n}",
+  "actions_detail": {
+    "pick_up": {
+      "range": 1,
+      "result": "You pick up the chain shirt.",
+      "passive_result": "{actor} picks up chain shirt.",
+      "handler_id": "inventory_pick_up",
+      "handler_params": {},
+      "kind": "interact",
+      "enabled": true
+    }
+  }
+}

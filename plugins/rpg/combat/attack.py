@@ -207,23 +207,44 @@ def register_known_attack_verbs(ctx, session=None) -> None:
                     ensure_attack_verb(ctx, str(name))
 
 
+def roll_initiative_for_area(session, *, rng: random.Random | None = None) -> tuple[list[str], str]:
+    """Roll d20 + DEX bonus for every agent in the active area.
+
+    Returns ``(order, note)``: agent ids highest roll first, and a short
+    "Goblin 17, Mira 12" line for the combat start message.
+    """
+    area = session.areas.get(session.active_area_id)
+    agents = list(getattr(area, "agents", None) or [])
+    rolls = []
+    for agent in agents:
+        bonus = _stat_mod(_skills_sheet(agent).get("stats") or {}, "DEX")
+        total = dice.roll_d20(rng=rng) + bonus
+        rolls.append((total, bonus, agent))
+    rolls.sort(key=lambda row: (row[0], row[1]), reverse=True)
+    order = [agent.id for _, _, agent in rolls]
+    note = ", ".join(f"{agent.name} {total}" for total, _, agent in rolls)
+    return order, note
+
+
 def start_combat(session) -> dict[str, Any]:
-    from backend.initiative import get_initiative_state, initiative_enabled
+    from backend.initiative import get_initiative_state, initiative_enabled, put_initiative
 
     if not state.plugin_enabled(session):
         return {"ok": False, "message": "RPG plugin is not enabled."}
-    if not initiative_enabled(session):
-        return {
-            "ok": False,
-            "message": "Enable initiative with a non-empty order before starting combat.",
-        }
     init = get_initiative_state(session)
     order = list(init.get("order") or [])
-    if not order:
-        return {
-            "ok": False,
-            "message": "Initiative order is empty; add combatants before starting combat.",
-        }
+    rolled_note = ""
+    if not initiative_enabled(session) or not order:
+        # No turn order yet: everyone in the area rolls initiative (d20 + DEX).
+        order, rolled_note = roll_initiative_for_area(session)
+        if not order:
+            return {
+                "ok": False,
+                "message": "There is nobody in this area to fight. Add some agents first.",
+            }
+        _, err = put_initiative(session, enabled=True, order=order, index=0)
+        if err:
+            return {"ok": False, "message": err}
 
     seeded = []
     for agent_id in order:
@@ -243,7 +264,8 @@ def start_combat(session) -> dict[str, Any]:
         session.get_agent(aid).name if session.get_agent(aid) else aid for aid in order
     )
     seed_note = f" Seeded HP {state.DEFAULT_HP} for: {', '.join(seeded)}." if seeded else ""
-    text = f"[Combat Start] Combat begins! Initiative: {names}.{seed_note}"
+    roll_note = f" (initiative rolls: {rolled_note})" if rolled_note else ""
+    text = f"[Combat Start] Combat begins! Initiative: {names}{roll_note}.{seed_note}"
     emit = session.emit_area_event(text.strip())
     if not emit.ok:
         return {"ok": False, "message": emit.message}

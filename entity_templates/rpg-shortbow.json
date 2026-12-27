@@ -1,0 +1,34 @@
+{
+  "template_version": 1,
+  "kind": "object",
+  "name": "Shortbow",
+  "description": "A small bow and a quiver of arrows.",
+  "passive_description": "A shortbow.",
+  "appearance": "",
+  "width": 1,
+  "height": 1,
+  "blocks_movement": false,
+  "movement_exceptions": [],
+  "hidden": false,
+  "private_data": "{\n  \"combat_plugin\": {\n    \"accuracy_bonus\": 0,\n    \"attack_stat\": \"DEX\",\n    \"damage\": \"1d6\",\n    \"range\": 16,\n    \"req\": {},\n    \"slot\": \"weapon\"\n  }\n}",
+  "actions_detail": {
+    "shoot": {
+      "range": 16,
+      "result": "",
+      "passive_result": "",
+      "handler_id": "combat_attack",
+      "handler_params": {},
+      "kind": "interact",
+      "enabled": true
+    },
+    "pick_up": {
+      "range": 1,
+      "result": "You pick up the shortbow.",
+      "passive_result": "{actor} picks up a shortbow.",
+      "handler_id": "inventory_pick_up",
+      "handler_params": {},
+      "kind": "interact",
+      "enabled": true
+    }
+  }
+}

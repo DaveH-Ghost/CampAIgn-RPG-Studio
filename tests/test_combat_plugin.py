@@ -118,16 +118,26 @@ def test_combat_plugin_in_catalog(client):
     assert "rpg" in ids
 
 
-def test_start_combat_refuses_without_initiative(client):
+def test_start_combat_rolls_initiative_when_off(client):
+    import json
+
+    from backend.initiative import get_initiative_state
+
     _enable_deps(client)
-    create_agent(name="Solo", position=(0, 0), personality="x")
+    quick = create_agent(name="Quick", position=(0, 0), personality="x")
+    slow = create_agent(name="Slow", position=(1, 0), personality="x")
+    session = get_session()
+    session.set_entity_private_data(quick.id, json.dumps({"skills_plugin": {"stats": {"DEX": 20}}}))
+    session.set_entity_private_data(slow.id, json.dumps({"skills_plugin": {"stats": {"DEX": 1}}}))
     response = client.post(
         "/api/plugins/rpg/action",
         json={"action_id": "start_combat", "params": {}},
     )
-    assert response.status_code == 400
-    detail = response.json().get("detail") or ""
-    assert "initiative" in str(detail).lower()
+    assert response.status_code == 200, response.text
+    init = get_initiative_state(session)
+    assert init["enabled"] is True
+    assert set(init["order"]) >= {quick.id, slow.id}
+    assert "initiative rolls" in response.json()["message"].lower()
 
 
 def test_start_combat_seeds_hp_and_end_clears(client):
@@ -545,3 +555,64 @@ def test_equip_armor_and_swing_attack(client, monkeypatch):
     )
     assert miss.json()["ok"] is True, miss.json()
     assert "miss" in miss.json()["message"].lower()
+
+
+STARTER_TEMPLATES = sorted(
+    (Path(__file__).resolve().parent.parent / "entity_templates").glob("rpg-*.json")
+)
+
+
+@pytest.mark.parametrize("path", STARTER_TEMPLATES, ids=lambda p: p.stem)
+def test_starter_templates_are_valid_equipment(path):
+    import studio_plugin_rpg.combat.sheet as combat_sheet
+
+    template = json.loads(path.read_text(encoding="utf-8"))
+    assert template["kind"] == "object"
+    block = combat_sheet.parse_item_combat({"private_data": template["private_data"]})
+    assert block is not None and block["slot"] in ("weapon", "armor")
+    actions = template["actions_detail"]
+    assert actions["pick_up"]["handler_id"] == "inventory_pick_up"
+    if block["slot"] == "weapon":
+        attacks = [d for d in actions.values() if d.get("handler_id") == "combat_attack"]
+        assert len(attacks) == 1
+        assert attacks[0]["range"] == block["range"]
+
+
+def test_starter_dagger_grants_equips_and_attacks(client, monkeypatch):
+    assert STARTER_TEMPLATES, "starter templates missing"
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    granted = client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "grant_from_template", "params": {"template_id": "rpg-dagger"}},
+    )
+    assert granted.json()["ok"], granted.text
+    items = session.extensions["inventory"]["by_agent"][fighter.id]
+    dagger = next(item for item in items if item["name"] == "Dagger")
+    equipped = client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "equip_item", "params": {"item_id": dagger["item_id"]}},
+    )
+    assert equipped.json()["ok"], equipped.text
+    assert client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "start_combat", "params": {}},
+    ).json()["ok"]
+
+    import studio_plugin_rpg.combat.dice as combat_dice
+
+    monkeypatch.setattr(combat_dice, "roll_d20", lambda rng=None: 20)
+    hit = client.post(
+        "/api/turn/manual",
+        json={
+            "compound_turn": {
+                "reasoning": "Stab.",
+                "action": "verb",
+                "verb": "stab",
+                "target": foe.id,
+            },
+        },
+    )
+    assert hit.json()["ok"] is True, hit.text
+    hp = json.loads(session.get_agent(foe.id).private_data)["combat_plugin"]["hp"]
+    assert hp < 10
