@@ -469,7 +469,7 @@ function syncConditionalModalFields(form) {
 
 const MODAL_GROUPS = {
   basic: { title: "Basic", open: true },
-  descriptions: { title: "Descriptions", open: false },
+  descriptions: { title: "Descriptions", open: true },
   placement: { title: "Placement", open: false },
   simulation: { title: "Simulation", open: false },
   memory: { title: "Memory options", open: false },
