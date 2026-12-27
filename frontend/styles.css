@@ -2875,3 +2875,23 @@ textarea.player-turn-control {
   cursor: pointer;
   text-decoration: underline;
 }
+
+.modal-image-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-image-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.modal-image-preview {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  border: 1px solid #444;
+  border-radius: 4px;
+  background: #fff;
+}

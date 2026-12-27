@@ -37,7 +37,9 @@ import {
   postSpawnAreaTemplate,
   postSpawnEntityFromTemplate,
   postSpawnEntityTemplate,
+  uploadDecorationAsset,
 } from "./api.js";
+import { resolveAppearanceUrl } from "./appearance.js";
 import { isSceneEditMode } from "./decorations.js";
 import { CELL_SIZE } from "./gridViewport.js";
 import { bindBackdropDismiss } from "./modalDismiss.js";
@@ -512,6 +514,47 @@ function ensureLocationSection(form) {
   return ensureModalGroup(form, "placement");
 }
 
+/** Text box for an image path plus an Upload button and a small preview. */
+function imageUploadRow(input) {
+  const row = document.createElement("div");
+  row.className = "modal-image-row";
+  const preview = document.createElement("img");
+  preview.className = "modal-image-preview";
+  preview.alt = "";
+  const refresh = () => {
+    const url = resolveAppearanceUrl(input.value);
+    preview.src = url;
+    preview.classList.toggle("hidden", !url);
+  };
+  preview.addEventListener("error", () => preview.classList.add("hidden"));
+  input.addEventListener("input", refresh);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "area-manage-btn";
+  button.textContent = "Upload picture…";
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = ".png,.jpg,.jpeg,.gif,.webp,.svg,image/*";
+    picker.addEventListener("change", async () => {
+      const file = picker.files?.[0];
+      if (!file) return;
+      try {
+        const result = await uploadDecorationAsset(file);
+        input.value = result.path ?? "";
+        refresh();
+      } catch (err) {
+        showToast(err.message || String(err), true);
+      }
+    });
+    picker.click();
+  });
+  row.append(input, button, preview);
+  refresh();
+  return row;
+}
+
 function appendModalField(form, field) {
   if (field.type === "context") {
     const context = document.createElement("p");
@@ -583,7 +626,11 @@ function appendModalField(form, field) {
   if (field.min != null) input.min = String(field.min);
   if (field.max != null) input.max = String(field.max);
   if (field.half) wrap.classList.add("modal-field-half");
-  wrap.appendChild(input);
+  if (field.imageUpload) {
+    wrap.appendChild(imageUploadRow(input));
+  } else {
+    wrap.appendChild(input);
+  }
   if (field.hint) {
     const hint = document.createElement("small");
     hint.className = "modal-field-hint";
@@ -912,8 +959,9 @@ function openCreateObjectModal(x, y) {
         objectHiddenField(false),
         {
           name: "appearance",
-          label: "Token image path",
-          hint: "Optional picture for the token, e.g. tokens/goblin.svg.",
+          label: "Token image",
+          hint: "Upload a picture (PNG, JPG or SVG; square works best) or type a path such as tokens/explorer.svg. Players see it too.",
+          imageUpload: true,
           value: "",
           placeholder: "tokens/my-object.svg",
           group: "advanced",
@@ -1128,8 +1176,9 @@ function openCreateAgentModal(x, y) {
       ...objectMovementFields({ blocksMovement: true, movementExceptions: "" }),
       {
         name: "appearance",
-        label: "Token image path",
-        hint: "Optional picture for the token, e.g. tokens/goblin.svg.",
+        label: "Token image",
+        hint: "Upload a picture (PNG, JPG or SVG; square works best) or type a path such as tokens/explorer.svg. Players see it too.",
+        imageUpload: true,
         value: "",
         placeholder: "tokens/my-agent.svg",
         group: "advanced",
@@ -1268,8 +1317,9 @@ function openEditObjectModal(entity, areaId) {
         objectHiddenField(!!entity.hidden),
         {
           name: "appearance",
-          label: "Token image path",
-          hint: "Optional picture for the token, e.g. tokens/goblin.svg.",
+          label: "Token image",
+          hint: "Upload a picture (PNG, JPG or SVG; square works best) or type a path such as tokens/explorer.svg. Players see it too.",
+          imageUpload: true,
           value: entity.appearance ?? "",
           placeholder: "tokens/my-object.svg",
           group: "advanced",
@@ -1398,8 +1448,9 @@ function openEditAgentModal(entity, areaId) {
         },
         {
           name: "appearance",
-          label: "Token image path",
-          hint: "Optional picture for the token, e.g. tokens/goblin.svg.",
+          label: "Token image",
+          hint: "Upload a picture (PNG, JPG or SVG; square works best) or type a path such as tokens/explorer.svg. Players see it too.",
+          imageUpload: true,
           value: entity.appearance ?? "",
           placeholder: "tokens/my-agent.svg",
           group: "advanced",
