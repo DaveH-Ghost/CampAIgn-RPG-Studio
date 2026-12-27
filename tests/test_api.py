@@ -1564,3 +1564,11 @@ def test_post_manual_turn_with_agent_id_keeps_active_agent(client):
     assert data["snapshot"]["active_agent_id"] == guide.id
     updated = next(item for item in data["snapshot"]["agents"] if item["id"] == player["id"])
     assert updated["position"] == [1, 0]
+
+
+def test_demo_explorer_blocks_movement():
+    from backend.session_store import get_session_store, reset_session_store
+
+    reset_session_store()
+    explorer = get_session_store().session.get_agent("agent_01")
+    assert explorer.blocks_movement is True

@@ -55,6 +55,16 @@ def _seed_studio_hall(session: Session) -> None:
         )
 
 
+def _demo_agents_block_movement(session: Session) -> None:
+    """
+    The engine's demo Explorer does not block movement, so enemies could walk
+    onto (and hide) it. Studio's own dialogs default to blocking; match that.
+    """
+    for area in session.areas.values():
+        for agent in area.agents:
+            agent.blocks_movement = True
+
+
 class SessionStore:
     """Owns one engine ``Session`` for the lifetime of the server process."""
 
@@ -65,6 +75,7 @@ class SessionStore:
         profile = load_profile("default_compound")
         self._session = Session.from_profile(profile)
         _seed_studio_hall(self._session)
+        _demo_agents_block_movement(self._session)
         _maybe_dev_stack_seed(self._session)
         self._undo_stack: deque[dict[str, Any]] = deque(maxlen=UNDO_STACK_MAX)
 
