@@ -33,6 +33,7 @@ prompt = _import_plugin_module("prompt")
 handlers = _import_plugin_module("handlers")
 form_section = _import_plugin_module("form_section")
 gear_section = _import_plugin_module("gear_section")
+execution = _import_plugin_module("execution")
 
 PLUGIN_ID = state.RPG_PLUGIN_ID
 PLUGIN_LABEL = "Combat"
@@ -315,6 +316,11 @@ def _player_turn_assist(session):
                         "verbs": list(verbs),
                     }
                 )
+    if state.combat_active(session) and attack.can_attack(session, agent_id) is None:
+        for other in execution.downed_in_reach(session, agent):
+            rows.append(
+                {"id": other.id, "label": f"Execute {other.name}", "verbs": [execution.VERB]}
+            )
     return rows
 
 
@@ -326,6 +332,8 @@ def _token_status(session, agent) -> list[str]:
     elif sheet.is_downed(agent):
         words.append("downed")
     if state.combat_active(session):
+        if execution.executions_on(session, agent.id):
+            words.append("being executed")
         words.extend(sheet.get_traits(agent))
     return words
 
@@ -383,6 +391,7 @@ def register(ctx):
     )
     ctx.register_player_turn_assist(_player_turn_assist)
     ctx.register_turn_override(attack.out_of_action_turn_override)
+    execution.register(ctx)
     ctx.register_token_status(_token_status)
     ctx.register_panel_action("start_combat", _start_combat_action)
     ctx.register_panel_action("end_combat", _end_combat_action)

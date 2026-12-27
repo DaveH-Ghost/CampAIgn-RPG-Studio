@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 from reference_handlers import register_reference_handlers
 from tests.world_helpers import (
     create_agent,
+    edit_agent,
     get_session,
 )
 
@@ -1041,3 +1042,149 @@ def test_downed_and_dead_stay_out_of_a_new_turn_order(client):
         "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": {}}
     ).json()["ok"]
     assert get_initiative_state(session)["order"] == [fighter.id, foe.id]
+
+
+def _ruthless_setup(client, monkeypatch):
+    """Fighter (player, Ruthless) next to Foe, who is downed; combat on; foe's turns skip."""
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    _no_llm(monkeypatch)
+    assert client.post(
+        "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": {}}
+    ).json()["ok"]
+    put_initiative(session, enabled=True, order=[fighter.id, foe.id], index=0)
+    session.set_entity_private_data(
+        fighter.id, json.dumps({"combat_plugin": {"hp": 10, "max_hp": 10, "traits": ["ruthless"]}})
+    )
+    session.set_entity_private_data(foe.id, json.dumps({"combat_plugin": {"hp": 0, "max_hp": 10}}))
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    return fighter, foe, session
+
+
+def _fighter_turn(client, **turn):
+    payload = {"reasoning": "Go.", **turn}
+    return client.post("/api/turn/manual", json={"compound_turn": payload}).json()
+
+
+def _foe_turn(client, foe):
+    return client.post("/api/turn", json={"agent_id": foe.id}).json()
+
+
+def _events(session):
+    return [e.text for e in session.areas[session.active_area_id].recent_events]
+
+
+def test_ruthless_execution_kills_at_start_of_next_turn(client, monkeypatch):
+    fighter, foe, session = _ruthless_setup(client, monkeypatch)
+
+    # The join client offers it, and the target shows it on the map.
+    seat = client.post("/api/seats", json={"agent_id": fighter.id}).json()
+    view = client.get(
+        "/api/player/view", headers={"Authorization": f"Bearer {seat['token']}"}
+    ).json()
+    assert ("Execute Foe", ["execute"]) in [(r["label"], r["verbs"]) for r in view["assist"]]
+
+    body = _fighter_turn(client, action="verb", verb="execute", target=foe.id)
+    assert body["ok"] is True, body
+    assert "dies at the start of your next turn" in body["message"]
+    assert any(
+        t.startswith("[Execution] Fighter prepares to execute Foe") for t in _events(session)
+    )
+    rows = {a["id"]: a.get("status") for a in client.get("/api/state").json()["agents"]}
+    assert "being executed" in rows[foe.id]
+
+    from studio_plugin_rpg.combat import prompt
+
+    mine = prompt.format_combat_prompt(session, session.get_agent(fighter.id))
+    assert "You are about to execute them" in mine
+    assert not json.loads(session.get_agent(foe.id).private_data)["combat_plugin"].get("dead")
+
+    assert _foe_turn(client, foe)["message"] == "Foe is downed and cannot act."
+    _fighter_turn(client, say="It is done.")
+    assert json.loads(session.get_agent(foe.id).private_data)["combat_plugin"]["dead"] is True
+    assert "[Death] Foe is executed by Fighter." in _events(session)
+
+    # Undo of that turn brings the foe back to downed with the execution pending.
+    assert client.post("/api/turn/undo").json()["ok"] is True
+    session = get_session()  # undo restores into a fresh session object
+    assert not json.loads(session.get_agent(foe.id).private_data)["combat_plugin"].get("dead")
+    from studio_plugin_rpg.combat import execution
+
+    assert execution.pending_executions(session) == {fighter.id: foe.id}
+
+
+@pytest.mark.parametrize("stopper", ["healed", "stunned", "moved"])
+def test_ruthless_execution_can_be_stopped(client, monkeypatch, stopper):
+    fighter, foe, session = _ruthless_setup(client, monkeypatch)
+    assert _fighter_turn(client, action="verb", verb="execute", target=foe.id)["ok"]
+    _foe_turn(client, foe)
+    if stopper == "healed":
+        session.set_entity_private_data(
+            foe.id, json.dumps({"combat_plugin": {"hp": 3, "max_hp": 10}})
+        )
+        expected = "Foe is back on their feet"
+    elif stopper == "stunned":
+        from studio_plugin_rpg import conditions
+
+        conditions.apply_condition(session, session.get_agent(fighter.id), "stunned", 1)
+        expected = "Fighter is stunned"
+    else:
+        assert edit_agent(fighter.id, position=(4, 4)).ok
+        expected = "no longer within 5 ft"
+    _fighter_turn(client, say="Now.")
+    assert not json.loads(session.get_agent(foe.id).private_data)["combat_plugin"].get("dead")
+    assert any("execution of Foe fails" in t and expected in t for t in _events(session)), _events(
+        session
+    )
+
+
+def test_only_ruthless_can_execute_and_end_combat_clears(client, monkeypatch):
+    fighter, foe, session = _ruthless_setup(client, monkeypatch)
+    session.set_entity_private_data(
+        fighter.id, json.dumps({"combat_plugin": {"hp": 10, "max_hp": 10}})
+    )
+    body = _fighter_turn(client, action="verb", verb="execute", target=foe.id)
+    assert "Only a Ruthless character" in body["message"]
+
+    session.set_entity_private_data(
+        fighter.id, json.dumps({"combat_plugin": {"hp": 10, "max_hp": 10, "traits": ["ruthless"]}})
+    )
+    _foe_turn(client, foe)
+    assert _fighter_turn(client, action="verb", verb="execute", target=foe.id)["ok"]
+    from studio_plugin_rpg.combat import execution
+
+    assert execution.pending_executions(session) == {fighter.id: foe.id}
+    client.post("/api/plugins/rpg/action", json={"action_id": "end_combat", "params": {}})
+    assert execution.pending_executions(session) == {}
+
+
+def test_undo_takes_back_plugin_data_changed_during_a_turn(client):
+    """Undo used to keep in-place plugin changes (equipping, inventory) made by the turn."""
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    put_initiative(session, enabled=False, order=[], index=0)
+    assert client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "grant_from_template", "params": {"template_id": "rpg-club"}},
+    ).json()["ok"]
+    club = next(
+        i for i in session.extensions["inventory"]["by_agent"][fighter.id] if i["name"] == "Club"
+    )
+    body = _fighter_turn(client, action="verb", verb="equip", target=club["item_id"])
+    assert body["ok"] is True, body
+    from studio_plugin_rpg.combat import state as combat_state
+
+    assert combat_state.get_equipped_weapon_id(session, fighter.id) == club["item_id"]
+    assert client.post("/api/turn/undo").json()["ok"] is True
+    assert combat_state.get_equipped_weapon_id(get_session(), fighter.id) is None
+
+
+def test_end_combat_twice_announces_once(client):
+    _setup_fighters(client)
+    session = get_session()
+    assert client.post(
+        "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": {}}
+    ).json()["ok"]
+    for _ in range(2):
+        client.post("/api/plugins/rpg/action", json={"action_id": "end_combat", "params": {}})
+    assert sum(t.startswith("[Combat End]") for t in _events(session)) == 1

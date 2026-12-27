@@ -317,10 +317,19 @@ def start_combat(session) -> dict[str, Any]:
     return {"ok": True, "message": emit.message}
 
 
+def _clear_executions(session) -> None:
+    execution = sys.modules.get("studio_plugin_rpg.combat.execution")
+    if execution is not None:
+        execution.clear_all(session)
+
+
 def end_combat(session) -> dict[str, Any]:
     if not state.plugin_enabled(session):
         return {"ok": False, "message": "RPG plugin is not enabled."}
+    if not state.combat_active(session):
+        return {"ok": False, "message": "There is no fight going on."}
     state.set_combat_active(session, False)
+    _clear_executions(session)
     emit = session.emit_area_event("[Combat End] Combat is over.")
     if not emit.ok:
         return {"ok": False, "message": emit.message}
@@ -343,6 +352,7 @@ def handle_area_event(session, **payload) -> None:
         if not state.combat_active(session):
             return
         state.set_combat_active(session, False)
+        _clear_executions(session)
 
 
 def _start_combat_quiet(session) -> dict[str, Any]:
@@ -400,7 +410,15 @@ def _apply_damage_and_maybe_down(
             else f"[Downed] {target.name} is downed by {attacker.name} and leaves the fight."
         )
         _deferred_downed_events.append((id(session), text))
+    execution = sys.modules.get("studio_plugin_rpg.combat.execution")
+    if execution is not None:
+        execution.cancel_when_actor_drops(session, target)
     return new_hp, True, killed
+
+
+def queue_area_event(session, text: str) -> None:
+    """Emit *text* to the area right after the current turn (keeps history order)."""
+    _deferred_downed_events.append((id(session), text))
 
 
 def flush_deferred_downed_events(session) -> None:

@@ -172,9 +172,14 @@ def get_hp_block(agent) -> dict[str, Any]:
     }
 
 
-TRAITS = ("frail",)
+TRAITS = ("frail", "ruthless")
 TRAIT_HELP = {
     "frail": "dies at 0 HP instead of being downed",
+    "ruthless": (
+        "during combat can spend its action to execute a downed foe within 5 ft; "
+        "the foe dies at the start of its next turn unless it moves away, is stunned "
+        "or downed, or the foe is healed"
+    ),
 }
 
 

@@ -20,7 +20,22 @@ def _out_of_action_lines(session, agent) -> list[str]:
         if sheet.is_dead(other):
             rows.append(f"- {other.name} ({other.id}) is dead.")
         elif sheet.is_downed(other):
-            rows.append(f"- {other.name} ({other.id}) is downed (0 HP, cannot act).")
+            line = f"- {other.name} ({other.id}) is downed (0 HP, cannot act)."
+            execution = sys.modules.get("studio_plugin_rpg.combat.execution")
+            for eid in execution.executions_on(session, other.id) if execution else []:
+                if eid == agent.id:
+                    line += (
+                        " You are about to execute them: it happens at the start of "
+                        "your next turn if you stay within 5 ft."
+                    )
+                else:
+                    who = session.get_agent(eid)
+                    name = who.name if who else eid
+                    line += (
+                        f" {name} is about to execute them: it happens at the start of "
+                        f"{name}'s next turn unless {name} is stopped or they are healed."
+                    )
+            rows.append(line)
     if not rows:
         return []
     return ["", "Out of the fight nearby (cannot be attacked):", *rows]
@@ -187,4 +202,19 @@ def format_combat_prompt(session, agent) -> str:
             f'"target": "{example_target}" '
             "(path into range unless your move already reaches)."
         )
+    execution = sys.modules.get("studio_plugin_rpg.combat.execution")
+    if execution is not None and sheet.has_trait(agent, execution.TRAIT):
+        lines.extend(
+            [
+                "",
+                'Execute (Ruthless): "action": "verb", "verb": "execute", "target": "<downed agent id>" '
+                "on a downed foe within 5 ft. It uses your action; the foe dies at the start of "
+                "your next turn unless you move away, are stunned or downed, or they are healed.",
+            ]
+        )
+        downed = [o for o in execution.downed_in_reach(session, agent)]
+        if downed:
+            lines.append(
+                "- Downed within 5 ft now: " + ", ".join(f"{o.name} ({o.id})" for o in downed)
+            )
     return "\n".join(lines)
