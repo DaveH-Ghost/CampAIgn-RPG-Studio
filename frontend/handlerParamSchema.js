@@ -18,14 +18,68 @@ export function formatHandlerSummaryFromCatalog(action, catalogById) {
       })
     : handlerId;
   const fields = entry?.param_fields || [];
+  /** @type {string[]} steps of an addable run (sequence), in order */
+  const steps = [];
   for (const field of fields) {
     if (field.type !== "handler_ref") continue;
     const refId = String(params[field.name] || "").trim();
     if (!refId || refId === "none") continue;
+    if (field.addable) {
+      steps.push(refId);
+      continue;
+    }
     const short = field.summary_key || field.name;
     text += `; ${short} ${refId}`;
   }
+  if (steps.length) {
+    text += `, ${steps.length} step${steps.length === 1 ? "" : "s"}: ${groupRepeats(steps)}`;
+  }
   return text;
+}
+
+/** ["a", "b", "b", "b", "c"] -> "a → b ×3 → c" */
+function groupRepeats(ids) {
+  const out = [];
+  for (const id of ids) {
+    const last = out[out.length - 1];
+    if (last && last.id === id) last.count += 1;
+    else out.push({ id, count: 1 });
+  }
+  return out.map(({ id, count }) => (count > 1 ? `${id} ×${count}` : id)).join(" → ");
+}
+
+/**
+ * A step that only checks (refuses without changing anything): handlers named
+ * "*_require". resource_adjust set to refuse checks first, then changes.
+ * @returns {"check" | "check_then_change" | "change"}
+ */
+export function stepKind(handlerId, nestedParams) {
+  if (/_require$/.test(handlerId)) return "check";
+  if (handlerId === "resource_adjust" && nestedParams.fail_if_short === "yes") {
+    return "check_then_change";
+  }
+  return "change";
+}
+
+/**
+ * Warnings for checks placed after a step that already changed something
+ * (that change is not undone when the check refuses).
+ * @param {{ n: number, id: string, params: Record<string, string> }[]} steps
+ */
+export function sequenceOrderWarnings(steps) {
+  const warnings = [];
+  let firstChange = null;
+  for (const step of steps) {
+    const kind = stepKind(step.id, step.params);
+    if (kind !== "change" && firstChange) {
+      const earlier = `step ${firstChange.n} (${firstChange.id})`;
+      warnings.push(
+        `Step ${step.n} (${step.id}) can refuse, but ${earlier} runs before it and is not undone. Move checks to the top.`,
+      );
+    }
+    if (kind !== "check" && !firstChange) firstChange = step;
+  }
+  return warnings;
 }
 
 /**
@@ -206,9 +260,29 @@ function renderAddStepButton(host, steps, ctx) {
   button.type = "button";
   button.className = "action-add-step";
   button.textContent = "+ Add step";
+  const warning = document.createElement("p");
+  warning.className = "action-step-warning";
+  warning.setAttribute("role", "status");
+  const readSteps = () =>
+    steps
+      .map((wrap, i) => {
+        const id = wrap.querySelector("select")?.value || "none";
+        const prefix = `${i + 1}_`;
+        /** @type {Record<string, string>} */
+        const nested = {};
+        for (const el of wrap.querySelectorAll("[name]")) {
+          if (el.name.startsWith(prefix)) nested[el.name.slice(prefix.length)] = el.value;
+        }
+        return { n: i + 1, id, params: nested };
+      })
+      .filter((step) => step.id !== "none");
   const sync = () => {
     button.hidden = !steps.some((wrap) => wrap.hidden);
+    const warnings = sequenceOrderWarnings(readSteps());
+    warning.textContent = warnings.join(" ");
+    warning.hidden = !warnings.length;
   };
+  for (const wrap of steps) wrap.addEventListener("change", sync);
   button.addEventListener("click", () => {
     const next = steps.find((wrap) => wrap.hidden);
     if (next) {
@@ -218,8 +292,8 @@ function renderAddStepButton(host, steps, ctx) {
     sync();
     if (ctx.onChange) ctx.onChange();
   });
+  steps[steps.length - 1].after(button, warning);
   sync();
-  steps[steps.length - 1].after(button);
 }
 
 function renderHandlerRefField(host, field, ctx) {

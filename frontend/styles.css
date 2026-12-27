@@ -2977,3 +2977,11 @@ textarea.player-turn-control {
   align-self: flex-start;
   margin: 0.25rem 0 0.75rem;
 }
+
+.action-step-warning {
+  margin: 0 0 0.75rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid #d9a441;
+  background: rgba(217, 164, 65, 0.12);
+  font-size: 0.9em;
+}
