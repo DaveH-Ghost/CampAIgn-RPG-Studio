@@ -17,6 +17,10 @@ from .handlers.set_action_enabled import (
     set_action_enabled,
     validate_set_action_enabled_params,
 )
+from .handlers.set_object_blocking import (
+    set_object_blocking,
+    validate_set_object_blocking_params,
+)
 from .handlers.set_object_text import set_object_text, validate_set_object_text_params
 from .handlers.spawn_from_template import (
     spawn_from_template,
@@ -29,6 +33,7 @@ __all__ = [
     "random_move_self",
     "sequence",
     "set_action_enabled",
+    "set_object_blocking",
     "set_object_text",
     "spawn_from_template",
     "register_reference_handlers",
@@ -85,6 +90,26 @@ SET_ACTION_ENABLED_PARAM_FIELDS = [
             {"value": "true", "label": "true (show)"},
             {"value": "false", "label": "false (hide)"},
         ],
+    },
+]
+
+SET_OBJECT_BLOCKING_PARAM_FIELDS = [
+    {
+        "name": "blocks",
+        "label": "Blocks movement",
+        "type": "select",
+        "required": True,
+        "default": "no",
+        "options": [
+            {"value": "no", "label": "no (people can walk through: door opened)"},
+            {"value": "yes", "label": "yes (blocks the way: door closed)"},
+        ],
+    },
+    {
+        "name": "object",
+        "label": "Which object (blank = this one; or another object's name or id, e.g. a gate)",
+        "type": "text",
+        "placeholder": "blank = this object",
     },
 ]
 
@@ -162,6 +187,14 @@ def register_reference_handlers() -> None:
         validate_params=validate_set_action_enabled_params,
         param_fields=SET_ACTION_ENABLED_PARAM_FIELDS,
         summary_template="set_action_enabled {target}={enabled}",
+    )
+    register_interaction_handler(
+        "set_object_blocking",
+        set_object_blocking,
+        description="Let people walk through an object, or block them (open a cage door)",
+        validate_params=validate_set_object_blocking_params,
+        param_fields=SET_OBJECT_BLOCKING_PARAM_FIELDS,
+        summary_template="set_object_blocking {blocks}",
     )
     register_interaction_handler(
         "sequence",
