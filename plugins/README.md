@@ -42,7 +42,15 @@ Panel `sections` may also use **`collapse`**: `{ "type": "collapse", "id": "…"
 
 `register_player_turn_assist(builder)` — `builder(session)` returns `[{id, label, verbs: [str]}, ...]`. Host merges enabled plugins on `GET /api/player-turn-assist` for the player-turn verb/target UI.
 
-`register_entity_form_section(kind, section_id, builder, private_key=..., apply_values=...)` — adds fields under create/edit **Plugins** (object or agent). Host merges via `GET /api/entity-form-sections` and `POST /api/entity-form-sections/merge`.
+`register_entity_form_section(kind, section_id, builder, private_key=..., apply_values=..., after_save=...)` — adds fields under create/edit **Plugins** (object or agent). Host merges via `GET /api/entity-form-sections` and `POST /api/entity-form-sections/merge`. Optional `after_save(session, entity, values)` runs after the dialog saved (`POST /api/entity-form-sections/after-save`) for changes outside `private_data`, such as giving items; it may return a toast note. A section can use `after_save` alone.
+
+Turn hooks (only while the plugin is enabled):
+
+- `register_turn_filter(fn)` — `fn(session, agent, turn)` returns `(turn, note)`; adjust a turn just before it runs (e.g. drop the move of a rooted agent).
+- `register_turn_override(fn)` — `fn(session, agent)` returns `(turn, note)` to play that turn instead, without asking the AI (e.g. stunned), or `(None, None)`.
+- `register_after_turn(fn)` — `fn(session, agent)` after that agent's turn (e.g. count down conditions).
+
+`register_agent_template_data(export, apply)` — `export(session, agent)` returns a dict saved in `template["plugin_data"][plugin_id]`; `apply(session, new_agent, data)` restores it when the template is loaded (the RPG plugin carries inventory and equipped slots this way).
 
 ## How plugin text reaches the AI
 
@@ -61,7 +69,9 @@ Lorebooks need no setup either: loaded lorebooks are always in the prompt (alway
 | `register_prompt_slot` | Prompt text for each agent (added to the prompt automatically when the plugin is enabled) |
 | `register_interact_template_vars` | Extra `{name}` entries in action-editor `?` help (when enabled); handlers must substitute them |
 | `register_player_turn_assist` | Verb/target rows for Studio player-turn panel (when enabled) |
-| `register_entity_form_section` | Create/edit modal Plugins fields → `private_data` merge |
+| `register_entity_form_section` | Create/edit modal Plugins fields → `private_data` merge, optional `after_save` |
+| `register_turn_filter` / `register_turn_override` / `register_after_turn` | Adjust, replace, or follow up a turn |
+| `register_agent_template_data` | Plugin data inside saved agent templates |
 | `on` | Session event listener (active when enabled) |
 | `set_panel` / `register_panel_action` | Plugins tab UI |
 
