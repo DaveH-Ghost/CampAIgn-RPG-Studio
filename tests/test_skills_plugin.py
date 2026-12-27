@@ -617,3 +617,41 @@ def test_sequence_runs_all_steps_and_skips_empty_ones(client):
     slots = client.get("/api/prompt-slots").json()["slots"]
     preview = next(s for s in slots if s["name"] == "skills")["preview"]
     assert "not skilled enough" not in preview
+
+
+def test_sequence_runs_all_twenty_steps_and_a_refusal_in_step_20_stops_nothing_before_it(client):
+    import json
+
+    _enable_skills(client)
+    maid, machine = _barista_setup(barista=3, milk=5)
+    params = {}
+    for i in range(1, 20):
+        params[f"handler_{i}"] = "resource_adjust"
+        params[f"{i}_resource"] = "barista xp"
+        params[f"{i}_amount"] = "5"
+    params["handler_20"] = "skill_require"
+    params["20_skill"] = "barista 3"
+    session = get_session()
+    _area, obj = session.find_object(machine.id)
+    action = obj.actions["make_specialty_latte"]
+    action.handler_params = params
+
+    body = _make_latte(client, maid, machine)
+    assert "rosetta" in body["message"], body["message"]
+    assert _pools(maid) == (5, 95)  # 19 steps of +5 XP, then step 20 passed
+
+    # Step 20 refuses: steps 1-19 already ran (a sequence never undoes), result is not shown.
+    blob = json.loads(session.get_agent(maid.id).private_data)
+    blob["skills_plugin"]["skills"]["barista"] = 1
+    blob["resources_plugin"]["barista xp"]["current"] = 0
+    session.set_entity_private_data(maid.id, json.dumps(blob))
+    body = _make_latte(client, maid, machine)
+    assert "You need barista 3 (you have 1) for that." in body["message"]
+    assert _pools(maid) == (5, 95)
+
+    # A 21st step is ignored by the sequence.
+    params["handler_21"] = "skill_require"
+    params["21_skill"] = "barista 99"
+    from campaign_rpg_engine.interaction_handlers import validate_handler_params
+
+    assert validate_handler_params("sequence", params) is None
