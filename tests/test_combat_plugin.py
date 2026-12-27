@@ -562,7 +562,7 @@ def test_equip_armor_and_swing_attack(client, monkeypatch):
 STARTER_TEMPLATES = sorted(
     p
     for p in (Path(__file__).resolve().parent.parent / "entity_templates").glob("rpg-*.json")
-    if p.stem != "rpg-rope"  # a tool, not equipment
+    if p.stem not in ("rpg-rope", "rpg-healing-potion")  # tools, not equipment
 )
 
 
@@ -1478,3 +1478,99 @@ def test_lethal_killer_must_be_standing(client, monkeypatch):
         fighter.id, json.dumps({"combat_plugin": {"hp": 0, "max_hp": 10, "traits": ["lethal"]}})
     )
     assert lethal.finishing_blows(session) == []
+
+
+def _grant(client, session, agent, template_id):
+    client.post("/api/active-agent", json={"name_or_id": agent.id})
+    body = client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "grant_from_template", "params": {"template_id": template_id}},
+    ).json()
+    assert body["ok"], body
+    return session.extensions["inventory"]["by_agent"][agent.id][-1]
+
+
+def _set_hp(session, agent, hp, max_hp=10, **extra):
+    session.set_entity_private_data(
+        agent.id, json.dumps({"combat_plugin": {"hp": hp, "max_hp": max_hp, **extra}})
+    )
+
+
+def test_healing_potion_heals_yourself_and_is_used_up(client, monkeypatch):
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    put_initiative(session, enabled=False, order=[], index=0)
+    import studio_plugin_rpg.combat.dice as combat_dice
+
+    monkeypatch.setattr(combat_dice.random, "randint", lambda a, b: b)  # 2d4+2 -> 10
+    potion = _grant(client, session, fighter, "rpg-healing-potion")
+    _set_hp(session, fighter, 3)
+    from studio_plugin_rpg.combat import prompt, sheet
+
+    assert '"verb": "drink"' in prompt.format_combat_prompt(session, session.get_agent(fighter.id))
+    seat = client.post("/api/seats", json={"agent_id": fighter.id}).json()
+    view = client.get(
+        "/api/player/view", headers={"Authorization": f"Bearer {seat['token']}"}
+    ).json()
+    assert ("Drink (Healing potion)", ["drink"]) in [
+        (r["label"], r["verbs"]) for r in view["assist"]
+    ]
+
+    body = _fighter_turn(client, action="verb", verb="drink", target=potion["item_id"])
+    assert body["ok"], body
+    assert "now 10/10" in body["message"]
+    assert sheet.get_hp_block(session.get_agent(fighter.id))["hp"] == 10
+    assert session.extensions["inventory"]["by_agent"][fighter.id] == []  # used up
+
+
+def test_healing_spell_costs_mana_and_gets_a_downed_ally_up(client, monkeypatch):
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    put_initiative(session, enabled=False, order=[], index=0)
+    import studio_plugin_rpg.combat.dice as combat_dice
+
+    monkeypatch.setattr(combat_dice.random, "randint", lambda a, b: 1)
+    book = _grant(client, session, fighter, "rpg-healing-potion")
+    # Turn the potion into a prayer book: "cure_wounds", others only, 3 mana, kept.
+    items = session.extensions["inventory"]["by_agent"][fighter.id]
+    action = dict(items[0]["actions"].pop("drink"))
+    action["handler_params"] = {
+        "heal": "1d8",
+        "who": "others",
+        "cost_resource": "mana",
+        "cost_amount": "3",
+        "use_up": "no",
+    }
+    items[0]["actions"]["cure_wounds"] = action
+    items[0]["name"] = "Prayer book"
+    from studio_plugin_rpg.inventory import state as inv_state
+
+    inv_state.set_agent_items(session, fighter.id, items)
+    _set_hp(session, fighter, 10)
+    blob = json.loads(session.get_agent(fighter.id).private_data)
+    blob["resources_plugin"] = {"mana": {"current": 5, "max": 10}}
+    session.set_entity_private_data(fighter.id, json.dumps(blob))
+    _set_hp(session, foe, 0)
+
+    # A pending execution on the downed foe is called off by the heal.
+    from studio_plugin_rpg.combat import execution, sheet
+
+    execution._pending(session)["agent_x"] = {"target": foe.id}
+    body = _fighter_turn(client, action="verb", verb="cure_wounds", target=fighter.id)
+    assert "cannot heal yourself" in body["message"]
+    body = _fighter_turn(client, action="verb", verb="cure_wounds", target=foe.id)
+    assert body["ok"], body
+    assert "Foe gets back up!" in body["message"] and "3 mana spent, 2 left" in body["message"]
+    assert not sheet.is_downed(session.get_agent(foe.id))
+    assert execution.executions_on(session, foe.id) == []
+    assert book["item_id"] in [
+        i["item_id"] for i in session.extensions["inventory"]["by_agent"][fighter.id]
+    ]
+
+    _set_hp(session, foe, 2)
+    body = _fighter_turn(client, action="verb", verb="cure_wounds", target=foe.id)
+    assert "Not enough mana: needs 3, you have 2" in body["message"]
+
+    _set_hp(session, foe, 0, dead=True)
+    body = _fighter_turn(client, action="verb", verb="cure_wounds", target=foe.id)
+    assert "Foe is dead" in body["message"]

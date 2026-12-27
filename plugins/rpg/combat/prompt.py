@@ -73,6 +73,9 @@ def format_combat_prompt(session, agent) -> str:
         lines.append(f"- Your traits: {', '.join(described)}")
     if conditions is not None:
         lines.extend(conditions.condition_prompt_lines(session, agent))
+    healing = sys.modules.get("studio_plugin_rpg.combat.healing")
+    if healing is not None:
+        lines.extend(healing.prompt_lines(session, agent))
 
     weapon = equip.get_equipped_weapon(session, agent)
     armor = equip.get_equipped_armor(session, agent)

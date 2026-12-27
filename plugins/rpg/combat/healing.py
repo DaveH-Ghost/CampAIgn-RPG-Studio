@@ -1,0 +1,370 @@
+"""Healing: ``combat_heal`` actions on carried items (potions, spellbooks, holy symbols).
+
+An item action with handler ``combat_heal`` becomes a turn verb named after
+the action (``drink``, ``cure_wounds``). Target = an agent id (yourself or
+someone in range); targeting the item itself means yourself.
+
+Params:
+- ``heal``: dice, e.g. ``2d4+2``
+- ``who``: ``self`` / ``others`` / ``anyone``
+- ``cost_resource`` + ``cost_amount``: spend a resource (3 mana); refused if short
+- ``use_up``: ``yes`` removes the item afterwards (potions)
+Range = the action's range (default 1; ignored for ``self``).
+
+Healing a downed character gets them back up (any pending execution on them
+is called off). The dead cannot be healed. Works in and out of combat; in
+combat it is your action like any other verb.
+"""
+
+from __future__ import annotations
+
+import sys
+from typing import Any
+
+from campaign_rpg_engine.action_outcome import ActionOutcome
+from campaign_rpg_engine.grid import chebyshev_distance
+
+state = sys.modules["studio_plugin_rpg.combat.state"]
+sheet = sys.modules["studio_plugin_rpg.combat.sheet"]
+dice = sys.modules["studio_plugin_rpg.combat.dice"]
+attack = sys.modules["studio_plugin_rpg.combat.attack"]
+
+HANDLER_ID = "combat_heal"
+WHO = ("anyone", "self", "others")
+_CTX = None
+_REGISTERED: set[str] = set()
+
+PARAM_FIELDS = [
+    {
+        "name": "heal",
+        "label": "Heals (dice, e.g. 2d4+2)",
+        "type": "text",
+        "required": True,
+        "default": "2d4+2",
+    },
+    {
+        "name": "who",
+        "label": "Who can it heal",
+        "type": "select",
+        "options": [
+            {"value": "anyone", "label": "Yourself or someone in range"},
+            {"value": "self", "label": "Only yourself (potion)"},
+            {"value": "others", "label": "Only someone else"},
+        ],
+        "default": "anyone",
+    },
+    {
+        "name": "cost_resource",
+        "label": "Costs resource (blank = free), e.g. mana",
+        "type": "text",
+        "required": False,
+    },
+    {
+        "name": "cost_amount",
+        "label": "Cost amount",
+        "type": "number",
+        "required": False,
+        "min": 0,
+    },
+    {
+        "name": "use_up",
+        "label": "Used up afterwards (potions)",
+        "type": "select",
+        "options": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
+        "default": "no",
+    },
+]
+
+
+# --- shared helpers (also used by area attacks) --------------------------------
+
+
+def cost_of(params: dict[str, Any]) -> tuple[str, int]:
+    name = str(params.get("cost_resource") or "").strip()
+    try:
+        amount = int(str(params.get("cost_amount") or "0").strip() or 0)
+    except ValueError:
+        amount = 0
+    return (name, amount) if name and amount > 0 else ("", 0)
+
+
+def cost_problem(agent, params: dict[str, Any]) -> str | None:
+    name, amount = cost_of(params)
+    if not name:
+        return None
+    res_sheet = sys.modules.get("studio_plugin_rpg.resources.sheet")
+    pool = res_sheet.get_resource(agent, name) if res_sheet is not None else None
+    if pool is None:
+        return f"You have no {name} to spend (needs {amount})."
+    if int(pool["current"]) < amount:
+        return f"Not enough {name}: needs {amount}, you have {pool['current']}."
+    return None
+
+
+def pay_cost(session, agent, params: dict[str, Any]) -> str:
+    """Spend the cost; returns ' (3 mana spent, 4 left)' or ''."""
+    name, amount = cost_of(params)
+    if not name:
+        return ""
+    res_sheet = sys.modules["studio_plugin_rpg.resources.sheet"]
+    change, err = res_sheet.adjust_resource(session, agent, name, -amount)
+    if err or change is None:
+        return ""
+    thresholds = sys.modules.get("studio_plugin_rpg.resources.thresholds")
+    if thresholds is not None:
+        thresholds.apply_after_adjust(session, agent, change)
+    left = (res_sheet.get_resource(agent, name) or {}).get("current")
+    return f" ({amount} {name} spent, {left} left)"
+
+
+def validate_params(params: dict[str, str]) -> str | None:
+    rolled = dice.parse_damage(str(params.get("heal") or ""))
+    if isinstance(rolled, str):
+        return f"Heals: {rolled}"
+    if str(params.get("who") or "anyone") not in WHO:
+        return "who must be anyone, self or others."
+    raw = str(params.get("cost_amount") or "").strip()
+    if raw and (not raw.isdigit()):
+        return "Cost amount must be a whole number."
+    return None
+
+
+def heal_stub(session, area, agent, obj, action) -> str | None:
+    del session, area, agent, obj, action
+    return 'Use it as a turn verb: "verb": "<action name>", "target": "<agent id>".'
+
+
+# --- item actions -----------------------------------------------------------------
+
+
+def heal_actions(session, agent) -> list[tuple[str, dict, Any]]:
+    """(verb, item, action) for this agent's carried combat_heal actions."""
+    inv = sys.modules.get("studio_plugin_rpg.inventory.state")
+    serialization = sys.modules.get("studio_plugin_rpg.inventory.serialization")
+    if session is None or inv is None or serialization is None:
+        return []
+    out = []
+    for item in inv.agent_items(session, agent.id):
+        for name, action in serialization.deserialize_actions(item.get("actions")).items():
+            if getattr(action, "handler_id", None) == HANDLER_ID:
+                out.append((str(name), item, action))
+    return out
+
+
+def _reach(action) -> int:
+    try:
+        return max(0, int(action.range if action.range is not None else 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def why_cannot_heal(session, agent, item, action, target) -> str | None:
+    params = dict(action.handler_params or {})
+    who = str(params.get("who") or "anyone")
+    if target is None:
+        return "No such target."
+    if who == "self" and target.id != agent.id:
+        return f"{item.get('name')} can only heal yourself."
+    if who == "others" and target.id == agent.id:
+        return f"{item.get('name')} cannot heal yourself."
+    if sheet.is_dead(target):
+        return f"{target.name} is dead; healing cannot help."
+    if session.get_area_for_agent(target) is not session.get_area_for_agent(agent):
+        return f"{target.name} is not here."
+    if target.id != agent.id and chebyshev_distance(agent.position, target.position) > _reach(
+        action
+    ):
+        return f"{target.name} is too far away (range {_reach(action)})."
+    block = sheet.get_hp_block(target)
+    hp, max_hp = block.get("hp"), block.get("max_hp")
+    if hp is not None and max_hp is not None and int(hp) >= int(max_hp):
+        return f"{target.name} is not hurt."
+    return cost_problem(agent, params)
+
+
+def targets_for(session, agent, item, action) -> list:
+    area = session.get_area_for_agent(agent)
+    if area is None:
+        return []
+    return [o for o in area.agents if why_cannot_heal(session, agent, item, action, o) is None]
+
+
+def _make_executor(verb: str):
+    def executor(session, agent, area, turn):
+        del area
+        options = [(i, a) for v, i, a in heal_actions(session, agent) if v == verb]
+        if not options:
+            return f"You are not carrying anything you can {verb}."
+        raw = (turn.target or "").strip()
+        item_ids = {str(i.get("item_id")) for i, _a in options}
+        target = agent if (not raw or raw in item_ids) else session.get_agent(raw)
+        problem = None
+        for item, action in options:
+            problem = why_cannot_heal(session, agent, item, action, target)
+            if problem is None:
+                break
+        if problem:
+            return problem
+        return _heal(session, agent, item, action, target)
+
+    return executor
+
+
+def _heal(session, agent, item, action, target) -> ActionOutcome | str:
+    params = dict(action.handler_params or {})
+    rolled = dice.roll_damage(str(params.get("heal") or "1"))
+    if isinstance(rolled, str):
+        return rolled
+    sheet.ensure_default_hp(session, target)
+    block = sheet.get_hp_block(target)
+    before = int(block.get("hp") or 0)
+    max_hp = int(block.get("max_hp") or before)
+    after = min(max_hp, max(0, before) + int(rolled["total"]))
+    err = sheet.write_hp(session, target, hp=after, max_hp=max_hp)
+    if err:
+        return err
+    spent = pay_cost(session, agent, params)
+    item_name = str(item.get("name") or "item")
+    if str(params.get("use_up") or "no") == "yes":
+        inv = sys.modules["studio_plugin_rpg.inventory.state"]
+        items, index = inv.find_item(session, agent.id, str(item.get("item_id")))
+        if index is not None:
+            inv.set_agent_items(session, agent.id, items[:index] + items[index + 1 :])
+    who = "yourself" if target.id == agent.id else target.name
+    gained = after - max(0, before)
+    note = ""
+    if before <= 0 < after:
+        note = f" {target.name} gets back up!"
+        _call_off_executions(session, target)
+        attack.queue_area_event(session, f"[Healing] {target.name} is back on their feet.")
+    result = (
+        f"You heal {who} with {item_name}: +{gained} HP ({rolled['detail']}), "
+        f"now {after}/{max_hp}.{spent}{note}"
+    )
+    passive = (
+        f"{agent.name} heals {'themself' if target.id == agent.id else target.name} "
+        f"with {item_name} (+{gained} HP).{note}"
+    )
+    return ActionOutcome(result=result, passive_result=passive)
+
+
+def _call_off_executions(session, target) -> None:
+    execution = sys.modules.get("studio_plugin_rpg.combat.execution")
+    if execution is None:
+        return
+    for executor_id in execution.executions_on(session, target.id):
+        execution.cancel(session, executor_id)
+        executor = session.get_agent(executor_id)
+        if executor is not None:
+            attack.queue_area_event(
+                session,
+                f"[Execution] {executor.name}'s execution of {target.name} is stopped: "
+                f"{target.name} was healed.",
+            )
+
+
+# --- verbs, menus, prompt -----------------------------------------------------------
+
+
+def ensure_verbs_for_items(items) -> None:
+    serialization = sys.modules.get("studio_plugin_rpg.inventory.serialization")
+    if serialization is None:
+        return
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        for name, action in serialization.deserialize_actions(item.get("actions")).items():
+            if getattr(action, "handler_id", None) == HANDLER_ID:
+                _ensure_verb(str(name))
+
+
+def _ensure_verb(verb: str) -> None:
+    if _CTX is None or not verb or verb in _REGISTERED:
+        return
+    _REGISTERED.add(verb)
+    _CTX.register_turn_verb(
+        verb,
+        _make_executor(verb),
+        description=f"Heal with a carried item ({verb}); target = agent id (yourself or ally)",
+        path_target_from_turn=_path_target,
+        path_range_from_turn=_path_range(verb),
+    )
+
+
+def _path_target(turn):
+    raw = (turn.target or "").strip()
+    return raw if raw.startswith("agent_") else None
+
+
+def _path_range(verb: str):
+    def fn(session, agent, area, turn):
+        del area, turn
+        conditions = sys.modules.get("studio_plugin_rpg.conditions")
+        if conditions is not None and conditions.is_rooted(agent):
+            return -1
+        reaches = [_reach(a) for v, _i, a in heal_actions(session, agent) if v == verb]
+        return max(reaches) if reaches else 1
+
+    return fn
+
+
+def ensure_all_verbs(session) -> None:
+    inv = sys.modules.get("studio_plugin_rpg.inventory.state")
+    if inv is None:
+        return
+    for items in (inv.ensure_inventory_state(session).get("by_agent") or {}).values():
+        ensure_verbs_for_items(items)
+
+
+def assist_rows(session, agent) -> list[dict[str, Any]]:
+    """Join client rows: 'Drink Healing potion' on yourself, 'Cure wounds Bran' on others."""
+    rows = []
+    for verb, item, action in heal_actions(session, agent):
+        for target in targets_for(session, agent, item, action):
+            label = f"{verb.replace('_', ' ').capitalize()} ({item.get('name')})"
+            if target.id != agent.id:
+                label = f"{label} on {target.name}"
+            rows.append({"id": target.id, "label": label, "verbs": [verb]})
+    return rows
+
+
+def prompt_lines(session, agent) -> list[str]:
+    lines = []
+    for verb, item, action in heal_actions(session, agent):
+        params = dict(action.handler_params or {})
+        name, amount = cost_of(params)
+        cost = f", costs {amount} {name}" if name else ""
+        used = ", used up" if str(params.get("use_up") or "no") == "yes" else ""
+        who = str(params.get("who") or "anyone")
+        aim = (
+            "yourself"
+            if who == "self"
+            else f"an agent within {_reach(action)} tiles"
+            + (" or yourself" if who == "anyone" else "")
+        )
+        lines.append(
+            f'- Heal: {item.get("name")}: "action": "verb", "verb": "{verb}", '
+            f'"target": "<agent id>" (heals {params.get("heal")} on {aim}{cost}{used}; '
+            "gets a downed ally back up)."
+        )
+    return lines
+
+
+def register(ctx) -> None:
+    global _CTX
+    _CTX = ctx
+    _REGISTERED.clear()
+    ctx.register_handler(
+        HANDLER_ID,
+        heal_stub,
+        description="Carried item that heals HP (potion, healing spell on a spellbook)",
+        validate_params=validate_params,
+        param_fields=PARAM_FIELDS,
+        summary_template="heal {heal}",
+    )
+
+    def on_session_loaded(session, **payload):
+        del payload
+        ensure_all_verbs(session)
+
+    ctx.on("session_loaded", on_session_loaded)

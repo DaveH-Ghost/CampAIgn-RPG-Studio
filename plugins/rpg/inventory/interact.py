@@ -46,7 +46,7 @@ def hides_from_world_interactions(handler_id: str | None) -> bool:
     return (
         is_inventory_only_handler(handler_id)
         or is_combat_attack_handler(handler_id)
-        or handler_id == "apply_condition_to_target"
+        or handler_id in ("apply_condition_to_target", "combat_heal")
     )
 
 

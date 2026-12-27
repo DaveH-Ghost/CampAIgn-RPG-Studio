@@ -1,0 +1,40 @@
+{
+  "template_version": 1,
+  "kind": "object",
+  "name": "Healing potion",
+  "description": "A small glass vial of bubbling red liquid.",
+  "passive_description": "A small red potion.",
+  "appearance": "",
+  "width": 1,
+  "height": 1,
+  "blocks_movement": false,
+  "movement_exceptions": [],
+  "hidden": false,
+  "private_data": "",
+  "actions_detail": {
+    "drink": {
+      "range": 1,
+      "result": "",
+      "passive_result": "",
+      "handler_id": "combat_heal",
+      "handler_params": {
+        "heal": "2d4+2",
+        "who": "anyone",
+        "cost_resource": "",
+        "cost_amount": "",
+        "use_up": "yes"
+      },
+      "kind": "interact",
+      "enabled": true
+    },
+    "pick_up": {
+      "range": 1,
+      "result": "You pick up the potion.",
+      "passive_result": "{actor} picks up a small red potion.",
+      "handler_id": "inventory_pick_up",
+      "handler_params": {},
+      "kind": "interact",
+      "enabled": true
+    }
+  }
+}

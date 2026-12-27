@@ -37,6 +37,7 @@ teams = _import_plugin_module("teams")
 execution = _import_plugin_module("execution")
 surrender = _import_plugin_module("surrender")
 lethal = _import_plugin_module("lethal")
+healing = _import_plugin_module("healing")
 
 PLUGIN_ID = state.RPG_PLUGIN_ID
 PLUGIN_LABEL = "Combat"
@@ -376,6 +377,10 @@ def _player_turn_assist(session):
             rows.append(
                 {"id": agent.id, "label": f"Surrender for the {team}", "verbs": [surrender.VERB]}
             )
+    if healing.heal_actions(session, agent) and (
+        not state.combat_active(session) or attack.can_attack(session, agent_id) is None
+    ):
+        rows.extend(healing.assist_rows(session, agent))
     return rows
 
 
@@ -453,6 +458,7 @@ def register(ctx):
     ctx.register_turn_override(attack.out_of_action_turn_override)
     execution.register(ctx)
     surrender.register(ctx)
+    healing.register(ctx)
     ctx.register_token_status(_token_status)
     ctx.register_panel_action("start_combat", _start_combat_action)
     ctx.register_panel_action("end_combat", _end_combat_action)
