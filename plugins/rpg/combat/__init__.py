@@ -40,6 +40,7 @@ surrender = _import_plugin_module("surrender")
 lethal = _import_plugin_module("lethal")
 healing = _import_plugin_module("healing")
 spells = _import_plugin_module("spells")
+loot = _import_plugin_module("loot")
 
 PLUGIN_ID = state.RPG_PLUGIN_ID
 PLUGIN_LABEL = "Combat"
@@ -381,6 +382,8 @@ def _player_turn_assist(session):
             rows.append(
                 {"id": agent.id, "label": f"Surrender for the {team}", "verbs": [surrender.VERB]}
             )
+    if not state.combat_active(session) or attack.can_attack(session, agent_id) is None:
+        rows.extend(loot.assist_rows(session, agent))
     if healing.heal_actions(session, agent) and (
         not state.combat_active(session) or attack.can_attack(session, agent_id) is None
     ):
@@ -395,6 +398,9 @@ def _token_status(session, agent) -> list[str]:
         words.append("dead")
     elif sheet.is_downed(agent):
         words.append("downed")
+    gear = loot.gear_text(session, agent)  # equipped gear is visible to everyone
+    if gear:
+        words.append(gear)
     if state.combat_active(session):
         if execution.executions_on(session, agent.id):
             words.append("being executed")
@@ -464,6 +470,7 @@ def register(ctx):
     surrender.register(ctx)
     healing.register(ctx)
     spells.register(ctx)
+    loot.register(ctx)
     ctx.register_token_status(_token_status)
     ctx.register_panel_action("start_combat", _start_combat_action)
     ctx.register_panel_action("end_combat", _end_combat_action)

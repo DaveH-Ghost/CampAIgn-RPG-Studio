@@ -337,9 +337,12 @@ def test_join_client_offers_untie_on_the_captive(client):
     rows = [
         (row["id"], row["label"], row["verbs"])
         for row in view["assist"]
-        if row["id"] in (captive.id, magic.id)
+        if row["id"] in (captive.id, magic.id) and "search" not in row["verbs"]
     ]
     assert rows == [(captive.id, "Untie Mira", ["untie"])]
+    # A tied-up captive can also be searched; someone held by magic cannot.
+    searchable = [r["id"] for r in view["assist"] if "search" in r["verbs"]]
+    assert captive.id in searchable and magic.id not in searchable
 
     # The rooted captive is offered nothing (she cannot walk over to anyone).
     seat = client.post("/api/seats", json={"agent_id": captive.id}).json()

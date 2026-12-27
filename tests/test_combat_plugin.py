@@ -1083,7 +1083,7 @@ def test_ruthless_execution_kills_at_start_of_next_turn(client, monkeypatch):
     view = client.get(
         "/api/player/view", headers={"Authorization": f"Bearer {seat['token']}"}
     ).json()
-    assert ("Execute Foe", ["execute"]) in [(r["label"], r["verbs"]) for r in view["assist"]]
+    assert any(r["label"] == "Execute Foe" and "execute" in r["verbs"] for r in view["assist"])
 
     body = _fighter_turn(client, action="verb", verb="execute", target=foe.id)
     assert body["ok"] is True, body
@@ -1835,3 +1835,121 @@ def test_weapon_attack_and_rope_can_require_a_skill(client, monkeypatch):
 
     lines = conditions.condition_prompt_lines(session, session.get_agent(foe.id))
     assert not any("tie_up" in line for line in lines)
+
+
+# --- search and loot -------------------------------------------------------------
+
+
+def _loot_setup(client, monkeypatch):
+    """Foe (downed) wields a longsword and carries a healing potion; Fighter is next to it."""
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    _no_llm(monkeypatch)
+    put_initiative(session, enabled=False, order=[], index=0)
+    sword = _grant(client, session, foe, "rpg-longsword")
+    potion = _grant(client, session, foe, "rpg-healing-potion")
+    client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "equip_item", "params": {"item_id": sword["item_id"]}},
+    )
+    _set_hp(session, foe, 0)
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    return session, fighter, foe, sword, potion
+
+
+def _view(client, agent):
+    seat = client.post("/api/seats", json={"agent_id": agent.id}).json()
+    return client.get(
+        "/api/player/view", headers={"Authorization": f"Bearer {seat['token']}"}
+    ).json()
+
+
+def test_equipment_is_visible_but_carried_items_need_a_search(client, monkeypatch):
+    session, fighter, foe, sword, potion = _loot_setup(client, monkeypatch)
+    from studio_plugin_rpg.combat import loot, prompt
+
+    me = session.get_agent(fighter.id)
+    text = prompt.format_combat_prompt(session, me)
+    assert f"- Foe ({foe.id}): wielding Longsword; downed; not searched yet" in text
+    assert "Healing potion" not in text
+    assert "wielding Longsword" in loot.gear_text(session, session.get_agent(foe.id))
+
+    rows = [(r["label"], r.get("target")) for r in _view(client, me)["assist"] if r["id"] == foe.id]
+    assert ("Search Foe", foe.id) in rows
+    assert ("Loot Longsword (equipped)", f"{foe.id} {sword['item_id']}") in rows
+    assert ("Loot something (unsearched)", f"{foe.id} something") in rows
+    assert not any("Healing potion" in label for label, _ in rows)
+
+    body = _fighter_turn(client, action="verb", verb="search", target=foe.id)
+    assert "You search Foe and find: Longsword (equipped)" in body["message"], body
+    assert "Healing potion" in body["message"]
+    assert "Fighter searches Foe." in session.get_agent(fighter.id).passive_result
+    text = prompt.format_combat_prompt(session, session.get_agent(fighter.id))
+    assert "you searched them: Longsword (equipped)" in text and "Healing potion" in text
+
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    body = _fighter_turn(client, action="verb", verb="loot", target=f"{foe.id} {potion['item_id']}")
+    assert f"You take Healing potion ({potion['item_id']}) from Foe." in body["message"], body
+    inv = session.extensions["inventory"]["by_agent"]
+    assert potion["item_id"] in [i["item_id"] for i in inv[fighter.id]]
+    assert potion["item_id"] not in [i["item_id"] for i in inv[foe.id]]
+    assert "Fighter takes Healing potion from Foe." in session.get_agent(fighter.id).passive_result
+
+    # Undo puts it back.
+    assert client.post("/api/turn/undo").json()["ok"]
+    session = get_session()  # undo restores a saved copy of the session
+    inv = session.extensions["inventory"]["by_agent"]
+    assert potion["item_id"] in [i["item_id"] for i in inv[foe.id]]
+
+    # Equipped gear comes off the body.
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    body = _fighter_turn(client, action="verb", verb="loot", target=f"{foe.id} {sword['item_id']}")
+    assert "You take Longsword" in body["message"], body
+    from studio_plugin_rpg.combat import state as combat_state
+
+    assert combat_state.get_equipped_weapon_id(session, foe.id) is None
+    assert "wielding" not in loot.gear_text(session, session.get_agent(foe.id))
+
+
+def test_unsearched_loot_grabs_something_random(client, monkeypatch):
+    session, fighter, foe, sword, potion = _loot_setup(client, monkeypatch)
+    from studio_plugin_rpg.combat import loot
+
+    monkeypatch.setattr(loot.random, "choice", lambda items: items[-1])
+    body = _fighter_turn(client, action="verb", verb="loot", target=f"{foe.id} something")
+    assert "rummage through Foe's things and come away with Healing potion" in body["message"]
+    # Guessing a hidden item's id without searching is still a blind grab.
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    monkeypatch.setattr(loot.random, "choice", lambda items: items[0])
+    body = _fighter_turn(client, action="verb", verb="loot", target=f"{foe.id} obj_made_up")
+    assert "rummage" in body["message"] and "Longsword" in body["message"]
+
+
+def test_who_can_be_searched(client, monkeypatch):
+    session, fighter, foe, sword, potion = _loot_setup(client, monkeypatch)
+    from studio_plugin_rpg import conditions
+    from studio_plugin_rpg.combat import loot, teams
+
+    me = session.get_agent(fighter.id)
+    _set_hp(session, foe, 5)  # back on its feet
+    assert "still on their feet" in loot.target_problem(session, me, session.get_agent(foe.id))
+
+    conditions.apply_condition(session, session.get_agent(foe.id), conditions.ROOTED, 0)
+    assert "still on their feet" in loot.target_problem(session, me, session.get_agent(foe.id))
+    conditions.apply_condition(session, session.get_agent(foe.id), conditions.ROOTED, 0, untie=True)
+    assert loot.target_problem(session, me, session.get_agent(foe.id)) is None  # tied up
+    conditions.clear_condition(session, session.get_agent(foe.id), conditions.ROOTED)
+    conditions.apply_condition(session, session.get_agent(foe.id), conditions.STUNNED, 1)
+    assert loot.target_problem(session, me, session.get_agent(foe.id)) is None
+    assert "cannot search yourself" in loot.target_problem(session, me, me)
+
+    # A team whose surrender was accepted keeps its gear while the fight lasts.
+    conditions.clear_condition(session, session.get_agent(foe.id), conditions.STUNNED)
+    _set_hp(session, foe, 5)
+    assert _start_with_teams(client, {fighter.id: "party", foe.id: "goblins"})["ok"]
+    _set_hp(session, foe, 0)
+    teams.add_truce(session, "party", "goblins")
+    assert "surrendered" in loot.target_problem(session, me, session.get_agent(foe.id))
+    # Allies can be looted (grab a fallen friend's potion).
+    teams.set_fight_teams(session, {fighter.id: "party", foe.id: "party"})
+    assert loot.target_problem(session, me, session.get_agent(foe.id)) is None

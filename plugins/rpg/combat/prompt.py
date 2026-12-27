@@ -100,6 +100,9 @@ def format_combat_prompt(session, agent) -> str:
         lines.append("- Equipped armor: (none)")
 
     lines.extend(_out_of_action_lines(session, agent))
+    loot = sys.modules.get("studio_plugin_rpg.combat.loot")
+    if loot is not None:
+        lines.extend(loot.prompt_lines(session, agent))
     lines.extend(
         [
             "",

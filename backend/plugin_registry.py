@@ -106,7 +106,9 @@ def merged_player_turn_assist(session) -> list[dict[str, Any]]:
     """Merge ``{id, label, verbs}`` rows from enabled plugins' turn-assist builders.
 
     Rows with the same ``id`` (e.g. combat equip + inventory drop for one sword)
-    are combined so the player UI shows a single entry with all verbs.
+    are combined so the player UI shows a single entry with all verbs. A row
+    with its own ``target`` (e.g. "Loot Healing potion" -> "<agent> <item>")
+    stays a separate entry.
     """
     by_id: dict[str, dict[str, Any]] = {}
     order: list[str] = []
@@ -126,16 +128,20 @@ def merged_player_turn_assist(session) -> list[dict[str, Any]]:
             verbs_raw = row.get("verbs") or []
             verbs = [str(v).strip() for v in verbs_raw if str(v).strip()]
             label = str(row.get("label") or target_id)
-            if target_id not in by_id:
-                order.append(target_id)
-                by_id[target_id] = {
+            explicit = str(row.get("target") or "").strip()
+            key = f"{target_id}\n{explicit}" if explicit else target_id
+            if key not in by_id:
+                order.append(key)
+                by_id[key] = {
                     "id": target_id,
                     "label": label,
                     "verbs": list(verbs),
                     "plugin_id": manifest.plugin_id,
                 }
+                if explicit:
+                    by_id[key]["target"] = explicit
                 continue
-            existing = by_id[target_id]
+            existing = by_id[key]
             seen = set(existing["verbs"])
             for verb in verbs:
                 if verb not in seen:

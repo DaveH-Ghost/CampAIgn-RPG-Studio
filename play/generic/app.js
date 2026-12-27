@@ -914,7 +914,12 @@ function showAgentMenu(x, y, agent) {
         items.push({
           label,
           action: () =>
-            queueAction({ kind: "verb", verb, target: agent.id, label: `${verb} · ${agent.name}` }),
+            queueAction({
+              kind: "verb",
+              verb,
+              target: row.target || agent.id,
+              label: row.label || `${verb} · ${agent.name}`,
+            }),
         });
       }
     }
