@@ -182,7 +182,8 @@ HP remains under `combat_plugin`; do not put HP in resources.
 1. Put fighters in the **initiative** order, then **Start combat** (or emit `[Combat Start] …`). Start refuses if initiative is off/empty.
 2. Create/edit an object → **Plugins → Combat**: set Weapon or Armor **stats** only (range, attack stat, damage, AC, …). Attack verb names are not set here.
 3. **Manage actions**: add one or more actions (e.g. `swing`, `slash`, `shoot`) with handler **`combat_attack`**. Same weapon stats apply to all of them; hit text = action result/passive; miss text = `miss_result` / `miss_passive`. Amber placeholders: `{attack_roll}`, `{attack_bonus}`, `{attack_total}`, `{target_ac}`, `{attack_detail}`, `{damage_detail}`, `{damage_total}`, `{target_hp}`, `{target}`, `{action}`, `{weapon}`.
-4. Grant gear: RPG panel → Inventory section → pick an object template → **Add to inventory**. Equip with verb `equip` / `unequip`.
+   **Weapon tags** (`"tags": ["simple", "crude"]` in `combat_plugin`) make weapon skills: an attacker with a skill named after a tag (`crude` or `crude weapons`) adds it to the attack roll. Only the best match counts. Unarmed attacks are tagged `unarmed`.
+4. Grant gear: agent dialog → Game stats → **Gear** (weapon / armor dropdowns), or RPG panel → Inventory section → pick an object template → **Add to inventory**. Equip with verb `equip` / `unequip`.
 5. Combat section → set active agent **max HP** (fills current HP). In combat, use a Manage-action attack name on the equipped weapon (or `unarmed`) with `target` = foe agent id.
 
 HP defaults to **10** when combat starts if missing. HP ≤ 0 downs the agent (removed from initiative). No spectator turns in v1 — only agents on the initiative list act during combat.
