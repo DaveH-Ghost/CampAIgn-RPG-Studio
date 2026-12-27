@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- hair behind -->
+  <path d="M17 24 Q14 46 20 52 L44 52 Q50 46 47 24 Q44 9 32 9 Q20 9 17 24 Z" fill="#c0392b" stroke="#6e1a12" stroke-width="2"/>
+  <!-- dress -->
+  <path d="M20 38 Q32 33 44 38 L48 61 L16 61 Z" fill="#9fb8c9" stroke="#3d5566" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M27 61 L30 52 L33 61" fill="none" stroke="#3d5566" stroke-width="1.5"/>
+  <!-- face -->
+  <ellipse cx="32" cy="25" rx="10.5" ry="12" fill="#f6d5b8" stroke="#8a5a3c" stroke-width="1.5"/>
+  <path d="M21.5 22 Q24 12 32 12.5 Q40 12 42.5 22 Q37 16 32 17 Q26 16 21.5 22 Z" fill="#c0392b"/>
+  <ellipse cx="28" cy="25" rx="1.4" ry="1.8" fill="#2b2b2b"/>
+  <ellipse cx="36" cy="25" rx="1.4" ry="1.8" fill="#2b2b2b"/>
+  <path d="M25 21.3 L29.8 21 M39 21.3 L34.2 21" stroke="#6e1a12" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M29.5 31.5 Q32 32.6 34.5 31.5" fill="none" stroke="#8a5a3c" stroke-width="1.4" stroke-linecap="round"/>
+  <ellipse cx="38.5" cy="29" rx="2.5" ry="1.6" fill="#b98bb3" opacity="0.7"/>
+  <!-- arms held close, hands clasped -->
+  <path d="M21 40 Q17 48 25 52 L31 51" fill="none" stroke="#3d5566" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M43 40 Q47 48 39 52 L33 51" fill="none" stroke="#3d5566" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21 40 Q17 48 25 52 L31 51" fill="none" stroke="#9fb8c9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M43 40 Q47 48 39 52 L33 51" fill="none" stroke="#9fb8c9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="32" cy="51" rx="4.5" ry="3.5" fill="#f6d5b8" stroke="#8a5a3c" stroke-width="1.2"/>
+</svg>

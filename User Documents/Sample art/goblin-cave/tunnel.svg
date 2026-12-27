@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- rock face -->
+  <path d="M2 62 L2 22 Q6 4 24 3 L42 3 Q60 6 62 24 L62 62 Z" fill="#6c6f73" stroke="#2f3133" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M8 14 L16 18 M50 10 L44 17 M6 40 L12 38 M56 44 L51 40" stroke="#4a4d50" stroke-width="2" stroke-linecap="round"/>
+  <!-- opening -->
+  <path d="M14 62 L14 34 Q14 16 32 16 Q50 16 50 34 L50 62 Z" fill="#141414" stroke="#2f3133" stroke-width="2"/>
+  <path d="M20 62 L20 36 Q20 23 32 23 Q44 23 44 36 L44 62 Z" fill="#000"/>
+  <!-- daylight at the far end -->
+  <ellipse cx="32" cy="44" rx="5" ry="7" fill="#ffe8a3" opacity="0.85"/>
+  <ellipse cx="32" cy="44" rx="9" ry="12" fill="#ffe8a3" opacity="0.2"/>
+  <!-- arrow out (west) -->
+  <path d="M30 56 L22 56 M25 53 L22 56 L25 59" fill="none" stroke="#ffe8a3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
