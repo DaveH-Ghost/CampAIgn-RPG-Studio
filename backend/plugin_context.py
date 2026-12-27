@@ -37,6 +37,10 @@ class PluginManifest:
     )
     # fn(session, agent, compound_turn) -> (compound_turn, note | None)
     turn_filters: list[Callable[..., Any]] = field(default_factory=list)
+    # fn(session, agent) -> (compound_turn | None, note | None)
+    turn_overrides: list[Callable[..., Any]] = field(default_factory=list)
+    # fn(session, agent) -> None, after the agent's turn succeeded
+    after_turn_hooks: list[Callable[..., Any]] = field(default_factory=list)
     # (export(session, agent) -> dict | None, apply(session, agent, data) -> str | None)
     agent_template_data: list[tuple[Callable[..., Any], Callable[..., Any]]] = field(
         default_factory=list
@@ -191,6 +195,20 @@ class PluginContext:
         plugin is enabled for the session.
         """
         self._manifest.turn_filters.append(fn)
+
+    def register_turn_override(self, fn: Callable[..., Any]) -> None:
+        """
+        Replace an agent's whole turn before the LLM is asked (e.g. stunned).
+
+        *fn(session, agent)* returns ``(compound_turn, note)`` to play that turn
+        instead (no LLM call; a player's submitted turn is ignored), or
+        ``(None, None)`` to carry on normally.
+        """
+        self._manifest.turn_overrides.append(fn)
+
+    def register_after_turn(self, fn: Callable[..., Any]) -> None:
+        """Run *fn(session, agent)* after that agent's turn succeeded (countdowns)."""
+        self._manifest.after_turn_hooks.append(fn)
 
     def register_agent_template_data(
         self,

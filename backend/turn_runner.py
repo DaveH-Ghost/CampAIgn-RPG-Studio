@@ -71,13 +71,61 @@ def _undo_fields() -> dict[str, Any]:
     }
 
 
-def _after_successful_turn(session: Session) -> None:
+def _enabled_manifests(session: Session):
+    from backend.plugin_registry import is_plugin_enabled, list_installed_plugins
+
+    return [m for m in list_installed_plugins() if is_plugin_enabled(session, m.plugin_id)]
+
+
+def _after_successful_turn(session: Session, acting_id: str | None = None) -> None:
     """Plugin follow-ups that must run after session_turn has advanced."""
     import sys
 
     combat_attack = sys.modules.get("studio_plugin_rpg.combat.attack")
     if combat_attack is not None and hasattr(combat_attack, "flush_deferred_downed_events"):
         combat_attack.flush_deferred_downed_events(session)
+    agent = session.get_agent(acting_id) if acting_id else None
+    if agent is None:
+        return
+    for manifest in _enabled_manifests(session):
+        for fn in manifest.after_turn_hooks:
+            fn(session, agent)
+
+
+def _plugin_turn_override(session: Session, agent):
+    """First enabled plugin override wins: returns (turn, note) or (None, None)."""
+    for manifest in _enabled_manifests(session):
+        for fn in manifest.turn_overrides:
+            turn, note = fn(session, agent)
+            if turn is not None:
+                return turn, note
+    return None, None
+
+
+def _run_override_turn(session: Session, agent, agent_id, turn, note) -> dict[str, Any]:
+    """Play a plugin-forced turn (no LLM), with the usual undo and initiative."""
+    store = get_session_store()
+    checkpoint = store.capture_checkpoint()
+    prev_active = _active_agent_before_explicit_turn(session, agent_id)
+    result = session.run_compound_turn(turn, agent_id=agent_id)
+    if not result.ok or result.record is None:
+        _restore_active_agent(session, prev_active)
+        return _failure(result.message, error_code=getattr(result, "error_code", None))
+    if initiative_enabled(session):
+        maybe_advance_after_turn(session, agent.id)
+        sync_active_agent(session)
+    else:
+        _restore_active_agent(session, prev_active)
+    _after_successful_turn(session, agent.id)
+    store.push_undo(checkpoint)
+    return {
+        "ok": True,
+        "message": str(note or result.message),
+        "snapshot": normalize_state_snapshot(session.snapshot(include_private=True)),
+        "steps": _serialize_steps(result.record),
+        "turn_overridden": True,
+        **_undo_fields(),
+    }
 
 
 def _concurrency_fields(error_code: str | None = None, *, flag: bool = False) -> dict[str, Any]:
@@ -98,12 +146,8 @@ def _failure(message: str, *, error_code: str | None = None, **extra: Any) -> di
 
 def _apply_plugin_turn_filters(session: Session, agent, compound_turn):
     """Run enabled plugins' turn filters; returns (turn, notes)."""
-    from backend.plugin_registry import is_plugin_enabled, list_installed_plugins
-
     notes: list[str] = []
-    for manifest in list_installed_plugins():
-        if not manifest.turn_filters or not is_plugin_enabled(session, manifest.plugin_id):
-            continue
+    for manifest in _enabled_manifests(session):
         for fn in manifest.turn_filters:
             compound_turn, note = fn(session, agent, compound_turn)
             if note:
@@ -135,6 +179,10 @@ def run_manual_turn(
     if not gate.ok:
         return _failure(gate.message, error_code=gate.error_code)
 
+    forced, note = _plugin_turn_override(session, agent)
+    if forced is not None:
+        return _run_override_turn(session, agent, agent_id, forced, note)
+
     try:
         compound_turn = AgentCompoundTurn.model_validate(turn_payload)
     except ValidationError as exc:
@@ -156,7 +204,7 @@ def run_manual_turn(
     else:
         _restore_active_agent(session, prev_active)
 
-    _after_successful_turn(session)
+    _after_successful_turn(session, acting_id)
     store.push_undo(checkpoint)
     return {
         "ok": True,
@@ -212,6 +260,10 @@ def _run_llm_turn(
         gate = can_agent_act(session, agent.id)
         if not gate.ok:
             return _failure(gate.message, error_code=gate.error_code)
+
+        forced, note = _plugin_turn_override(session, agent)
+        if forced is not None:
+            return _run_override_turn(session, agent, agent_id, forced, note)
 
         prompt = None
         try:
@@ -276,7 +328,7 @@ def _run_llm_turn(
         else:
             _restore_active_agent(session, prev_active)
 
-        _after_successful_turn(session)
+        _after_successful_turn(session, acting_id)
         store.push_undo(checkpoint)
         return {
             "ok": True,
