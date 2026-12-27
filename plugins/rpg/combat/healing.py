@@ -54,6 +54,13 @@ PARAM_FIELDS = [
         "default": "anyone",
     },
     {
+        "name": "requires_skill",
+        "label": "Requires skill (blank = anyone), e.g. divine magic 1",
+        "type": "text",
+        "required": False,
+        "placeholder": "divine magic 1",
+    },
+    {
         "name": "area_radius",
         "label": "Area radius in tiles (0 = one person); heals you and allies around the target",
         "type": "number",
@@ -84,6 +91,41 @@ PARAM_FIELDS = [
 
 
 # --- shared helpers (also used by area attacks) --------------------------------
+
+
+def _norm(name: str) -> str:
+    return " ".join(str(name or "").lower().split())
+
+
+def required_skills(params: dict[str, Any]) -> dict[str, int]:
+    """``"divine magic 1, healing 2"`` -> ``{"divine magic": 1, "healing": 2}``."""
+    raw = str(params.get("requires_skill") or "").strip()
+    if not raw:
+        return {}
+    form = sys.modules.get("studio_plugin_rpg.skills.form_section")
+    if form is not None:
+        parsed = form.parse_skills_text(raw)
+    else:
+        parsed = {}
+        for piece in raw.split(","):
+            head, _, tail = piece.strip().rpartition(" ")
+            if tail.isdigit() and head:
+                parsed[head] = int(tail)
+            elif piece.strip():
+                parsed[piece.strip()] = 1
+    return {_norm(k): int(v) for k, v in parsed.items() if _norm(k)}
+
+
+def requirement_problem(agent, item: dict, params: dict[str, Any]) -> str | None:
+    """None if *agent* has every skill the action needs, else why not."""
+    needed = required_skills(params)
+    if not needed:
+        return None
+    have = {_norm(k): int(v) for k, v in (attack._skills_sheet(agent).get("skills") or {}).items()}
+    missing = [f"{name} {level}" for name, level in needed.items() if have.get(name, 0) < level]
+    if not missing:
+        return None
+    return f"You don't know how to use {item.get('name') or 'that'} (needs {', '.join(missing)})."
 
 
 def cost_of(params: dict[str, Any]) -> tuple[str, int]:
@@ -199,6 +241,9 @@ def _reach(action) -> int:
 
 def why_cannot_heal(session, agent, item, action, target) -> str | None:
     params = dict(action.handler_params or {})
+    skill = requirement_problem(agent, item, params)
+    if skill:
+        return skill
     who = str(params.get("who") or "anyone")
     if target is None:
         return "No such target."
@@ -381,6 +426,8 @@ def assist_rows(session, agent) -> list[dict[str, Any]]:
     """Join client rows: 'Drink Healing potion' on yourself, 'Cure wounds Bran' on others."""
     rows = []
     for verb, item, action in heal_actions(session, agent):
+        if requirement_problem(agent, item, dict(action.handler_params or {})):
+            continue  # not offered to someone who cannot use it
         for target in targets_for(session, agent, item, action):
             label = f"{verb.replace('_', ' ').capitalize()} ({item.get('name')})"
             if target.id != agent.id:
@@ -393,6 +440,8 @@ def prompt_lines(session, agent) -> list[str]:
     lines = []
     for verb, item, action in heal_actions(session, agent):
         params = dict(action.handler_params or {})
+        if requirement_problem(agent, item, params):
+            continue  # the AI is not told about items it cannot use
         name, amount = cost_of(params)
         cost = f", costs {amount} {name}" if name else ""
         used = ", used up" if str(params.get("use_up") or "no") == "yes" else ""

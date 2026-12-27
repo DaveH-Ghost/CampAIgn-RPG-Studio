@@ -1621,6 +1621,7 @@ def test_fire_wand_area_hits_enemies_only_and_costs_mana(client, monkeypatch):
     client.post("/api/active-agent", json={"name_or_id": fighter.id})
     blob = json.loads(session.get_agent(fighter.id).private_data)
     blob["resources_plugin"] = {"mana": {"current": 4, "max": 10}}
+    blob["skills_plugin"] = {"skills": {"arcane magic": 1}}
     session.set_entity_private_data(fighter.id, json.dumps(blob))
 
     from studio_plugin_rpg.combat import prompt
@@ -1720,3 +1721,61 @@ def test_firebomb_prompt_warns_about_hitting_yourself(client, monkeypatch):
 
     text = prompt.format_combat_prompt(session, session.get_agent(fighter.id))
     assert "you are hit too unless you are more than 1 tiles from the target" in text
+
+
+def test_items_with_a_skill_requirement_only_work_for_the_trained(client, monkeypatch):
+    """A goblin that loots prayer beads or a fire wand cannot use them."""
+    session, fighter, buddy, foe, gob2, far = _aoe_setup(client, monkeypatch)
+    wand = _grant(client, session, foe, "rpg-fire-wand")
+    beads = _grant(client, session, foe, "rpg-healing-potion")
+    items = session.extensions["inventory"]["by_agent"][foe.id]
+    items[-1]["name"] = "Prayer beads"
+    items[-1]["actions"]["drink"]["handler_params"].update(
+        {"requires_skill": "Divine Magic 1", "use_up": "no"}
+    )
+    from studio_plugin_rpg.inventory import state as inv_state
+
+    inv_state.set_agent_items(session, foe.id, items)
+    del wand, beads
+    _set_hp(session, foe, 3)
+    from studio_plugin_rpg.combat import prompt
+
+    text = prompt.format_combat_prompt(session, session.get_agent(foe.id))
+    assert '"verb": "fireball"' not in text and '"verb": "drink"' not in text
+
+    put_initiative(session, enabled=True, order=[foe.id, fighter.id], index=0)
+    client.post("/api/active-agent", json={"name_or_id": foe.id})
+    edit_agent(foe.id, is_player=True)
+    res = client.post(
+        "/api/turn/manual",
+        json={
+            "compound_turn": {
+                "reasoning": "Heal.",
+                "action": "verb",
+                "verb": "drink",
+                "target": foe.id,
+            }
+        },
+    ).json()
+    assert "don't know how to use Prayer beads (needs divine magic 1)" in json.dumps(res)
+    put_initiative(session, enabled=True, order=[foe.id, fighter.id], index=0)
+    client.post("/api/active-agent", json={"name_or_id": foe.id})
+    res = client.post(
+        "/api/turn/manual",
+        json={
+            "compound_turn": {
+                "reasoning": "Burn.",
+                "action": "verb",
+                "verb": "fireball",
+                "target": fighter.id,
+            }
+        },
+    ).json()
+    assert "needs arcane magic 1" in json.dumps(res)
+
+    # Trained (any capitalisation): it works, and the AI is told about it.
+    blob = json.loads(session.get_agent(foe.id).private_data)
+    blob["skills_plugin"] = {"skills": {"divine magic": 2}}
+    session.set_entity_private_data(foe.id, json.dumps(blob))
+    text = prompt.format_combat_prompt(session, session.get_agent(foe.id))
+    assert '"verb": "drink"' in text and '"verb": "fireball"' not in text

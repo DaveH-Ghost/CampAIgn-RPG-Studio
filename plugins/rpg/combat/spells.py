@@ -84,6 +84,11 @@ PARAM_FIELDS = [
         "label": "On hit: stun for N turns (blank = no, 0 = until freed)",
         "type": "number",
     },
+    {
+        **next(f for f in healing.PARAM_FIELDS if f["name"] == "requires_skill"),
+        "label": "Requires skill (blank = anyone), e.g. arcane magic 1",
+        "placeholder": "arcane magic 1",
+    },
     *[f for f in healing.PARAM_FIELDS if f["name"] in ("cost_resource", "cost_amount", "use_up")],
 ]
 
@@ -161,6 +166,9 @@ def caught_in_area(session, agent, center, params) -> list:
 
 
 def why_cannot_cast(session, agent, item, action, target) -> str | None:
+    skill = healing.requirement_problem(agent, item, dict(action.handler_params or {}))
+    if skill:
+        return skill
     gate = attack.can_attack(session, agent.id)
     if gate:
         return gate
@@ -382,6 +390,8 @@ def describe(action) -> str:
 def prompt_lines(session, agent) -> list[str]:
     lines = []
     for verb, item, action in spell_actions(session, agent):
+        if healing.requirement_problem(agent, item, dict(action.handler_params or {})):
+            continue  # the AI is not told about spells it cannot cast
         lines.append(
             f'- Spell: {item.get("name")}: "action": "verb", "verb": "{verb}", '
             f'"target": "<agent id>" ({describe(action)}; combat only).'

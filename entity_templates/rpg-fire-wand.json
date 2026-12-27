@@ -28,7 +28,8 @@
         "area_radius": "1",
         "hits_allies": "no",
         "save_ability": "DEX",
-        "save_dc": "13"
+        "save_dc": "13",
+        "requires_skill": "arcane magic 1"
       },
       "kind": "interact",
       "enabled": true
