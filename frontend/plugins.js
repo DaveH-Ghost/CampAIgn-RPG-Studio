@@ -92,12 +92,19 @@ export async function refreshPluginsList() {
     toggle.addEventListener("click", async (event) => {
       event.stopPropagation();
       try {
+        const label = plugin.label || plugin.id;
         if (plugin.enabled) {
-          await disablePlugin(plugin.id);
-          showToastFn(`Disabled ${plugin.label || plugin.id}.`);
+          const data = await disablePlugin(plugin.id);
+          const removed = data.prompt_slots_removed || [];
+          showToastFn(
+            `Disabled ${label}.${removed.length ? ` Removed from the prompt: ${removed.join(", ")}.` : ""}`,
+          );
         } else {
-          await enablePlugin(plugin.id);
-          showToastFn(`Enabled ${plugin.label || plugin.id}.`);
+          const data = await enablePlugin(plugin.id);
+          const added = data.prompt_slots_added || [];
+          showToastFn(
+            `Enabled ${label}.${added.length ? ` Added to the prompt: ${added.join(", ")}.` : ""}`,
+          );
         }
         await onPluginsChangedFn();
         await refreshPluginsList();
