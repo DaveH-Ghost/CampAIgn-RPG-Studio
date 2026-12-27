@@ -47,8 +47,7 @@ PLUGIN_DESCRIPTION = (
     "Inventory, Skills, Combat, and Resources together. "
     "Carry items, roll skill checks, run turn-based fights with HP/AC and equip, "
     "and track named current/max pools (mana, hunger, …). "
-    "Add prompt slots inventory, skills, resources, and combat (combat below inventory). "
-    "One enable switch turns on the full RPG stack."
+    "One enable switch turns on the full RPG stack and adds its sections to the prompt."
 )
 
 
