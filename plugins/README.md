@@ -40,6 +40,10 @@ Panel `sections` may also use **`collapse`**: `{ "type": "collapse", "id": "…"
 
 `register_handler` may also pass **`param_fields`** (list of field dicts) and **`summary_template`** (e.g. `"skill_check {stat} DC {dc}"`) so the Studio action editor renders params and manage-list summaries without frontend patches. Field `type` values: `text`, `textarea`, `number`, `select`, `area_id`, `template_id` (entity template library; optional `kind: "object"|"agent"` filter), `coord`, `handler_ref` (nested handler pick with `param_prefix` / `exclude_handlers`).
 
+Extra field keys the editor understands:
+- `addable: true` on a run of `handler_ref` fields (as in `sequence`): show the first one plus any filled ones, with an "+ Add step" button for the rest.
+- Sequence step-order warning: a handler whose id ends in `_require` is treated as a check (it can refuse without changing anything). Mark a field `changes_when: "<value>"` if that setting also changes something (`inventory_require` use_up = yes), or `refuses_when: "<value>"` on a non-check handler if that setting lets it refuse (`resource_adjust` "refuse if not enough"). The dialog then warns when a step that can refuse comes after one that already changed something.
+
 `register_player_turn_assist(builder)` — `builder(session)` returns `[{id, label, verbs: [str]}, ...]`. Host merges enabled plugins on `GET /api/player-turn-assist` for the player-turn verb/target UI.
 
 `register_entity_form_section(kind, section_id, builder, private_key=..., apply_values=..., after_save=...)` — adds fields under create/edit **Plugins** (object or agent). Host merges via `GET /api/entity-form-sections` and `POST /api/entity-form-sections/merge`. Optional `after_save(session, entity, values)` runs after the dialog saved (`POST /api/entity-form-sections/after-save`) for changes outside `private_data`, such as giving items; it may return a toast note. A section can use `after_save` alone.

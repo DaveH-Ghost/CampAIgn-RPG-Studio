@@ -590,7 +590,7 @@ def test_skill_require_stops_a_sequence_and_the_ai_is_told(client):
     client.post("/api/active-agent", json={"name_or_id": maid.id})
     slots = client.get("/api/prompt-slots").json()["slots"]
     preview = next(s for s in slots if s["name"] == "skills")["preview"]
-    assert "not skilled enough" in preview
+    assert "Actions you cannot do yet" in preview
     assert "- Espresso machine: make_specialty_latte (needs barista 3 (you have 1))" in preview
 
     body = _make_latte(client, maid, machine)
@@ -616,7 +616,7 @@ def test_sequence_runs_all_steps_and_skips_empty_ones(client):
     client.post("/api/active-agent", json={"name_or_id": maid.id})
     slots = client.get("/api/prompt-slots").json()["slots"]
     preview = next(s for s in slots if s["name"] == "skills")["preview"]
-    assert "not skilled enough" not in preview
+    assert "Actions you cannot do yet" not in preview
 
 
 def test_sequence_runs_all_twenty_steps_and_a_refusal_in_step_20_stops_nothing_before_it(client):
@@ -655,3 +655,152 @@ def test_sequence_runs_all_twenty_steps_and_a_refusal_in_step_20_stops_nothing_b
     from campaign_rpg_engine.interaction_handlers import validate_handler_params
 
     assert validate_handler_params("sequence", params) is None
+
+
+# --- cage door: inventory_require + set_object_blocking ---------------------------
+
+_OPEN_STEPS = {
+    "set_object_text": {"set_pdesc": "An open cage door.", "set_desc": "The cage door hangs open."},
+    "set_object_blocking": {"blocks": "no"},
+    "set_action_enabled": {"target": "unlock", "enabled": "false"},
+}
+
+
+def _cage(*, use_up: str = "no"):
+    hero = create_agent(name="Bran", position=(0, 0), personality="Brave.", is_player=True)
+    door = create_object(
+        name="Cage door",
+        position=(1, 0),
+        passive_description="A locked cage door.",
+        blocks_movement=True,
+    )
+    params = {"handler_1": "inventory_require", "1_item": "Cage key", "1_use_up": use_up}
+    for n, (handler, nested) in enumerate(_OPEN_STEPS.items(), start=2):
+        params[f"handler_{n}"] = handler
+        params.update({f"{n}_{k}": v for k, v in nested.items()})
+    add_object_action(
+        door.id,
+        ObjectAction(
+            name="unlock",
+            range=1,
+            handler_id="sequence",
+            handler_params=params,
+            result="The lock clicks open.",
+            passive_result="{actor} unlocks the cage.",
+        ),
+    )
+    return hero, door
+
+
+def _give_key(hero):
+    from studio_plugin_rpg.inventory import state as inv_state
+
+    session = get_session()
+    items = inv_state.agent_items(session, hero.id)
+    items.append({"item_id": "obj_cage_key_01", "name": "Cage Key", "actions": {}})
+    inv_state.set_agent_items(session, hero.id, items)
+
+
+def _use(client, agent, obj, verb):
+    client.post("/api/active-agent", json={"name_or_id": agent.id})
+    return client.post(
+        "/api/turn/manual",
+        json={
+            "compound_turn": {
+                "reasoning": ".",
+                "action": "interact",
+                "target": obj.id,
+                "verb": verb,
+            }
+        },
+    ).json()
+
+
+def _door(door):
+    return get_session().find_object(door.id)[1]
+
+
+def test_cage_door_needs_the_key_and_then_stops_blocking(client):
+    _enable_skills(client)
+    hero, door = _cage()
+    client.post("/api/active-agent", json={"name_or_id": hero.id})
+    slots = client.get("/api/prompt-slots").json()["slots"]
+    preview = next(s for s in slots if s["name"] == "skills")["preview"]
+    assert "- Cage door: unlock (needs the Cage key)" in preview
+
+    body = _use(client, hero, door, "unlock")
+    assert "You need the Cage key." in body["message"]
+    assert _door(door).blocks_movement is True
+
+    _give_key(hero)  # any capitals
+    body = _use(client, hero, door, "unlock")
+    assert "The lock clicks open." in body["message"], body
+    live = _door(door)
+    assert live.blocks_movement is False
+    assert live.passive_description == "An open cage door."
+    assert live.actions["unlock"].enabled is False
+    from studio_plugin_rpg.inventory import state as inv_state
+
+    assert [i["name"] for i in inv_state.agent_items(get_session(), hero.id)] == ["Cage Key"]
+
+
+def test_one_time_key_is_used_up(client):
+    _enable_skills(client)
+    hero, door = _cage(use_up="yes")
+    _give_key(hero)
+    assert "clicks open" in _use(client, hero, door, "unlock")["message"]
+    from studio_plugin_rpg.inventory import state as inv_state
+
+    assert inv_state.agent_items(get_session(), hero.id) == []
+
+
+def test_lever_opens_a_gate_across_the_room(client):
+    _enable_skills(client)
+    hero = create_agent(name="Bran", position=(0, 0), personality=".", is_player=True)
+    gate = create_object(
+        name="Iron gate", position=(4, 4), passive_description="A gate.", blocks_movement=True
+    )
+    lever = create_object(
+        name="Lever", position=(0, 1), passive_description="A lever.", blocks_movement=False
+    )
+    add_object_action(
+        lever.id,
+        ObjectAction(
+            name="pull",
+            range=1,
+            handler_id="set_object_blocking",
+            handler_params={"blocks": "no", "object": "iron gate"},
+            result="Somewhere, chains rattle.",
+            passive_result="{actor} pulls the lever.",
+        ),
+    )
+    assert "chains rattle" in _use(client, hero, lever, "pull")["message"]
+    assert _door(gate).blocks_movement is False
+
+
+def test_pick_the_lock_runs_the_same_steps_on_a_pass(client, monkeypatch):
+    _enable_skills(client)
+    hero, door = _cage()
+    params = {"stat": "DEX", "dc": "12", "skill": "lockpicking", "pass_handler": "sequence"}
+    for n, (handler, nested) in enumerate(_OPEN_STEPS.items(), start=1):
+        params[f"pass_handler_{n}"] = handler
+        params.update({f"pass_{n}_{k}": v for k, v in nested.items()})
+    add_object_action(
+        door.id,
+        ObjectAction(
+            name="pick_lock",
+            range=1,
+            handler_id="skill_check",
+            handler_params={**params, "fail_result": "The pick slips."},
+            result="The lock gives way.",
+            passive_result="{actor} picks the lock.",
+        ),
+    )
+    import studio_plugin_rpg.skills.dice as skills_dice
+
+    monkeypatch.setattr(skills_dice, "roll_d20", lambda rng=None: 3)
+    assert "The pick slips." in _use(client, hero, door, "pick_lock")["message"]
+    assert _door(door).blocks_movement is True
+    monkeypatch.setattr(skills_dice, "roll_d20", lambda rng=None: 18)
+    assert "The lock gives way." in _use(client, hero, door, "pick_lock")["message"]
+    assert _door(door).blocks_movement is False

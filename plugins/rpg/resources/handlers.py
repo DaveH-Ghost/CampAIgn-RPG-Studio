@@ -31,6 +31,7 @@ ADJUST_PARAM_FIELDS = [
         "label": "If they don't have enough",
         "type": "select",
         "default": "no",
+        "refuses_when": "yes",  # the action dialog's step-order warning reads this
         "options": [
             {"value": "no", "label": "Spend what they have (stops at 0)"},
             {"value": "yes", "label": "Refuse the action, spend nothing"},

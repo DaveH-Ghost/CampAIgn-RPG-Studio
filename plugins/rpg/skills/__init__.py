@@ -62,7 +62,9 @@ def _format_prompt(session, agent_id: str) -> str:
     area = session.get_area_for_agent(agent)
     locked = require.locked_action_lines(session, agent, area) if area is not None else []
     if locked:
-        lines.append("Actions you are not skilled enough for yet (they will be refused):")
+        lines.append(
+            "Actions you cannot do yet (refused until you have the skill or item they need):"
+        )
         lines.extend(locked)
     return "\n".join(lines)
 

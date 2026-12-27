@@ -453,6 +453,14 @@ def register(ctx):
         summary_template="inventory_add_from_template {template_id}",
     )
     ctx.register_handler(
+        handlers.REQUIRE_HANDLER_ID,
+        handlers.inventory_require,
+        description="Stop here unless the character carries an item (a key for a lock)",
+        validate_params=handlers.validate_require_params,
+        param_fields=handlers.REQUIRE_PARAM_FIELDS,
+        summary_template=handlers.REQUIRE_SUMMARY,
+    )
+    ctx.register_handler(
         handlers._HANDLER_CONSUME,
         handlers.inventory_consume,
         description="Use up a carried item (drink, eat); carried items only",

@@ -49,28 +49,37 @@ function groupRepeats(ids) {
 }
 
 /**
- * A step that only checks (refuses without changing anything): handlers named
- * "*_require". resource_adjust set to refuse checks first, then changes.
+ * How a sequence step behaves, from the handler's own description:
+ * - handlers named "*_require" only check (refuse without changing anything);
+ * - a param field with ``changes_when: "<value>"`` makes a check also change
+ *   something when set to that value (use the key up);
+ * - a param field with ``refuses_when: "<value>"`` makes a change able to
+ *   refuse first when set to that value (refuse if not enough).
+ * @param {string} handlerId
+ * @param {Record<string, string>} nestedParams
+ * @param {object[]} [paramFields]
  * @returns {"check" | "check_then_change" | "change"}
  */
-export function stepKind(handlerId, nestedParams) {
-  if (/_require$/.test(handlerId)) return "check";
-  if (handlerId === "resource_adjust" && nestedParams.fail_if_short === "yes") {
-    return "check_then_change";
+export function stepKind(handlerId, nestedParams, paramFields = []) {
+  const isSet = (field, key) =>
+    field[key] != null &&
+    String(nestedParams[field.name] ?? field.default ?? "") === String(field[key]);
+  if (/_require$/.test(handlerId)) {
+    return paramFields.some((f) => isSet(f, "changes_when")) ? "check_then_change" : "check";
   }
-  return "change";
+  return paramFields.some((f) => isSet(f, "refuses_when")) ? "check_then_change" : "change";
 }
 
 /**
  * Warnings for checks placed after a step that already changed something
  * (that change is not undone when the check refuses).
- * @param {{ n: number, id: string, params: Record<string, string> }[]} steps
+ * @param {{ n: number, id: string, params: Record<string, string>, fields?: object[] }[]} steps
  */
 export function sequenceOrderWarnings(steps) {
   const warnings = [];
   let firstChange = null;
   for (const step of steps) {
-    const kind = stepKind(step.id, step.params);
+    const kind = stepKind(step.id, step.params, step.fields);
     if (kind !== "change" && firstChange) {
       const earlier = `step ${firstChange.n} (${firstChange.id})`;
       warnings.push(
@@ -246,7 +255,7 @@ export function renderParamFields(host, fields, ctx) {
  * Show step 1 and every filled step; hide the rest behind an "Add step" button.
  * @param {HTMLElement} host
  * @param {HTMLElement[]} steps
- * @param {{ onChange?: () => void }} ctx
+ * @param {{ onChange?: () => void, catalogById?: Record<string, object> }} ctx
  */
 function renderAddStepButton(host, steps, ctx) {
   let lastFilled = 0;
@@ -273,7 +282,8 @@ function renderAddStepButton(host, steps, ctx) {
         for (const el of wrap.querySelectorAll("[name]")) {
           if (el.name.startsWith(prefix)) nested[el.name.slice(prefix.length)] = el.value;
         }
-        return { n: i + 1, id, params: nested };
+        const fields = ctx.catalogById?.[id]?.param_fields || [];
+        return { n: i + 1, id, params: nested, fields };
       })
       .filter((step) => step.id !== "none");
   const sync = () => {

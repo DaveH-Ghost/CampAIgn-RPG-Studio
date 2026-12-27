@@ -117,6 +117,23 @@ def _carried(session, agent):
     return out
 
 
+def missing_items(session, agent, action) -> list[str]:
+    """Item names an action needs (inventory_require, own or as sequence steps) that *agent* lacks."""
+    inv = sys.modules.get("studio_plugin_rpg.inventory.handlers")
+    if inv is None:
+        return []
+    params = dict(getattr(action, "handler_params", None) or {})
+    handler = getattr(action, "handler_id", None)
+    names = []
+    if handler == "inventory_require":
+        names.append(str(params.get("item") or ""))
+    elif handler == SEQUENCE_ID:
+        for i in range(1, _MAX_STEPS + 1):
+            if str(params.get(f"handler_{i}") or "").strip() == "inventory_require":
+                names.append(str(params.get(f"{i}_item") or ""))
+    return [n for n in names if n.strip() and inv.carried_index(session, agent.id, n) is None]
+
+
 def locked_action_lines(session, agent, area) -> list[str]:
     """``- Espresso machine: make_latte (needs barista 3 (you have 1))`` for the prompt."""
     sources = []
@@ -131,6 +148,8 @@ def locked_action_lines(session, agent, area) -> list[str]:
                 continue
             needs = requirements_of(action)
             short = missing(agent, needs) if needs else []
-            if short:
-                lines.append(f"- {name}: {verb} (needs {_describe_missing(short)})")
+            parts = [_describe_missing(short)] if short else []
+            parts.extend(f"the {item}" for item in missing_items(session, agent, action))
+            if parts:
+                lines.append(f"- {name}: {verb} (needs {', '.join(parts)})")
     return lines
