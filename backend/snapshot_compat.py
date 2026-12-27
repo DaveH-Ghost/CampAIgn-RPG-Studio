@@ -107,3 +107,37 @@ def flatten_snapshot_for_ui(data: dict[str, Any]) -> dict[str, Any]:
     if "passive_vision" in normalized:
         result["passive_vision"] = normalized["passive_vision"]
     return result
+
+
+def _token_status(session: Any, agent: Any) -> list[str]:
+    from backend.plugin_registry import is_plugin_enabled, list_installed_plugins
+
+    out: list[str] = []
+    for manifest in list_installed_plugins():
+        if not manifest.token_statuses or not is_plugin_enabled(session, manifest.plugin_id):
+            continue
+        for fn in manifest.token_statuses:
+            try:
+                words = fn(session, agent) or []
+            except Exception:  # noqa: BLE001 - a plugin bug must not break the map
+                continue
+            for word in words:
+                word = str(word).strip().lower()
+                if word and word not in out:
+                    out.append(word)
+    return out
+
+
+def studio_snapshot(session: Any, *, include_private: bool = True) -> dict[str, Any]:
+    """Normalized snapshot plus plugin token status words on each agent (``status``)."""
+    data = normalize_state_snapshot(session.snapshot(include_private=include_private))
+    for row in data.get("agents") or []:
+        if not isinstance(row, dict):
+            continue
+        agent = session.get_agent(str(row.get("id") or ""))
+        if agent is None:
+            continue
+        status = _token_status(session, agent)
+        if status:
+            row["status"] = status
+    return data

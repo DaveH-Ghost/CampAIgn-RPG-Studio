@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from backend.plugin_registry import merged_interact_template_vars
 from backend.schemas import ActiveAgentRequest, ActiveAreaRequest, EventRequest
 from backend.session_store import get_session_store
-from backend.snapshot_compat import normalize_state_snapshot
+from backend.snapshot_compat import studio_snapshot
 from backend.sse import sse_streaming_response
 from backend.version import engine_version, studio_version
 
@@ -45,8 +45,7 @@ def get_interact_template_vars() -> dict[str, object]:
 
 @router.get("/api/state")
 def get_state() -> dict:
-    snap = get_session_store().session.snapshot(include_private=True)
-    return normalize_state_snapshot(snap)
+    return studio_snapshot(get_session_store().session, include_private=True)
 
 
 @router.post("/api/active-agent")
@@ -61,7 +60,7 @@ def post_active_area(body: ActiveAreaRequest) -> dict[str, object]:
     result = session.set_active_area(body.area_id)
     payload: dict[str, object] = {"ok": result.ok, "message": result.message}
     if result.ok:
-        payload["snapshot"] = normalize_state_snapshot(session.snapshot(include_private=True))
+        payload["snapshot"] = studio_snapshot(session, include_private=True)
     return payload
 
 
@@ -102,5 +101,5 @@ def post_event(body: EventRequest) -> dict[str, object]:
     result = session.emit_area_event(body.text, agent_ids=body.agent_ids)
     payload: dict[str, object] = {"ok": result.ok, "message": result.message}
     if result.ok:
-        payload["snapshot"] = normalize_state_snapshot(session.snapshot(include_private=True))
+        payload["snapshot"] = studio_snapshot(session, include_private=True)
     return payload

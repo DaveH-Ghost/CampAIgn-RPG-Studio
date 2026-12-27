@@ -17,7 +17,7 @@ from campaign_rpg_engine import (
 )
 from campaign_rpg_engine.world_edit_api import find_object_in_session
 
-from backend.snapshot_compat import normalize_state_snapshot
+from backend.snapshot_compat import studio_snapshot
 
 _STUDIO_DIR = Path(__file__).resolve().parent.parent
 ENTITY_TEMPLATES_DIR = _STUDIO_DIR / "entity_templates"
@@ -312,7 +312,7 @@ def spawn_entity_from_template_data(
             if result.agent
             else ""
         ),
-        "snapshot": normalize_state_snapshot(session.snapshot(include_private=True)),
+        "snapshot": studio_snapshot(session, include_private=True),
     }
 
 

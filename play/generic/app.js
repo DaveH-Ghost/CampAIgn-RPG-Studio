@@ -392,10 +392,22 @@ function createTokenMarker(entity, kind, isActive) {
   return token;
 }
 
+/** Plugin status words (dead, downed, rooted…) → CSS classes and tooltip. */
+function applyTokenStatus(marker, entity) {
+  const status = Array.isArray(entity.status) ? entity.status : [];
+  if (!status.length) return marker;
+  for (const word of status) marker.classList.add(`status-${String(word).replace(/[^a-z0-9-]/gi, "")}`);
+  marker.title = `${marker.title} — ${status.join(", ")}`;
+  return marker;
+}
+
 function createEntityMarker(entity, kind, isActive) {
-  return hasAppearance(entity)
-    ? createTokenMarker(entity, kind, isActive)
-    : createNameChip(entity, kind, isActive);
+  return applyTokenStatus(
+    hasAppearance(entity)
+      ? createTokenMarker(entity, kind, isActive)
+      : createNameChip(entity, kind, isActive),
+    entity,
+  );
 }
 
 function createFootprintMarker(entity, kind, grid, isActive = false) {

@@ -25,7 +25,7 @@ from backend.schemas import (
     VisionUnitsRequest,
 )
 from backend.session_store import get_session_store
-from backend.snapshot_compat import normalize_state_snapshot
+from backend.snapshot_compat import studio_snapshot
 from backend.turn_verbs_api import get_turn_verbs_catalog
 from backend.vision_units_api import put_vision_units as api_put_vision_units
 
@@ -78,7 +78,7 @@ def post_command(body: CommandRequest) -> dict[str, object]:
     payload: dict[str, object] = {"ok": result.ok, "message": strip_cli_hints(result.message)}
     if result.ok:
         store.clear_undo()
-        payload["snapshot"] = normalize_state_snapshot(session.snapshot(include_private=True))
+        payload["snapshot"] = studio_snapshot(session, include_private=True)
         payload["can_undo"] = False
         payload["undo_remaining"] = 0
     return payload

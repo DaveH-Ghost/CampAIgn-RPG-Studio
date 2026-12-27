@@ -41,6 +41,8 @@ class PluginManifest:
     turn_overrides: list[Callable[..., Any]] = field(default_factory=list)
     # fn(session, agent) -> None, after the agent's turn succeeded
     after_turn_hooks: list[Callable[..., Any]] = field(default_factory=list)
+    # fn(session, agent) -> list[str]: map status words (dead, downed, rooted)
+    token_statuses: list[Callable[..., Any]] = field(default_factory=list)
     # (export(session, agent) -> dict | None, apply(session, agent, data) -> str | None)
     agent_template_data: list[tuple[Callable[..., Any], Callable[..., Any]]] = field(
         default_factory=list
@@ -209,6 +211,14 @@ class PluginContext:
     def register_after_turn(self, fn: Callable[..., Any]) -> None:
         """Run *fn(session, agent)* after that agent's turn succeeded (countdowns)."""
         self._manifest.after_turn_hooks.append(fn)
+
+    def register_token_status(self, fn: Callable[..., Any]) -> None:
+        """
+        Add status words to a character's map token: *fn(session, agent)* returns
+        a list such as ``["downed"]``. Shown to the GM and to players (styling and
+        tooltip), never sent to the AI.
+        """
+        self._manifest.token_statuses.append(fn)
 
     def register_agent_template_data(
         self,

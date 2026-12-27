@@ -15,7 +15,7 @@ from backend.plugin_registry import (
     run_panel_action,
     sync_enabled_plugins_for_session,
 )
-from backend.snapshot_compat import normalize_state_snapshot
+from backend.snapshot_compat import studio_snapshot
 
 
 def on_session_imported(session) -> None:
@@ -30,7 +30,7 @@ def get_plugins_catalog(session) -> dict[str, object]:
 
 
 def _snapshot(session) -> dict[str, object]:
-    return normalize_state_snapshot(session.snapshot(include_private=True))
+    return studio_snapshot(session, include_private=True)
 
 
 def post_enable_plugin(session, plugin_id: str) -> dict[str, object]:

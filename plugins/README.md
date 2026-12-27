@@ -50,6 +50,8 @@ Turn hooks (only while the plugin is enabled):
 - `register_turn_override(fn)` — `fn(session, agent)` returns `(turn, note)` to play that turn instead, without asking the AI (e.g. stunned), or `(None, None)`.
 - `register_after_turn(fn)` — `fn(session, agent)` after that agent's turn (e.g. count down conditions).
 
+`register_token_status(fn)` — `fn(session, agent)` returns status words such as `["downed"]`. They arrive as `status` on each agent in `/api/state` and the player view; both maps add a `status-<word>` class to the token and list the words in its tooltip (the RPG plugin uses `dead`, `downed`, `rooted`, `stunned`). Never sent to the AI.
+
 `register_agent_template_data(export, apply)` — `export(session, agent)` returns a dict saved in `template["plugin_data"][plugin_id]`; `apply(session, new_agent, data)` restores it when the template is loaded (the RPG plugin carries inventory and equipped slots this way).
 
 ## How plugin text reaches the AI
@@ -71,6 +73,7 @@ Lorebooks need no setup either: loaded lorebooks are always in the prompt (alway
 | `register_player_turn_assist` | Verb/target rows for Studio player-turn panel (when enabled) |
 | `register_entity_form_section` | Create/edit modal Plugins fields → `private_data` merge, optional `after_save` |
 | `register_turn_filter` / `register_turn_override` / `register_after_turn` | Adjust, replace, or follow up a turn |
+| `register_token_status` | Status words on map tokens (GM and players) |
 | `register_agent_template_data` | Plugin data inside saved agent templates |
 | `on` | Session event listener (active when enabled) |
 | `set_panel` / `register_panel_action` | Plugins tab UI |

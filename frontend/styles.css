@@ -2916,3 +2916,30 @@ textarea.player-turn-control {
   border-radius: 4px;
   background: #fff;
 }
+
+/* Plugin token status (RPG: downed, dead) — shown to GM and players. */
+.token.status-downed,
+.chip.status-downed {
+  opacity: 0.6;
+  outline: 2px dashed #c98a2b;
+  outline-offset: -2px;
+}
+.token.status-downed .token-img {
+  transform: rotate(90deg);
+}
+.token.status-dead,
+.chip.status-dead {
+  position: relative;
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+.token.status-dead::after,
+.chip.status-dead::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  background:
+    linear-gradient(45deg, transparent 45%, #b3261e 45%, #b3261e 55%, transparent 55%),
+    linear-gradient(-45deg, transparent 45%, #b3261e 45%, #b3261e 55%, transparent 55%);
+  pointer-events: none;
+}

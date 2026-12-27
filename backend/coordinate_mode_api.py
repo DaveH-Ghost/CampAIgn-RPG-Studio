@@ -5,7 +5,7 @@ from __future__ import annotations
 from campaign_rpg_engine import Session
 from campaign_rpg_engine.coordinate_mode import COORDINATE_MODE_RELATIVE
 
-from backend.snapshot_compat import normalize_state_snapshot
+from backend.snapshot_compat import studio_snapshot
 
 
 def put_coordinate_mode(session: Session, *, mode: str) -> dict[str, object]:
@@ -24,5 +24,5 @@ def put_coordinate_mode(session: Session, *, mode: str) -> dict[str, object]:
         "coordinate_mode": session.coordinate_mode,
         "vision_units": session.vision_units,
         "vision_units_per_tile": session.vision_units_per_tile,
-        "snapshot": normalize_state_snapshot(session.snapshot(include_private=True)),
+        "snapshot": studio_snapshot(session, include_private=True),
     }

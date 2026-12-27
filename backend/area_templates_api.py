@@ -14,7 +14,7 @@ from campaign_rpg_engine import (
     validate_area_template,
 )
 
-from backend.snapshot_compat import normalize_state_snapshot
+from backend.snapshot_compat import studio_snapshot
 
 _STUDIO_DIR = Path(__file__).resolve().parent.parent
 AREA_TEMPLATES_DIR = _STUDIO_DIR / "area_templates"
@@ -226,7 +226,7 @@ def spawn_area_from_template_data(
         "ok": True,
         "message": result.message,
         "area_id": result.area_id,
-        "snapshot": normalize_state_snapshot(session.snapshot(include_private=True)),
+        "snapshot": studio_snapshot(session, include_private=True),
     }
 
 

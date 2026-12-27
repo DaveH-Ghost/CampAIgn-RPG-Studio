@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from campaign_rpg_engine import DecorationMutationResult, Session
 
-from backend.snapshot_compat import normalize_state_snapshot
+from backend.snapshot_compat import studio_snapshot
 
 
 def decoration_mutation_response(
@@ -12,7 +12,7 @@ def decoration_mutation_response(
 ) -> dict[str, object]:
     payload: dict[str, object] = {"ok": result.ok, "message": result.message}
     if result.ok:
-        payload["snapshot"] = normalize_state_snapshot(session.snapshot(include_private=True))
+        payload["snapshot"] = studio_snapshot(session, include_private=True)
         if result.decoration is not None:
             from campaign_rpg_engine.snapshot import serialize_decoration
 

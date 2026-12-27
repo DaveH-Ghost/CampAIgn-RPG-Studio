@@ -12,7 +12,7 @@ from campaign_rpg_engine.turn_record import TurnRecord
 
 from backend.initiative import player_initiative_fields
 from backend.plugin_registry import merged_player_turn_assist
-from backend.snapshot_compat import normalize_state_snapshot
+from backend.snapshot_compat import studio_snapshot
 
 _SOCIAL_RANGE = 1
 _PUBLIC_AGENT_KEYS = (
@@ -22,6 +22,7 @@ _PUBLIC_AGENT_KEYS = (
     "appearance",
     "area_id",
     "is_player",
+    "status",
 )
 _PUBLIC_OBJECT_KEYS = (
     "id",
@@ -136,7 +137,7 @@ def build_player_view(session: Session, agent_id: str) -> dict[str, Any]:
     prev_active = session.active_agent_id
     try:
         session.active_agent_id = agent.id
-        full = normalize_state_snapshot(session.snapshot(include_private=False))
+        full = studio_snapshot(session, include_private=False)
         passive = build_passive_vision(agent, area)
         assist = _assist_for_agent(session, agent.id)
     finally:

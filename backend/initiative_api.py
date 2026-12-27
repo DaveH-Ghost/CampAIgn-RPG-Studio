@@ -11,11 +11,11 @@ from backend.initiative import (
     put_initiative,
     set_order,
 )
-from backend.snapshot_compat import normalize_state_snapshot
+from backend.snapshot_compat import studio_snapshot
 
 
 def _response(session: Session) -> dict[str, object]:
-    snap = normalize_state_snapshot(session.snapshot(include_private=True))
+    snap = studio_snapshot(session, include_private=True)
     attach_initiative_to_snapshot(snap, session)
     return {
         "ok": True,

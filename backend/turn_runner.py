@@ -27,7 +27,7 @@ from backend.initiative import (
     sync_active_agent,
 )
 from backend.session_store import get_session_store
-from backend.snapshot_compat import normalize_state_snapshot
+from backend.snapshot_compat import studio_snapshot
 
 ERROR_CODE_CONCURRENCY_LIMIT = "concurrency_limit_exceeded"
 
@@ -121,7 +121,7 @@ def _run_override_turn(session: Session, agent, agent_id, turn, note) -> dict[st
     return {
         "ok": True,
         "message": str(note or result.message),
-        "snapshot": normalize_state_snapshot(session.snapshot(include_private=True)),
+        "snapshot": studio_snapshot(session, include_private=True),
         "steps": _serialize_steps(result.record),
         "turn_overridden": True,
         **_undo_fields(),
@@ -209,7 +209,7 @@ def run_manual_turn(
     return {
         "ok": True,
         "message": _with_notes(result.message, filter_notes),
-        "snapshot": normalize_state_snapshot(session.snapshot(include_private=True)),
+        "snapshot": studio_snapshot(session, include_private=True),
         "steps": _serialize_steps(result.record),
         "manual_turn": True,
         **_undo_fields(),
@@ -333,7 +333,7 @@ def _run_llm_turn(
         return {
             "ok": True,
             "message": _with_notes(result.message, filter_notes),
-            "snapshot": normalize_state_snapshot(session.snapshot(include_private=True)),
+            "snapshot": studio_snapshot(session, include_private=True),
             "steps": _serialize_steps(result.record),
             "prompt": prompt,
             "prompt_tokens": response.prompt_tokens,

@@ -17,7 +17,7 @@ from typing import Any
 
 from campaign_rpg_engine import Area, Session, load_profile
 
-from backend.snapshot_compat import normalize_state_snapshot
+from backend.snapshot_compat import studio_snapshot
 
 _store: SessionStore | None = None
 
@@ -137,7 +137,7 @@ class SessionStore:
         return {
             "ok": True,
             "message": f"Undid last turn (restored to session turn {turn}).",
-            "snapshot": normalize_state_snapshot(self._session.snapshot(include_private=True)),
+            "snapshot": studio_snapshot(self._session, include_private=True),
             "can_undo": self.can_undo,
             "undo_remaining": self.undo_remaining,
         }
