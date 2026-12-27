@@ -33,10 +33,13 @@ Nothing yet.
 ### Easier for new game masters
 
 - **Game stats (plugins)** group on Create/Edit agent: six ability scores, a plain skills line (`stealth 3, persuasion 1`) and Max/Current HP. No more editing `private_data` JSON to make a DEX 14 goblin.
-- **Starter weapons and armor** (`entity_templates/rpg-*.json`): Dagger, Club, Shortsword, Spear, Longsword, Greataxe, Shortbow, Light crossbow, Leather armor, Chain shirt, Chain mail. Add one from Inventory, click Equip, fight.
+- **Starter weapons and armor** (`entity_templates/rpg-*.json`): Dagger, Club, Shortsword, Spear, Longsword, Greataxe, Shortbow, Light crossbow, Leather armor, Chain shirt, Chain mail, plus a Rope (tie up).
+- **Gear** in the agent dialog's Game stats: pick a Weapon and Armor; saving gives and equips them. No trip to the Plugins tab to arm a goblin.
+- **Copies of a character keep their gear**: saved agent templates carry inventory and what is equipped, each copy gets its own items, and copies are numbered (Goblin 2, Goblin 3).
 - **Start combat** rolls initiative for the whole area when turn order is off.
 - **AI setup banner** under the header while no key is configured, with a Set up AI button; the Settings "no key" line says where to get one.
-- User manual chapter **Prepare your campaign**: build several maps in one session, save rooms and characters as templates, bring a prepared map in mid-game, and when to use Load session versus Load….
+- User manual chapter **Prepare your campaign**: build several maps in one session, save rooms and characters as templates, bring a prepared map in mid-game, when to use Load session versus Load…, and a step-by-step walkthrough that builds a goblin cave with three armed goblins and a captive to rescue.
+- Found while building that cave, and fixed: the header Area/Active dropdowns kept showing the old choice after creating an area; the map did not re-center on a new area; Descriptions were folded away in create dialogs; toasts showed text-console tips ("Use 'objects' or 'list'…", "memory=recent_turns"); the starting Explorer did not block movement, so a goblin could walk onto (and hide) them; the turn log said "Session 3" and doubled "[emote]".
 - Plain-language help: hints under agent/object dialog fields, header tooltips, RPG panel text without JSON or handler jargon, handler dropdown descriptions with examples, and clearer interact/trigger choices.
 
 ### LLM settings
@@ -67,7 +70,14 @@ Nothing yet.
 - A dropped item can always be picked up again (items granted from a template or the GM panel had no `pick_up` action once dropped).
 - The inventory prompt's give example uses `agent_* obj_*` placeholders instead of made-up ids.
 - Prompt rules say what to do instead of what not to do: "The game master starts combat; attack verbs work from then on. Until then you can move, talk, emote, use objects, and equip or unequip gear." (was "Do not use attack verbs until combat starts"; saying who starts combat stopped hostile characters trying attacks before it began: 2 attempts in 32 turns before, 0 after) and "Give and show always use "action": "verb" (interact is for objects in the room)." (was "Do not use action interact for give/show"). Checked live: no attacks before combat, no failed turns.
+- **Conditions: Rooted and Stunned**, each for a number of the character's own turns (0 = until removed). Rooted characters cannot move or walk into range; stunned ones lose the turn without an AI call. Set them in the agent dialog, with a weapon's "On hit: root / stun", with the `apply_condition` handler on traps, or with a carried item's `apply_condition_to_target` action (rope → tie_up). Anyone next to a tied-up character can `untie` them (never themselves); everyone in the area is told who is tied up or stunned. Checked live: a tied-up captive stayed put and begged for help, the hero untied her, and a goblin raised the alarm.
 - Played live with DeepSeek V4.1 Flash on OpenRouter: a 14-turn standoff (the goblin surrendered and dropped his sword) and a 10-turn fight (hits, misses, HP and AC math correct; the downed goblin left initiative and combat ended), with no failed turns.
+
+### Plugin API
+
+- `ctx.register_turn_filter(fn)`: adjust a turn just before it runs; `ctx.register_turn_override(fn)`: replace a whole turn before the AI is asked; `ctx.register_after_turn(fn)`: run after a character's turn.
+- `ctx.register_agent_template_data(export, apply)`: carry plugin data (such as inventory) inside saved agent templates.
+- `register_entity_form_section(..., after_save=fn)` + `POST /api/entity-form-sections/after-save`: dialog sections can act after the entity is saved (for example giving items).
 
 ### Fixes
 
