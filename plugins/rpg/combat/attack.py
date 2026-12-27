@@ -89,6 +89,8 @@ def can_be_attacked(session, target) -> str | None:
     """Return an error if *target* is not a valid combat attack target."""
     if target is None:
         return "No target."
+    if sheet.is_dead(target):
+        return f"{target.name} is dead."
     block = sheet.get_hp_block(target)
     hp = block.get("hp")
     if hp is not None and int(hp) <= 0:
@@ -353,7 +355,8 @@ def _apply_damage_and_maybe_down(
     attacker,
     target,
     damage_total: int,
-) -> tuple[int, bool]:
+) -> tuple[int, bool, bool]:
+    """Apply damage. Returns (new_hp, out_of_fight, killed); Frail targets die at 0."""
     sheet.ensure_default_hp(session, target)
     block = sheet.get_hp_block(target)
     hp = int(block.get("hp") or 0)
@@ -361,22 +364,25 @@ def _apply_damage_and_maybe_down(
     new_hp = max(0, hp - damage_total)
     sheet.write_hp(session, target, hp=new_hp, max_hp=max_hp)
     if new_hp > 0:
-        return new_hp, False
+        return new_hp, False, False
 
     from backend.initiative import remove_agent
 
     already_down = hp <= 0
+    killed = sheet.has_trait(target, "frail")
+    if killed:
+        sheet.write_dead(session, target, True)
     remove_agent(session, target.id)
     # Defer [Downed] area events until after the turn increments session_turn.
     # Emitting mid-verb uses the previous turn number and sorts before the attack.
     if not already_down:
-        _deferred_downed_events.append(
-            (
-                id(session),
-                (f"[Downed] {target.name} is downed by {attacker.name} and leaves the fight."),
-            )
+        text = (
+            f"[Death] {target.name} is killed by {attacker.name}."
+            if killed
+            else f"[Downed] {target.name} is downed by {attacker.name} and leaves the fight."
         )
-    return new_hp, True
+        _deferred_downed_events.append((id(session), text))
+    return new_hp, True, killed
 
 
 def flush_deferred_downed_events(session) -> None:
@@ -518,7 +524,7 @@ def resolve_attack(
     dmg = dice.roll_damage(str(profile.get("damage") or "1d4"), rng=rng)
     if isinstance(dmg, str):
         return dmg
-    new_hp, downed = _apply_damage_and_maybe_down(session, agent, target, int(dmg["total"]))
+    new_hp, downed, killed = _apply_damage_and_maybe_down(session, agent, target, int(dmg["total"]))
     effect_note = ""
     conditions = sys.modules.get("studio_plugin_rpg.conditions")
     if combat_action is not None and handlers is not None and conditions is not None and not downed:
@@ -546,10 +552,16 @@ def resolve_attack(
                 damage_total=int(dmg["total"]),
                 target_hp=new_hp,
                 downed=downed,
+                killed=killed,
             ),
             effect_note,
         )
-    down_note = f" {target.name} is downed!" if downed else f" ({target.name} HP {new_hp})."
+    if killed:
+        down_note = f" {target.name} dies!"
+    elif downed:
+        down_note = f" {target.name} is downed!"
+    else:
+        down_note = f" ({target.name} HP {new_hp})."
     return ActionOutcome(
         result=(
             f"You hit {target.name} with {action_name} ({roll_detail}); "
@@ -557,6 +569,22 @@ def resolve_attack(
         ),
         passive_result=(
             f"{agent.name} hits {target.name} with {weapon_name} "
-            f"for {dmg['total']} damage." + (" They fall!" if downed else "")
+            f"for {dmg['total']} damage."
+            + (" They die!" if killed else " They fall!" if downed else "")
         ),
     )
+
+
+def out_of_action_turn_override(session, agent):
+    """Dead and downed characters lose their turn (no LLM call)."""
+    if not state.plugin_enabled(session):
+        return None, None
+    from campaign_rpg_engine import AgentCompoundTurn
+
+    if sheet.is_dead(agent):
+        turn = AgentCompoundTurn(reasoning="Dead; no turn.", action="none")
+        return turn, f"{agent.name} is dead."
+    if sheet.is_downed(agent):
+        turn = AgentCompoundTurn(reasoning="Downed; this turn is lost.", action="none")
+        return turn, f"{agent.name} is downed and cannot act."
+    return None, None

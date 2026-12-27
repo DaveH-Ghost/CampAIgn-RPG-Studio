@@ -318,6 +318,15 @@ def _player_turn_assist(session):
     return rows
 
 
+def _token_status(session, agent) -> list[str]:
+    del session
+    if sheet.is_dead(agent):
+        return ["dead"]
+    if sheet.is_downed(agent):
+        return ["downed"]
+    return []
+
+
 def register(ctx):
     attack.ensure_attack_verb(ctx, sheet.UNARMED_ACTION)
 
@@ -370,6 +379,8 @@ def register(ctx):
         description="HP, AC, equipment, and combat attack actions",
     )
     ctx.register_player_turn_assist(_player_turn_assist)
+    ctx.register_turn_override(attack.out_of_action_turn_override)
+    ctx.register_token_status(_token_status)
     ctx.register_panel_action("start_combat", _start_combat_action)
     ctx.register_panel_action("end_combat", _end_combat_action)
     ctx.register_panel_action("set_max_hp", _set_max_hp_action)

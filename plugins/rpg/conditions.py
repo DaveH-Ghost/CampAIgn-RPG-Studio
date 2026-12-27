@@ -791,6 +791,7 @@ def register(ctx) -> None:
     ctx.register_turn_override(stunned_turn_override)
     ctx.register_turn_filter(rooted_turn_filter)
     ctx.register_after_turn(tick_after_turn)
+    ctx.register_token_status(lambda session, agent: status_tags(agent))
 
     def on_session_loaded(session, **payload):
         del payload

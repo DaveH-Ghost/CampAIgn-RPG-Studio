@@ -893,3 +893,95 @@ def test_deleted_agent_gear_does_not_pass_to_a_new_agent_with_the_same_id(client
     assert reborn.ok, reborn.message
     assert reborn.agent.id == "agent_new_01"
     assert "agent_new_01" not in session.extensions["inventory"]["by_agent"]
+
+
+def _no_llm(monkeypatch):
+    import backend.turn_runner as runner
+
+    def boom(prompt):
+        raise AssertionError("LLM must not be called for a downed or dead agent")
+
+    monkeypatch.setattr(runner, "get_compound_turn", boom)
+
+
+def test_downed_and_dead_agents_skip_their_turn(client, monkeypatch):
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    _no_llm(monkeypatch)
+    put_initiative(session, enabled=False, order=[], index=0)
+    session.set_entity_private_data(foe.id, json.dumps({"combat_plugin": {"hp": 0, "max_hp": 10}}))
+    body = client.post("/api/turn", json={"agent_id": foe.id}).json()
+    assert body["ok"] is True, body
+    assert body["message"] == "Foe is downed and cannot act."
+
+    session.set_entity_private_data(
+        foe.id, json.dumps({"combat_plugin": {"hp": 0, "max_hp": 10, "dead": True}})
+    )
+    body = client.post("/api/turn", json={"agent_id": foe.id}).json()
+    assert body["message"] == "Foe is dead."
+
+    # A player who is downed cannot act from the Manual turn / join client either.
+    session.set_entity_private_data(
+        fighter.id, json.dumps({"combat_plugin": {"hp": 0, "max_hp": 10}})
+    )
+    body = client.post(
+        "/api/turn/manual",
+        json={"compound_turn": {"reasoning": "Get up.", "move": "3,3"}},
+    ).json()
+    assert body["message"] == "Fighter is downed and cannot act."
+    assert session.get_agent(fighter.id).position == (0, 0)
+
+
+def test_frail_dies_at_zero_hp_and_status_reaches_both_maps(client, monkeypatch):
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    assert client.post(
+        "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": {}}
+    ).json()["ok"]
+    session.set_entity_private_data(
+        foe.id, json.dumps({"combat_plugin": {"hp": 1, "max_hp": 4, "traits": ["frail"]}})
+    )
+    import studio_plugin_rpg.combat.dice as combat_dice
+
+    monkeypatch.setattr(combat_dice, "roll_d20", lambda rng=None: 20)
+    hit = client.post(
+        "/api/turn/manual",
+        json={
+            "compound_turn": {
+                "reasoning": "Smash.",
+                "action": "verb",
+                "verb": "unarmed",
+                "target": foe.id,
+            }
+        },
+    ).json()
+    assert hit["ok"] is True, hit
+    assert "Foe dies!" in hit["message"]
+    block = json.loads(session.get_agent(foe.id).private_data)["combat_plugin"]
+    assert block["dead"] is True and block["hp"] == 0
+    texts = [e.text for e in session.areas[session.active_area_id].recent_events]
+    assert any(t.startswith("[Death] Foe is killed by Fighter") for t in texts), texts
+
+    state = client.get("/api/state").json()
+    row = next(a for a in state["agents"] if a["id"] == foe.id)
+    assert row["status"] == ["dead"]
+    seat = client.post("/api/seats", json={"agent_id": fighter.id}).json()
+    view = client.get(
+        "/api/player/view", headers={"Authorization": f"Bearer {seat['token']}"}
+    ).json()
+    row = next(a for a in view["agents"] if a["id"] == foe.id)
+    assert row["status"] == ["dead"]
+    assert "private_data" not in row
+
+
+def test_traits_and_dead_form_fields_round_trip():
+    from studio_plugin_rpg.combat import form_section
+
+    block = form_section.apply_hit_points_values(
+        {"hp": 3, "max_hp": 7}, {"max_hp": "7", "hp": "0", "traits": "Frail, ", "dead": True}
+    )
+    assert block == {"hp": 0, "max_hp": 7, "traits": ["frail"], "dead": True}
+    block = form_section.apply_hit_points_values(
+        block, {"max_hp": "7", "hp": "7", "traits": "", "dead": False}
+    )
+    assert block == {"hp": 7, "max_hp": 7}

@@ -142,6 +142,7 @@ def format_attack_outcome(
     damage_total: int = 0,
     target_hp: int | None = None,
     downed: bool = False,
+    killed: bool = False,
 ) -> ActionOutcome:
     """Build ActionOutcome from action templates + combat roll vars."""
     params = dict(getattr(action, "handler_params", None) or {})
@@ -178,7 +179,9 @@ def format_attack_outcome(
             f"{actor_name} hits {target_name} with {weapon_name}"
             + (f" for {damage_total} damage." if damage_total else "."),
         )
-        if downed and "down" not in result.lower():
+        if killed and "die" not in result.lower() and "kill" not in result.lower():
+            result = result.rstrip(".") + f" {target_name} dies!"
+        elif downed and not killed and "down" not in result.lower():
             result = result.rstrip(".") + f" {target_name} is downed!"
         return ActionOutcome(result=result, passive_result=passive)
 

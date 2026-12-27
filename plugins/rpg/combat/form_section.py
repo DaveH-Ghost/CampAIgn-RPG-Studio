@@ -236,11 +236,14 @@ def build_hit_points_section(session, entity) -> dict[str, Any]:
     block = sheet.get_hp_block(entity) if entity is not None else {}
     max_hp = block.get("max_hp")
     hp = block.get("hp")
+    traits = sheet.get_traits(entity) if entity is not None else []
+    dead = sheet.is_dead(entity) if entity is not None else False
     return {
         "title": "Hit points",
         "hint": (
             f"Blank max HP means {state.DEFAULT_HP} when combat starts. "
-            "Armor class comes from equipped armor (or 10 + DEX bonus)."
+            "Armor class comes from equipped armor (or 10 + DEX bonus). "
+            "At 0 HP a character is downed: it skips its turns and cannot be attacked."
         ),
         "fields": [
             {
@@ -261,6 +264,20 @@ def build_hit_points_section(session, entity) -> dict[str, Any]:
                 "placeholder": "same as max",
                 "half": True,
             },
+            {
+                "name": "traits",
+                "label": "Traits",
+                "type": "text",
+                "value": ", ".join(traits),
+                "placeholder": "e.g. frail",
+                "hint": "Frail: dies at 0 HP instead of being downed (minions, skeletons).",
+            },
+            {
+                "name": "dead",
+                "label": "Dead (never takes a turn; untick to bring back)",
+                "type": "checkbox",
+                "value": dead,
+            },
         ],
     }
 
@@ -272,6 +289,29 @@ def apply_hit_points_values(
     max_hp = _int_or_none(values.get("max_hp"))
     hp = _int_or_none(values.get("hp"))
     block = dict(existing) if isinstance(existing, dict) else {}
+    if "traits" in values:
+        traits = sheet.parse_tags(values.get("traits"))
+        if traits:
+            block["traits"] = traits
+        else:
+            block.pop("traits", None)
+    if "dead" in values:
+        raw_dead = values.get("dead")
+        dead = (
+            raw_dead
+            if isinstance(raw_dead, bool)
+            else str(raw_dead or "").strip().lower()
+            in (
+                "1",
+                "true",
+                "yes",
+                "on",
+            )
+        )
+        if dead:
+            block["dead"] = True
+        else:
+            block.pop("dead", None)
     if max_hp is None and hp is None:
         block.pop("max_hp", None)
         block.pop("hp", None)
