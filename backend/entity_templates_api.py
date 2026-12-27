@@ -167,6 +167,27 @@ def _export_plugin_agent_data(session: Session, agent) -> dict[str, Any]:
     return out
 
 
+def _number_duplicate_agent_name(session: Session, agent) -> str | None:
+    """Give a loaded copy a number ("Goblin 2") when that name is already taken."""
+    base = (agent.name or "").strip()
+    if not base:
+        return None
+    taken = {
+        a.name.strip().lower()
+        for area in session.areas.values()
+        for a in area.agents
+        if a.id != agent.id
+    }
+    if base.lower() not in taken:
+        return None
+    number = 2
+    while f"{base} {number}".lower() in taken:
+        number += 1
+    new_name = f"{base} {number}"
+    result = session.edit_agent(agent.id, name=new_name)
+    return new_name if result.ok else None
+
+
 def _apply_plugin_agent_data(session: Session, agent, plugin_data: Any) -> list[str]:
     """Restore plugin data from a template onto a freshly spawned agent."""
     if not isinstance(plugin_data, dict) or not plugin_data:
@@ -270,8 +291,13 @@ def spawn_entity_from_template_data(
 
     if not result.ok:
         return {"ok": False, "message": result.message}
-    message = result.message
+    from backend.messages import strip_cli_hints
+
+    message = strip_cli_hints(result.message)
     if kind == "agent" and result.agent is not None:
+        renamed = _number_duplicate_agent_name(session, result.agent)
+        if renamed:
+            message = f"{message} Named it {renamed} so it is easy to tell apart."
         notes = _apply_plugin_agent_data(session, result.agent, template.get("plugin_data"))
         if notes:
             message = " ".join([message, *notes])

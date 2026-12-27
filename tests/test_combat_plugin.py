@@ -768,3 +768,21 @@ def test_starter_rope_template_is_valid():
     template = json.loads(path.read_text(encoding="utf-8"))
     assert validate_template(template) is None
     assert template["actions_detail"]["tie_up"]["handler_id"] == "apply_condition_to_target"
+
+
+def test_loaded_copies_get_numbered_names(client, tmp_path, monkeypatch):
+    import backend.entity_templates_api as eta
+
+    goblin = create_agent(name="Goblin", position=(1, 1), personality=".")
+    monkeypatch.setattr(eta, "_template_path", lambda name: tmp_path / name)
+    monkeypatch.setattr(eta, "_ensure_templates_dir", lambda: tmp_path)
+    session = get_session()
+    assert eta.save_entity_from_world(
+        session, kind="agent", entity_id=goblin.id, filename="goblin.json"
+    )["ok"]
+    names = []
+    for pos in ((3, 1), (3, 3)):
+        spawned = eta.spawn_entity_template(session, "goblin", position=pos)
+        assert "memory=" not in spawned["message"] and "'list'" not in spawned["message"]
+        names.append(session.get_agent(spawned["entity_id"]).name)
+    assert names == ["Goblin 2", "Goblin 3"]
