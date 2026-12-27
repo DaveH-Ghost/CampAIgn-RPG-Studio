@@ -26,6 +26,16 @@ ADJUST_PARAM_FIELDS = [
         "required": True,
         "default": "-1",
     },
+    {
+        "name": "fail_if_short",
+        "label": "If they don't have enough",
+        "type": "select",
+        "default": "no",
+        "options": [
+            {"value": "no", "label": "Spend what they have (stops at 0)"},
+            {"value": "yes", "label": "Refuse the action, spend nothing"},
+        ],
+    },
 ]
 
 REQUIRE_PARAM_FIELDS = [
@@ -90,6 +100,11 @@ def resource_adjust(session, area, agent, obj, action) -> str | None:
         return err
     name = str(params["resource"]).strip()
     amount = int(params["amount"])
+    if amount < 0 and str(params.get("fail_if_short") or "").strip().lower() == "yes":
+        data = sheet.get_resources(agent)
+        resource = (data.get("resources") or {}).get(name)
+        if resource is not None and int(resource["current"]) < -amount:
+            return f"Not enough {name} ({resource['current']}/{resource['max']}; need {-amount})."
     change, write_err = sheet.adjust_resource(session, agent, name, amount)
     if write_err:
         return write_err
