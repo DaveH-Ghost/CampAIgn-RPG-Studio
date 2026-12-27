@@ -189,6 +189,9 @@ def _leave_fight_if_done(session, team: str) -> None:
     )
     if not still_hostile:
         session.emit_area_event("[Combat] Nobody is left to fight; the battle is over.")
+        # Really over: the turn order goes away, so the side that gave up can talk,
+        # hand over keys and walk off again (otherwise they'd never get a turn).
+        attack.end_combat(session)
 
 
 # --- AI leaders -----------------------------------------------------------------

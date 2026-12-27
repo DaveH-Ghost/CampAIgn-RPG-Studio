@@ -1311,7 +1311,7 @@ def _surrender_setup(client, monkeypatch):
 
 def test_surrender_player_leader_accepts_and_team_leaves_fight(client, monkeypatch):
     session, fighter, foe, gob2 = _surrender_setup(client, monkeypatch)
-    from studio_plugin_rpg.combat import prompt, surrender, teams
+    from studio_plugin_rpg.combat import prompt, surrender
 
     assert "Surrender (you lead your team)" in prompt.format_combat_prompt(session, foe)
     assert "Surrender (you lead" not in prompt.format_combat_prompt(session, gob2)
@@ -1339,15 +1339,19 @@ def test_surrender_player_leader_accepts_and_team_leaves_fight(client, monkeypat
     assert ans["ok"], ans
     assert ans["view"]["questions"] == []
 
-    assert teams.at_peace(session, "goblins", "party")
+    assert any("accepts the surrender of the goblins" in e for e in _events(session))
     order = get_initiative_state(session)["order"]
     assert order == [fighter.id]  # the goblins left the turn order
     assert any("The goblins lay down their arms" in e for e in _events(session))
     assert any("Nobody is left to fight" in e for e in _events(session))
-    # Truce: the party cannot attack them any more.
+    # Nobody hostile is left, so the fight ends by itself: no more attacks, and
+    # the turn order is off so the goblins can act (hand over a key) again.
+    from backend.initiative import initiative_enabled
     from studio_plugin_rpg.combat import attack as combat_attack
 
-    assert "accepted a surrender" in combat_attack.truce_problem(session, fighter, foe)
+    assert any(e.startswith("[Combat End]") for e in _events(session))
+    assert initiative_enabled(session) is False
+    assert combat_attack.can_attack(session, fighter.id) == "You cannot attack outside of combat."
 
 
 def test_surrender_ai_leader_answers_out_of_turn(client, monkeypatch):
@@ -1379,7 +1383,7 @@ def test_surrender_ai_leader_answers_out_of_turn(client, monkeypatch):
 
 def test_surrender_only_leader_and_gm_can_answer_from_panel(client, monkeypatch):
     session, fighter, foe, gob2 = _surrender_setup(client, monkeypatch)
-    from studio_plugin_rpg.combat import surrender, teams
+    from studio_plugin_rpg.combat import surrender
 
     put_initiative(session, enabled=True, order=[gob2.id, foe.id, fighter.id], index=0)
     client.post("/api/active-agent", json={"name_or_id": gob2.id})
@@ -1397,7 +1401,7 @@ def test_surrender_only_leader_and_gm_can_answer_from_panel(client, monkeypatch)
         },
     ).json()
     assert body["ok"], body
-    assert teams.at_peace(session, "goblins", "party")
+    assert any("accepts the surrender of the goblins" in e for e in _events(session))
     assert surrender.pending(session) == []
 
 
