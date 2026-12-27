@@ -83,7 +83,10 @@ def build_abilities_section(session, entity) -> dict[str, Any]:
             "type": "text",
             "value": skills_to_text(skills),
             "placeholder": "stealth 3, persuasion 1",
-            "hint": "Each skill adds its number to rolls that use it.",
+            "hint": (
+                "Each skill adds its number to checks that use it, and to attacks "
+                "with weapons tagged the same (crude weapons 2 → weapons tagged crude)."
+            ),
         }
     )
     return {
