@@ -321,3 +321,34 @@ def test_everyone_in_area_sees_who_is_tied_up(client):
     text = combat_prompt.format_combat_prompt(get_session(), get_session().get_agent(far.id))
     assert f"Mira ({captive.id}) is tied up and stunned." in text
     assert '"verb": "untie"' not in text, "only someone next to her gets the untie hint"
+
+
+def test_join_client_offers_untie_on_the_captive(client):
+    """A human player can untie from the join client; the engine walks them over."""
+    hero = _player("Bran", (0, 0))
+    captive = _player("Mira", (4, 4))
+    magic = _player("Rook", (4, 0))
+    _set(captive, rooted={"turns": 0, "untie": True})
+    _set(magic, rooted={"turns": 0})  # magic root: nothing to untie
+    seat = client.post("/api/seats", json={"agent_id": hero.id}).json()
+    view = client.get(
+        "/api/player/view", headers={"Authorization": f"Bearer {seat['token']}"}
+    ).json()
+    rows = [
+        (row["id"], row["label"], row["verbs"])
+        for row in view["assist"]
+        if row["id"] in (captive.id, magic.id)
+    ]
+    assert rows == [(captive.id, "Untie Mira", ["untie"])]
+
+    # The rooted captive is offered nothing (she cannot walk over to anyone).
+    seat = client.post("/api/seats", json={"agent_id": captive.id}).json()
+    view = client.get(
+        "/api/player/view", headers={"Authorization": f"Bearer {seat['token']}"}
+    ).json()
+    assert not [row for row in view["assist"] if row.get("verbs") == ["untie"]]
+
+    body = _manual(client, hero, action="verb", verb="untie", target=captive.id)
+    assert body["ok"] is True, body
+    assert "You untie Mira" in body["message"]
+    assert _conds(captive) == {}

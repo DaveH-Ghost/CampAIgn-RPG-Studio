@@ -326,6 +326,29 @@ def condition_prompt_lines(session, agent) -> list[str]:
     return lines
 
 
+def player_turn_assist(session) -> list[dict[str, Any]]:
+    """Untie rows for the player menus: everyone tied up in the acting agent's area.
+
+    The untie verb walks the character over first, so distance does not
+    matter here; a rooted character gets nothing (they cannot walk over).
+    """
+    agent_id = getattr(session, "active_agent_id", None)
+    agent = session.get_agent(agent_id) if agent_id else None
+    if agent is None or is_rooted(agent):
+        return []
+    area = session.get_area_for_agent(agent)
+    if area is None:
+        return []
+    rows: list[dict[str, Any]] = []
+    for other in area.agents:
+        if other.id == agent.id:
+            continue
+        rooted = get_condition(other, ROOTED)
+        if rooted is not None and rooted.get("untie"):
+            rows.append({"id": other.id, "label": f"Untie {other.name}", "verbs": [UNTIE_VERB]})
+    return rows
+
+
 # --- agent form ---------------------------------------------------------------
 
 

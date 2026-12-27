@@ -112,6 +112,8 @@ def register(ctx):
         rows: list[dict[str, Any]] = []
         rows.extend(inventory._player_turn_assist(session) or [])
         rows.extend(combat._player_turn_assist(session) or [])
+        if inventory.state.plugin_enabled(session):
+            rows.extend(conditions.player_turn_assist(session) or [])
         return rows
 
     ctx.on("session_loaded", on_session_loaded)
