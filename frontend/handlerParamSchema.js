@@ -52,12 +52,26 @@ export function renderParamFields(host, fields, ctx) {
     onChange,
     attachTemplateHelp,
   } = ctx;
+  /** @type {HTMLElement[]} steps of an "addable" run (sequence), in order */
+  let addableRun = [];
+  const flushAddable = () => {
+    if (addableRun.length) renderAddStepButton(host, addableRun, ctx);
+    addableRun = [];
+  };
   for (const field of fields || []) {
     const type = field.type || "text";
     if (type === "handler_ref") {
-      renderHandlerRefField(host, field, ctx);
+      const wrap = renderHandlerRefField(host, field, ctx);
+      if (field.addable) {
+        const filled = String(params[namePrefix + field.name] || "none") !== "none";
+        wrap.dataset.filled = filled ? "1" : "";
+        addableRun.push(wrap);
+      } else {
+        flushAddable();
+      }
       continue;
     }
+    flushAddable();
     const wrap = document.createElement("label");
     wrap.className = "modal-field";
     const label = document.createElement("span");
@@ -171,6 +185,41 @@ export function renderParamFields(host, fields, ctx) {
     wrap.appendChild(input);
     host.appendChild(wrap);
   }
+  flushAddable();
+}
+
+/**
+ * Show step 1 and every filled step; hide the rest behind an "Add step" button.
+ * @param {HTMLElement} host
+ * @param {HTMLElement[]} steps
+ * @param {{ onChange?: () => void }} ctx
+ */
+function renderAddStepButton(host, steps, ctx) {
+  let lastFilled = 0;
+  steps.forEach((wrap, i) => {
+    if (wrap.dataset.filled) lastFilled = i;
+  });
+  steps.forEach((wrap, i) => {
+    wrap.hidden = i > lastFilled;
+  });
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "action-add-step";
+  button.textContent = "+ Add step";
+  const sync = () => {
+    button.hidden = !steps.some((wrap) => wrap.hidden);
+  };
+  button.addEventListener("click", () => {
+    const next = steps.find((wrap) => wrap.hidden);
+    if (next) {
+      next.hidden = false;
+      next.querySelector("select")?.focus();
+    }
+    sync();
+    if (ctx.onChange) ctx.onChange();
+  });
+  sync();
+  steps[steps.length - 1].after(button);
 }
 
 function renderHandlerRefField(host, field, ctx) {
@@ -252,6 +301,7 @@ function renderHandlerRefField(host, field, ctx) {
   });
   syncNested();
   host.appendChild(wrap);
+  return wrap;
 }
 
 /**

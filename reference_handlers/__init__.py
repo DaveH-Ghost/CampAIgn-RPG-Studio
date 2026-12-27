@@ -90,30 +90,17 @@ SET_ACTION_ENABLED_PARAM_FIELDS = [
 
 SEQUENCE_PARAM_FIELDS = [
     {
-        "name": "handler_1",
-        "label": "Handler 1",
+        "name": f"handler_{i}",
+        "label": f"Step {i}",
         "type": "handler_ref",
-        "required": True,
-        "param_prefix": "1_",
+        "required": i == 1,
+        "param_prefix": f"{i}_",
         "exclude_handlers": ["sequence"],
-        "summary_key": "1",
-    },
-    {
-        "name": "handler_2",
-        "label": "Handler 2",
-        "type": "handler_ref",
-        "param_prefix": "2_",
-        "exclude_handlers": ["sequence"],
-        "summary_key": "2",
-    },
-    {
-        "name": "handler_3",
-        "label": "Handler 3",
-        "type": "handler_ref",
-        "param_prefix": "3_",
-        "exclude_handlers": ["sequence"],
-        "summary_key": "3",
-    },
+        "summary_key": str(i),
+        # The form shows step 1 plus any filled steps, and an "Add step" button.
+        "addable": True,
+    }
+    for i in range(1, 21)
 ]
 
 SPAWN_FROM_TEMPLATE_PARAM_FIELDS = [

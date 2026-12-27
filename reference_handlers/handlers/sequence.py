@@ -19,7 +19,7 @@ def _iter_sequence_steps(params: dict[str, str]) -> list[tuple[str, dict[str, st
         key = f"handler_{i}"
         handler_id = (params.get(key) or "").strip()
         if not handler_id or handler_id == "none":
-            break
+            continue  # an emptied step in the middle is skipped, not the end
         nested = collect_prefixed_params(params, f"{i}_", skip_keys={key})
         steps.append((handler_id, nested))
     return steps
@@ -28,7 +28,7 @@ def _iter_sequence_steps(params: dict[str, str]) -> list[tuple[str, dict[str, st
 def validate_sequence_params(params: dict[str, str]) -> str | None:
     steps = _iter_sequence_steps(params)
     if not steps:
-        return "sequence requires handler_1 <handler_id>."
+        return "sequence needs at least one step."
     for handler_id, nested in steps:
         if not is_handler_registered(handler_id):
             return f"Unknown sequence handler '{handler_id}'."
@@ -43,7 +43,7 @@ def validate_sequence_params(params: dict[str, str]) -> str | None:
 def sequence(session, area, agent, obj, action) -> ActionOutcome | str | None:
     steps = _iter_sequence_steps(action.handler_params)
     if not steps:
-        return "sequence requires handler_1 <handler_id>."
+        return "sequence needs at least one step."
     for handler_id, nested in steps:
         out = run_named_handler(
             session,

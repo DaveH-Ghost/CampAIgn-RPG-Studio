@@ -2971,3 +2971,9 @@ textarea.player-turn-control {
   padding: 6px 10px;
   cursor: pointer;
 }
+
+/* Sequence: "+ Add step" under the last shown step */
+.action-add-step {
+  align-self: flex-start;
+  margin: 0.25rem 0 0.75rem;
+}
