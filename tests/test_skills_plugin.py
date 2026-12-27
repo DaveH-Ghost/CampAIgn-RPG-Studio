@@ -438,7 +438,7 @@ def test_agent_form_lists_ability_and_hp_sections(client):
     _enable_skills(client)
     body = client.get("/api/entity-form-sections", params={"kind": "agent"}).json()
     titles = [section["title"] for section in body["sections"]]
-    assert titles == ["Ability scores", "Hit points", "Gear", "Conditions"]
+    assert titles == ["Ability scores", "Combat", "Gear", "Conditions"]
     names = [field["name"] for field in body["sections"][0]["fields"]]
     assert names[:6] == [
         f"efs_rpg_abilities_stat_{stat}" for stat in ("STR", "DEX", "CON", "INT", "WIS", "CHA")

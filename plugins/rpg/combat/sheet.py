@@ -183,7 +183,7 @@ TRAIT_HELP = {
 }
 
 
-def _combat_block(agent) -> dict[str, Any]:
+def combat_block(agent) -> dict[str, Any]:
     blob, err = parse_private_dict(getattr(agent, "private_data", "") or "")
     if err or blob is None:
         return {}
@@ -193,7 +193,7 @@ def _combat_block(agent) -> dict[str, Any]:
 
 def get_traits(agent) -> list[str]:
     """Combat traits on a character (lowercase), e.g. ``["frail"]``."""
-    return parse_tags(_combat_block(agent).get("traits"))
+    return parse_tags(combat_block(agent).get("traits"))
 
 
 def has_trait(agent, name: str) -> bool:
@@ -201,7 +201,7 @@ def has_trait(agent, name: str) -> bool:
 
 
 def is_dead(agent) -> bool:
-    return _combat_block(agent).get("dead") is True
+    return combat_block(agent).get("dead") is True
 
 
 def is_downed(agent) -> bool:
@@ -212,20 +212,25 @@ def is_downed(agent) -> bool:
     return hp is not None and int(hp) <= 0
 
 
-def write_dead(session, agent, dead: bool) -> str | None:
+def write_combat_field(session, agent, key: str, value: Any) -> str | None:
+    """Set (or with ``None`` remove) one key in the character's combat block."""
     blob, err = parse_private_dict(getattr(agent, "private_data", "") or "")
     if err:
         return err
     assert blob is not None
     existing = blob.get(state.PRIVATE_KEY)
     block = dict(existing) if isinstance(existing, dict) else {}
-    if dead:
-        block["dead"] = True
+    if value is None:
+        block.pop(key, None)
     else:
-        block.pop("dead", None)
+        block[key] = value
     blob[state.PRIVATE_KEY] = block
     result = session.set_entity_private_data(agent.id, json.dumps(blob, indent=2, sort_keys=True))
     return None if result.ok else result.message
+
+
+def write_dead(session, agent, dead: bool) -> str | None:
+    return write_combat_field(session, agent, "dead", True if dead else None)
 
 
 def write_hp(session, agent, *, hp: int, max_hp: int) -> str | None:

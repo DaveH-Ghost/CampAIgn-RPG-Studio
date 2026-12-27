@@ -106,6 +106,9 @@ def why_cannot_execute(session, agent, target) -> str | None:
         return f"{target.name} is already dead."
     if not sheet.is_downed(target):
         return f"{target.name} is not downed; you can only execute a downed foe."
+    teams = sys.modules.get("studio_plugin_rpg.combat.teams")
+    if teams is not None and teams.relation(session, agent.id, target.id) in ("ally", "truce"):
+        return f"{target.name} is not your enemy."
     if not _in_reach(session, agent, target):
         return f"{target.name} is not within 5 ft of you."
     return None

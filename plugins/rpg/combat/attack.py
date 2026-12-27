@@ -100,6 +100,16 @@ def can_be_attacked(session, target) -> str | None:
     return None
 
 
+def truce_problem(session, attacker, target) -> str | None:
+    """Teams with an accepted surrender between them do not fight."""
+    teams_mod = sys.modules.get("studio_plugin_rpg.combat.teams")
+    if teams_mod is None:
+        return None
+    if teams_mod.relation(session, attacker.id, target.id) == "truce":
+        return f"Your side accepted a surrender from {target.name}'s side; you do not fight them."
+    return None
+
+
 def attackable_agents_in_area(session, agent, area) -> list:
     """Other agents in *area* who are valid attack targets right now."""
     if area is None:
@@ -108,7 +118,7 @@ def attackable_agents_in_area(session, agent, area) -> list:
     for other in area.agents:
         if other.id == agent.id:
             continue
-        if can_be_attacked(session, other) is None:
+        if can_be_attacked(session, other) is None and truce_problem(session, agent, other) is None:
             out.append(other)
     return out
 
@@ -250,14 +260,20 @@ def _drop_out_of_action(session, order: list[str]) -> list[str]:
     return kept
 
 
-def roll_initiative_for_area(session, *, rng: random.Random | None = None) -> tuple[list[str], str]:
+def roll_initiative_for_area(
+    session, *, rng: random.Random | None = None, only: set[str] | None = None
+) -> tuple[list[str], str]:
     """Roll d20 + DEX bonus for every agent in the active area who can fight.
 
     Returns ``(order, note)``: agent ids highest roll first, and a short
     "Goblin 17, Mira 12" line for the combat start message.
     """
     area = session.areas.get(session.active_area_id)
-    agents = [a for a in (getattr(area, "agents", None) or []) if _can_fight(a)]
+    agents = [
+        a
+        for a in (getattr(area, "agents", None) or [])
+        if _can_fight(a) and (only is None or a.id in only)
+    ]
     rolls = []
     for agent in agents:
         bonus = _stat_mod(_skills_sheet(agent).get("stats") or {}, "DEX")
@@ -269,15 +285,42 @@ def roll_initiative_for_area(session, *, rng: random.Random | None = None) -> tu
     return order, note
 
 
-def start_combat(session) -> dict[str, Any]:
+def start_combat(session, teams: dict[str, str] | None = None) -> dict[str, Any]:
+    """Start a fight.
+
+    *teams* maps agent id -> team name (from the Start combat form); a blank
+    team keeps that character out. Without *teams*, everyone in the turn order
+    (or the area) fights on their remembered / default team.
+    """
     from backend.initiative import get_initiative_state, initiative_enabled, put_initiative
 
     if not state.plugin_enabled(session):
         return {"ok": False, "message": "RPG plugin is not enabled."}
+    teams_mod = sys.modules["studio_plugin_rpg.combat.teams"]
     init = get_initiative_state(session)
     order = list(init.get("order") or [])
     rolled_note = ""
-    if not initiative_enabled(session) or not order:
+    have_order = initiative_enabled(session) and bool(order)
+    chosen: dict[str, str] = {}
+    if teams is not None:
+        chosen = {aid: teams_mod.clean_team(t) for aid, t in teams.items()}
+        joining = {
+            aid for aid, team in chosen.items() if team and _can_fight(session.get_agent(aid))
+        }
+        if not joining:
+            return {"ok": False, "message": "Give at least one character a team to fight."}
+        if have_order:
+            order = [aid for aid in order if aid in joining]
+            missing = joining - set(order)
+            if missing:
+                extra, rolled_note = roll_initiative_for_area(session, only=missing)
+                order.extend(extra)
+        else:
+            order, rolled_note = roll_initiative_for_area(session, only=joining)
+        _, err = put_initiative(session, enabled=True, order=order, index=0)
+        if err:
+            return {"ok": False, "message": err}
+    elif not have_order:
         # No turn order yet: everyone in the area rolls initiative (d20 + DEX).
         order, rolled_note = roll_initiative_for_area(session)
         if not order:
@@ -292,6 +335,7 @@ def start_combat(session) -> dict[str, Any]:
         order = _drop_out_of_action(session, order)
 
     seeded = []
+    fight: dict[str, str] = {}
     for agent_id in order:
         agent = session.get_agent(agent_id)
         if agent is None:
@@ -300,6 +344,11 @@ def start_combat(session) -> dict[str, Any]:
         sheet.ensure_default_hp(session, agent)
         if not before.get("initialized"):
             seeded.append(agent.name)
+        team = chosen.get(agent_id) or teams_mod.default_team(agent)
+        fight[agent_id] = team
+        if teams_mod.saved_team(agent) != team:
+            sheet.write_combat_field(session, agent, "team", team)  # suggest it next time
+    teams_mod.set_fight_teams(session, fight)
 
     state.set_combat_active(session, True)
     if _ATTACK_CTX is not None:
@@ -310,7 +359,8 @@ def start_combat(session) -> dict[str, Any]:
     )
     seed_note = f" Seeded HP {state.DEFAULT_HP} for: {', '.join(seeded)}." if seeded else ""
     roll_note = f" (initiative rolls: {rolled_note})" if rolled_note else ""
-    text = f"[Combat Start] Combat begins! Initiative: {names}{roll_note}.{seed_note}"
+    team_note = f" Teams: {teams_mod.summary(session)}."
+    text = f"[Combat Start] Combat begins! Initiative: {names}{roll_note}.{team_note}{seed_note}"
     emit = session.emit_area_event(text.strip())
     if not emit.ok:
         return {"ok": False, "message": emit.message}
@@ -318,9 +368,13 @@ def start_combat(session) -> dict[str, Any]:
 
 
 def _clear_executions(session) -> None:
+    """Fight-only state that ends with the fight: executions, teams, truces."""
     execution = sys.modules.get("studio_plugin_rpg.combat.execution")
     if execution is not None:
         execution.clear_all(session)
+    teams_mod = sys.modules.get("studio_plugin_rpg.combat.teams")
+    if teams_mod is not None:
+        teams_mod.clear(session)
 
 
 def end_combat(session) -> dict[str, Any]:
@@ -368,10 +422,14 @@ def _start_combat_quiet(session) -> dict[str, Any]:
     if not order:
         return {"ok": False, "message": "Initiative order is empty."}
     order = _drop_out_of_action(session, order)
+    teams_mod = sys.modules["studio_plugin_rpg.combat.teams"]
+    fight = {}
     for agent_id in order:
         agent = session.get_agent(agent_id)
         if agent is not None:
             sheet.ensure_default_hp(session, agent)
+            fight[agent_id] = teams_mod.default_team(agent)
+    teams_mod.set_fight_teams(session, fight)
     state.set_combat_active(session, True)
     if _ATTACK_CTX is not None:
         register_known_attack_verbs(_ATTACK_CTX, session)
@@ -413,6 +471,9 @@ def _apply_damage_and_maybe_down(
     execution = sys.modules.get("studio_plugin_rpg.combat.execution")
     if execution is not None:
         execution.cancel_when_actor_drops(session, target)
+    teams_mod = sys.modules.get("studio_plugin_rpg.combat.teams")
+    if teams_mod is not None and not already_down:
+        teams_mod.announce_new_leader(session, target, queue_area_event)
     return new_hp, True, killed
 
 
@@ -472,7 +533,7 @@ def resolve_attack(
     if agent_area is None or target_area is None or agent_area is not target_area:
         return f"{target.name} is not in your area."
 
-    target_gate = can_be_attacked(session, target)
+    target_gate = can_be_attacked(session, target) or truce_problem(session, agent, target)
     if target_gate:
         return target_gate
 

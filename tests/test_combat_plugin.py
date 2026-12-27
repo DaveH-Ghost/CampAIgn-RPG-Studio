@@ -965,13 +965,13 @@ def test_frail_dies_at_zero_hp_and_status_reaches_both_maps(client, monkeypatch)
 
     state = client.get("/api/state").json()
     row = next(a for a in state["agents"] if a["id"] == foe.id)
-    assert row["status"] == ["dead", "frail"]  # traits show during combat
+    assert {"dead", "frail"} <= set(row["status"])  # traits show during combat
     seat = client.post("/api/seats", json={"agent_id": fighter.id}).json()
     view = client.get(
         "/api/player/view", headers={"Authorization": f"Bearer {seat['token']}"}
     ).json()
     row = next(a for a in view["agents"] if a["id"] == foe.id)
-    assert row["status"] == ["dead", "frail"]  # traits show during combat
+    assert {"dead", "frail"} <= set(row["status"])  # traits show during combat
     assert "private_data" not in row
 
 
@@ -1005,14 +1005,14 @@ def test_traits_show_in_combat_and_ai_sees_who_is_down(client):
         "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": {}}
     ).json()["ok"]
     rows = {a["id"]: a.get("status") for a in client.get("/api/state").json()["agents"]}
-    assert rows[foe.id] == ["frail"]
+    assert "frail" in rows[foe.id]
 
     from studio_plugin_rpg.combat import prompt
 
     mine = prompt.format_combat_prompt(session, session.get_agent(foe.id))
     assert "- Your traits: frail (dies at 0 HP instead of being downed)" in mine
     theirs = prompt.format_combat_prompt(session, session.get_agent(fighter.id))
-    assert f"- Foe ({foe.id}) HP 4/4 [frail]" in theirs
+    assert f"- Foe ({foe.id}) HP 4/4 [enemy, foes leader, frail]" in theirs
     assert f"- Ally ({ally.id}) is downed (0 HP, cannot act)." in theirs
 
 
@@ -1188,3 +1188,88 @@ def test_end_combat_twice_announces_once(client):
     for _ in range(2):
         client.post("/api/plugins/rpg/action", json={"action_id": "end_combat", "params": {}})
     assert sum(t.startswith("[Combat End]") for t in _events(session)) == 1
+
+
+def _start_with_teams(client, teams: dict[str, str]):
+    params = {f"team:{aid}": team for aid, team in teams.items()}
+    return client.post(
+        "/api/plugins/rpg/action", json={"action_id": "start_combat", "params": params}
+    ).json()
+
+
+def test_teams_ranks_and_leaders(client, monkeypatch):
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    put_initiative(session, enabled=False, order=[], index=0)
+    boss = create_agent(name="Boss", position=(2, 0), personality=".")
+    captive = create_agent(name="Captive", position=(3, 3), personality=".")
+    session.set_entity_private_data(boss.id, json.dumps({"combat_plugin": {"rank": 3}}))
+
+    body = _start_with_teams(
+        client,
+        {
+            fighter.id: "Party",
+            foe.id: "goblins",
+            boss.id: "goblins",
+            captive.id: "",
+            "agent_01": "",
+        },
+    )
+    assert body["ok"] is True, body
+    order = get_initiative_state(session)["order"]
+    assert set(order) == {fighter.id, foe.id, boss.id}  # blank team = stays out
+    assert "Teams: party: Fighter (leader); goblins: Boss (leader), Foe" in body["message"] or (
+        "goblins: Foe, Boss (leader)" in body["message"]
+    )
+    from studio_plugin_rpg.combat import prompt, teams
+
+    assert teams.leader(session, "goblins") == boss.id
+    assert teams.saved_team(session.get_agent(fighter.id)) == "party"  # remembered for next time
+    text = prompt.format_combat_prompt(session, session.get_agent(foe.id))
+    assert "Your team: goblins (led by Boss)." in text
+    assert f"- Fighter ({fighter.id}) HP 10/10 [enemy, party leader, current turn]" in text
+    assert "[ally, goblins leader]" in text
+
+    # Boss drops: Foe takes command, and everyone is told.
+    import studio_plugin_rpg.combat.dice as combat_dice
+
+    monkeypatch.setattr(combat_dice, "roll_d20", lambda rng=None: 20)
+    session.set_entity_private_data(
+        boss.id, json.dumps({"combat_plugin": {"rank": 3, "hp": 1, "max_hp": 5, "team": "goblins"}})
+    )
+    put_initiative(session, enabled=True, order=[fighter.id, foe.id, boss.id], index=0)
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    hit = _fighter_turn(client, action="verb", verb="unarmed", target=boss.id)
+    assert "Boss is downed" in hit["message"], hit
+    assert "[Command] Foe takes command of the goblins." in _events(session)
+    assert teams.leader(session, "goblins") == foe.id
+
+    # Teams end with the fight.
+    client.post("/api/plugins/rpg/action", json={"action_id": "end_combat", "params": {}})
+    assert teams.fight_teams(session) == {}
+
+
+def test_allies_are_not_offered_as_attack_or_execute_targets(client, monkeypatch):
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    _no_llm(monkeypatch)
+    put_initiative(session, enabled=False, order=[], index=0)
+    buddy = create_agent(name="Buddy", position=(0, 1), personality=".")
+    assert _start_with_teams(client, {fighter.id: "party", buddy.id: "party", foe.id: "foes"})["ok"]
+    seat = client.post("/api/seats", json={"agent_id": fighter.id}).json()
+    view = client.get(
+        "/api/player/view", headers={"Authorization": f"Bearer {seat['token']}"}
+    ).json()
+    labels = [r["label"] for r in view["assist"]]
+    assert "Attack Foe" in labels and "Attack Buddy" not in labels
+
+    session.set_entity_private_data(
+        fighter.id, json.dumps({"combat_plugin": {"hp": 10, "max_hp": 10, "traits": ["ruthless"]}})
+    )
+    session.set_entity_private_data(
+        buddy.id, json.dumps({"combat_plugin": {"hp": 0, "max_hp": 10}})
+    )
+    put_initiative(session, enabled=True, order=[fighter.id, foe.id], index=0)
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    body = _fighter_turn(client, action="verb", verb="execute", target=buddy.id)
+    assert "Buddy is not your enemy." in body["message"]

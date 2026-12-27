@@ -238,8 +238,9 @@ def build_hit_points_section(session, entity) -> dict[str, Any]:
     hp = block.get("hp")
     traits = sheet.get_traits(entity) if entity is not None else []
     dead = sheet.is_dead(entity) if entity is not None else False
+    combat = sheet.combat_block(entity) if entity is not None else {}
     return {
-        "title": "Hit points",
+        "title": "Combat",
         "hint": (
             f"Blank max HP means {state.DEFAULT_HP} when combat starts. "
             "Armor class comes from equipped armor (or 10 + DEX bonus). "
@@ -263,6 +264,24 @@ def build_hit_points_section(session, entity) -> dict[str, Any]:
                 "min": 0,
                 "placeholder": "same as max",
                 "half": True,
+            },
+            {
+                "name": "team",
+                "label": "Team",
+                "type": "text",
+                "value": str(combat.get("team") or ""),
+                "placeholder": "party" if getattr(entity, "is_player", False) else "foes",
+                "half": True,
+                "hint": "Suggested when combat starts; you can change it then.",
+            },
+            {
+                "name": "rank",
+                "label": "Rank",
+                "type": "number",
+                "value": "" if combat.get("rank") in (None, "") else str(combat.get("rank")),
+                "placeholder": "0",
+                "half": True,
+                "hint": "Highest rank on a team leads it (calls for surrender).",
             },
             {
                 "name": "traits",
@@ -293,6 +312,18 @@ def apply_hit_points_values(
     max_hp = _int_or_none(values.get("max_hp"))
     hp = _int_or_none(values.get("hp"))
     block = dict(existing) if isinstance(existing, dict) else {}
+    if "team" in values:
+        team = " ".join(str(values.get("team") or "").strip().lower().split())
+        if team:
+            block["team"] = team
+        else:
+            block.pop("team", None)
+    if "rank" in values:
+        rank = _int_or_none(values.get("rank"))
+        if rank:
+            block["rank"] = rank
+        else:
+            block.pop("rank", None)
     if "traits" in values:
         traits = sheet.parse_tags(values.get("traits"))
         if traits:

@@ -135,6 +135,22 @@ def format_combat_prompt(session, agent) -> str:
     except (TypeError, ValueError):
         current_id = None
 
+    teams = sys.modules.get("studio_plugin_rpg.combat.teams")
+    my_team = teams.team_of(session, agent.id) if teams is not None else ""
+    if my_team:
+        lead = teams.leader(session, my_team)
+        lead_agent = session.get_agent(lead) if lead else None
+        if lead == agent.id:
+            lead_text = "you lead it"
+        else:
+            lead_text = f"led by {lead_agent.name}" if lead_agent else "no leader standing"
+        lines.extend(["", f"Your team: {my_team} ({lead_text})."])
+        others = [t for t in teams.team_names(session) if t != my_team]
+        peace = [t for t in others if teams.at_peace(session, my_team, t)]
+        if peace:
+            lines.append(
+                f"Truce (surrender accepted) with: {', '.join(peace)}; you do not fight them."
+            )
     lines.extend(["", "Combatants (initiative order — only these agents may be attacked):"])
     if not order:
         lines.append("- (none)")
@@ -154,6 +170,12 @@ def format_combat_prompt(session, agent) -> str:
             tags: list[str] = []
             if other.id == agent.id:
                 tags.append("you")
+            elif teams is not None:
+                rel = teams.relation(session, agent.id, other.id)
+                if rel:
+                    tags.append(rel)
+            if teams is not None and teams.is_leader(session, other.id):
+                tags.append(f"{teams.team_of(session, other.id)} leader")
             if other.id == current_id:
                 tags.append("current turn")
             if conditions is not None:

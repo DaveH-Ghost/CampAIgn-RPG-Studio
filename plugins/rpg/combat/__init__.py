@@ -33,6 +33,7 @@ prompt = _import_plugin_module("prompt")
 handlers = _import_plugin_module("handlers")
 form_section = _import_plugin_module("form_section")
 gear_section = _import_plugin_module("gear_section")
+teams = _import_plugin_module("teams")
 execution = _import_plugin_module("execution")
 
 PLUGIN_ID = state.RPG_PLUGIN_ID
@@ -51,6 +52,42 @@ PLUGIN_DESCRIPTION = (
 def _prompt_slot(session, agent, area, ctx_prompt, options):
     del area, ctx_prompt, options
     return prompt.format_combat_prompt(session, agent)
+
+
+TEAM_PARAM = "team:"
+
+
+def _start_combat_section(session) -> dict[str, Any]:
+    """Start combat button with one Team box per character in the active area."""
+    if state.combat_active(session):
+        return {
+            "type": "text",
+            "content": f"Fight on. Teams: {teams.summary(session) or '(none)'}.",
+        }
+    area = session.areas.get(session.active_area_id)
+    inputs: list[dict[str, Any]] = []
+    mapping: dict[str, str] = {}
+    for other in list(getattr(area, "agents", None) or []):
+        if sheet.is_dead(other) or sheet.is_downed(other):
+            continue
+        input_id = f"team_{other.id}"
+        inputs.append(
+            {
+                "id": input_id,
+                "type": "text",
+                "label": f"Team for {other.name}",
+                "value": teams.default_team(other),
+                "placeholder": "blank = stays out",
+            }
+        )
+        mapping[f"{TEAM_PARAM}{other.id}"] = input_id
+    return {
+        "type": "button",
+        "id": "start_combat",
+        "label": "Start combat",
+        "inputs": inputs,
+        "params_from_inputs": mapping,
+    }
 
 
 def _build_panel(session):
@@ -97,11 +134,7 @@ def _build_panel(session):
             ],
             "params_from_inputs": {"max_hp": "max_hp_input"},
         },
-        {
-            "type": "button",
-            "id": "start_combat",
-            "label": "Start combat",
-        },
+        _start_combat_section(session),
         {
             "type": "button",
             "id": "end_combat",
@@ -205,9 +238,17 @@ def _build_panel(session):
     }
 
 
+def _teams_from_params(params: dict[str, Any]) -> dict[str, str] | None:
+    picked = {
+        key[len(TEAM_PARAM) :]: str(value or "")
+        for key, value in (params or {}).items()
+        if str(key).startswith(TEAM_PARAM)
+    }
+    return picked or None
+
+
 def _start_combat_action(session, params: dict[str, Any]) -> dict[str, Any]:
-    del params
-    return attack.start_combat(session)
+    return attack.start_combat(session, _teams_from_params(params))
 
 
 def _end_combat_action(session, params: dict[str, Any]) -> dict[str, Any]:
@@ -309,6 +350,8 @@ def _player_turn_assist(session):
         area = session.get_area_for_agent(agent)
         if area is not None and verbs:
             for other in attack.attackable_agents_in_area(session, agent, area):
+                if teams.relation(session, agent.id, other.id) == "ally":
+                    continue
                 rows.append(
                     {
                         "id": other.id,
@@ -334,6 +377,11 @@ def _token_status(session, agent) -> list[str]:
     if state.combat_active(session):
         if execution.executions_on(session, agent.id):
             words.append("being executed")
+        team = teams.team_of(session, agent.id)
+        if team:
+            words.append(f"team {team}")
+            if teams.is_leader(session, agent.id):
+                words.append("leader")
         words.extend(sheet.get_traits(agent))
     return words
 
