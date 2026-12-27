@@ -579,6 +579,86 @@ def test_starter_templates_are_valid_equipment(path):
         attacks = [d for d in actions.values() if d.get("handler_id") == "combat_attack"]
         assert len(attacks) == 1
         assert attacks[0]["range"] == block["range"]
+        assert block["tags"], "starter weapons are tagged (simple/martial, crude, ...)"
+
+
+def test_weapon_skill_bonus_matches_tags():
+    import studio_plugin_rpg.combat.attack as combat_attack
+
+    bonus = combat_attack.weapon_skill_bonus
+    assert bonus({"crude weapons": 2}, ["simple", "crude"]) == ("crude weapons", 2)
+    assert bonus({"Crude": 1}, ["crude"]) == ("Crude", 1)
+    assert bonus({"crude weapon": 3}, ["crude"]) == ("crude weapon", 3)
+    # Only the best matching skill counts; they do not stack.
+    assert bonus({"crude weapons": 2, "simple weapons": 1}, ["simple", "crude"]) == (
+        "crude weapons",
+        2,
+    )
+    assert bonus({"stealth": 4}, ["crude"]) == ("", 0)
+    assert bonus({"crude weapons": 2}, []) == ("", 0)
+
+
+def test_weapon_tags_form_field_round_trip():
+    import studio_plugin_rpg.combat.form_section as combat_form
+
+    block = combat_form.apply_equipment_values(
+        None, {"kind": "weapon", "damage": "1d6", "tags": "Crude,  simple, crude"}
+    )
+    assert block["tags"] == ["crude", "simple"]
+
+
+def test_crude_weapons_skill_adds_to_attack_roll(client, monkeypatch):
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    import studio_plugin_rpg.skills.sheet as skills_sheet
+
+    skills_sheet.write_sheet(
+        session,
+        session.get_agent(fighter.id),
+        stats={"STR": 10},
+        skills={"crude weapons": 3},
+    )
+    granted = client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "grant_from_template", "params": {"template_id": "rpg-club"}},
+    )
+    assert granted.json()["ok"], granted.text
+    items = session.extensions["inventory"]["by_agent"][fighter.id]
+    club = next(item for item in items if item["name"] == "Club")
+    assert client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "equip_item", "params": {"item_id": club["item_id"]}},
+    ).json()["ok"]
+    assert client.post(
+        "/api/plugins/rpg/action",
+        json={"action_id": "start_combat", "params": {}},
+    ).json()["ok"]
+
+    import studio_plugin_rpg.combat.prompt as combat_prompt
+
+    prompt = combat_prompt.format_combat_prompt(session, session.get_agent(fighter.id))
+    assert "+3 to hit from your crude weapons skill" in prompt
+
+    import studio_plugin_rpg.combat.dice as combat_dice
+
+    monkeypatch.setattr(combat_dice, "roll_d20", lambda rng=None: 7)
+    put_initiative(session, enabled=True, order=[fighter.id, foe.id], index=0)
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    hit = client.post(
+        "/api/turn/manual",
+        json={
+            "compound_turn": {
+                "reasoning": "Bash.",
+                "action": "verb",
+                "verb": "bash",
+                "target": foe.id,
+            },
+        },
+    )
+    assert hit.json()["ok"] is True, hit.text
+    # 7 + STR 0 + crude weapons 3 = 10 vs the foe's unarmored AC 10: a hit.
+    assert "d20=7+STR+0+crude weapons+3=10 vs AC 10" in hit.json()["message"]
+    assert "You hit" in hit.json()["message"]
 
 
 def test_starter_dagger_grants_equips_and_attacks(client, monkeypatch):

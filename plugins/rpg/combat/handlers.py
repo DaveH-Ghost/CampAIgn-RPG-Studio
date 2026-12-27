@@ -51,7 +51,7 @@ INTERACT_TEMPLATE_VARS = (
     },
     {
         "name": "attack_bonus",
-        "description": "Signed total accuracy bonus (stat mod + weapon; combat)",
+        "description": "Signed total accuracy bonus (stat mod + weapon + matching weapon skill; combat)",
     },
     {
         "name": "attack_total",
@@ -63,7 +63,7 @@ INTERACT_TEMPLATE_VARS = (
     },
     {
         "name": "attack_detail",
-        "description": "Full accuracy breakdown string, e.g. d20=12+STR+1=13 vs AC 14 (combat)",
+        "description": "Full accuracy breakdown string, e.g. d20=12+STR+1+crude weapons+2=15 vs AC 14 (combat)",
     },
     {
         "name": "damage_detail",

@@ -108,6 +108,17 @@ def build_equipment_section(session, entity) -> dict[str, Any]:
             "showWhen": {"field": "kind", "values": ["weapon"]},
         },
         {
+            "name": "tags",
+            "label": "Weapon tags (e.g. crude, simple, blade)",
+            "type": "text",
+            "value": ", ".join(weapon.get("tags") or []) if isinstance(weapon, dict) else "",
+            "showWhen": {"field": "kind", "values": ["weapon"]},
+            "hint": (
+                "A character with a skill of the same name (crude, or crude weapons) "
+                "adds that skill to attack rolls with this weapon."
+            ),
+        },
+        {
             "name": "weapon_req",
             "label": "Stat requirements (e.g. STR:12, DEX:10)",
             "type": "text",
@@ -177,6 +188,7 @@ def apply_equipment_values(
             "accuracy_bonus": accuracy,
             "damage": damage,
             "req": _parse_req(values.get("weapon_req")),
+            "tags": sheet.parse_tags(values.get("tags")),
         }
     if kind == "armor":
         try:

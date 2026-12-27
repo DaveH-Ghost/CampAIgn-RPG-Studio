@@ -46,6 +46,22 @@ def _parse_req(raw: Any) -> dict[str, int]:
     return req
 
 
+def parse_tags(raw: Any) -> list[str]:
+    """``"Crude, simple"`` or ``["crude", "simple"]`` -> ``["crude", "simple"]``."""
+    if isinstance(raw, str):
+        pieces = raw.replace(";", ",").split(",")
+    elif isinstance(raw, (list, tuple)):
+        pieces = [str(p) for p in raw]
+    else:
+        return []
+    out: list[str] = []
+    for piece in pieces:
+        tag = " ".join(piece.strip().lower().split())
+        if tag and tag not in out:
+            out.append(tag)
+    return out
+
+
 def parse_item_combat(item: dict[str, Any]) -> dict[str, Any] | None:
     """Return normalized combat_plugin block from an inventory item, or None."""
     blob, err = parse_private_dict(str(item.get("private_data") or ""))
@@ -81,6 +97,7 @@ def parse_item_combat(item: dict[str, Any]) -> dict[str, Any] | None:
             "accuracy_bonus": accuracy,
             "damage": damage,
             "req": req,
+            "tags": parse_tags(raw.get("tags")),
         }
         if action:
             out["action"] = action
@@ -116,6 +133,7 @@ def unarmed_profile() -> dict[str, Any]:
         "accuracy_bonus": UNARMED_ACCURACY,
         "damage": UNARMED_DAMAGE,
         "req": {},
+        "tags": ["unarmed"],
         "name": "Unarmed",
         "item_id": None,
     }

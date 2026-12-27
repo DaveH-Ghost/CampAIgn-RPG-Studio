@@ -42,6 +42,29 @@ def _stat_mod(stats: dict[str, int], stat: str) -> int:
     return (score - 10) // 2
 
 
+def weapon_skill_bonus(skills: dict[str, int], tags: list[str]) -> tuple[str, int]:
+    """Best skill that matches one of the weapon's tags: ``(skill name, level)``.
+
+    A skill matches a tag when it is named the same, or the tag plus
+    "weapon(s)": tag ``crude`` matches skills ``crude`` and ``crude weapons``.
+    Only the best match counts, so several matching skills do not stack.
+    Returns ``("", 0)`` when nothing matches.
+    """
+    best_name, best = "", 0
+    wanted = set()
+    for tag in tags or []:
+        wanted.update({tag, f"{tag} weapon", f"{tag} weapons"})
+    for name, level in (skills or {}).items():
+        key = " ".join(str(name).strip().lower().split())
+        try:
+            value = int(level)
+        except (TypeError, ValueError):
+            continue
+        if key in wanted and (not best_name or value > best):
+            best_name, best = str(name).strip(), value
+    return best_name, best
+
+
 def agent_in_initiative(session, agent_id: str) -> bool:
     from backend.initiative import get_initiative_state, initiative_enabled
 
@@ -438,21 +461,27 @@ def resolve_attack(
     sheet.ensure_default_hp(session, agent)
     sheet.ensure_default_hp(session, target)
 
-    stats = _skills_sheet(agent).get("stats") or {}
+    attacker_sheet = _skills_sheet(agent)
+    stats = attacker_sheet.get("stats") or {}
     attack_stat = str(profile.get("attack_stat") or "STR")
     mod = _stat_mod(stats, attack_stat)
     accuracy = int(profile.get("accuracy_bonus") or 0)
+    skill_name, skill_bonus = weapon_skill_bonus(
+        attacker_sheet.get("skills") or {}, list(profile.get("tags") or [])
+    )
     d20 = dice.roll_d20(rng=rng)
-    total = d20 + mod + accuracy
+    total = d20 + mod + accuracy + skill_bonus
     ac = equip.compute_ac(session, target)
     hit = total >= ac
     roll_detail = f"d20={d20}+{attack_stat}{mod:+d}"
     if accuracy:
         roll_detail += f"+weapon{accuracy:+d}"
+    if skill_bonus:
+        roll_detail += f"+{skill_name}{skill_bonus:+d}"
     roll_detail += f"={total} vs AC {ac}"
 
     weapon_name = profile.get("name") or action_name
-    attack_bonus = mod + accuracy
+    attack_bonus = mod + accuracy + skill_bonus
     handlers = sys.modules.get("studio_plugin_rpg.combat.handlers")
 
     combat_action = None

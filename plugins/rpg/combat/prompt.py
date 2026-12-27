@@ -142,11 +142,15 @@ def format_combat_prompt(session, agent) -> str:
             "- (none — add Manage actions with handler combat_attack on the equipped weapon)"
         )
     else:
+        skill_name, skill_bonus = attack.weapon_skill_bonus(
+            attack._skills_sheet(agent).get("skills") or {}, list(profile.get("tags") or [])
+        )
         stats_bit = (
             f"range {profile.get('range')}, "
             f"{profile.get('attack_stat')} +{profile.get('accuracy_bonus', 0)} accuracy, "
             f"damage {profile.get('damage')}"
             + (f" ({profile.get('name')})" if profile.get("name") else "")
+            + (f", +{skill_bonus} to hit from your {skill_name} skill" if skill_bonus else "")
         )
         for verb in verbs:
             lines.append(f"- {verb}: {stats_bit}")
