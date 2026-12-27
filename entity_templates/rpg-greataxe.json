@@ -10,7 +10,7 @@
   "blocks_movement": false,
   "movement_exceptions": [],
   "hidden": false,
-  "private_data": "{\n  \"combat_plugin\": {\n    \"accuracy_bonus\": 0,\n    \"attack_stat\": \"STR\",\n    \"damage\": \"1d12\",\n    \"range\": 1,\n    \"req\": {},\n    \"slot\": \"weapon\"\n  }\n}",
+  "private_data": "{\n  \"combat_plugin\": {\n    \"accuracy_bonus\": 0,\n    \"attack_stat\": \"STR\",\n    \"damage\": \"1d12\",\n    \"range\": 1,\n    \"req\": {},\n    \"slot\": \"weapon\",\n    \"tags\": [\n      \"martial\",\n      \"axe\"\n    ]\n  }\n}",
   "actions_detail": {
     "chop": {
       "range": 1,

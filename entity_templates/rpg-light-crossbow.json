@@ -10,7 +10,7 @@
   "blocks_movement": false,
   "movement_exceptions": [],
   "hidden": false,
-  "private_data": "{\n  \"combat_plugin\": {\n    \"accuracy_bonus\": 0,\n    \"attack_stat\": \"DEX\",\n    \"damage\": \"1d8\",\n    \"range\": 16,\n    \"req\": {},\n    \"slot\": \"weapon\"\n  }\n}",
+  "private_data": "{\n  \"combat_plugin\": {\n    \"accuracy_bonus\": 0,\n    \"attack_stat\": \"DEX\",\n    \"damage\": \"1d8\",\n    \"range\": 16,\n    \"req\": {},\n    \"slot\": \"weapon\",\n    \"tags\": [\n      \"simple\",\n      \"ranged\"\n    ]\n  }\n}",
   "actions_detail": {
     "shoot": {
       "range": 16,
