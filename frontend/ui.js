@@ -1531,7 +1531,9 @@ export function renderActiveAreaSelect(selectEl, snapshot) {
     if (areaId === normalized.active_area_id) opt.selected = true;
     selectEl.appendChild(opt);
   }
-  if (current && [...selectEl.options].some((o) => o.value === current)) {
+  // The server's active area wins; keep the old choice only if it has none.
+  const hasActive = areaIds.includes(normalized.active_area_id);
+  if (!hasActive && current && [...selectEl.options].some((o) => o.value === current)) {
     selectEl.value = current;
   }
 }
@@ -1551,7 +1553,9 @@ export function renderActiveAgentSelect(selectEl, snapshot) {
     if (agent.id === snap.active_agent_id) opt.selected = true;
     selectEl.appendChild(opt);
   }
-  if (current && [...selectEl.options].some((o) => o.value === current)) {
+  // The server's active agent wins; keep the old choice only if it has none.
+  const hasActive = agents.some((agent) => agent.id === snap.active_agent_id);
+  if (!hasActive && current && [...selectEl.options].some((o) => o.value === current)) {
     selectEl.value = current;
   }
 }
