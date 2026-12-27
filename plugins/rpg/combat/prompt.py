@@ -30,7 +30,7 @@ def format_combat_prompt(session, agent) -> str:
 
     ac = equip.compute_ac(session, agent)
     conditions = sys.modules.get("studio_plugin_rpg.conditions")
-    restrained = bool(conditions and conditions.is_restrained(agent))
+    rooted = bool(conditions and conditions.is_rooted(agent))
     lines = [
         "Combat:",
         f"- {hp_line}",
@@ -80,7 +80,7 @@ def format_combat_prompt(session, agent) -> str:
                 "The game master starts combat; attack verbs (weapon actions or unarmed) work from then on.",
                 (
                     "Until then you can talk, emote, use objects within reach, and equip or unequip gear."
-                    if restrained
+                    if rooted
                     else "Until then you can move, talk, emote, use objects, and equip or unequip gear."
                 ),
             ]

@@ -1,12 +1,15 @@
-"""RPG conditions: tied up / restrained agents cannot move until freed.
+"""RPG conditions: rooted agents cannot move until freed.
+
+Rooted means held in place (ropes, webs, grasping roots, a bear trap);
+the agent can still talk, emote and act within reach.
 
 State lives in agent private_data under ``rpg_conditions``::
 
-    {"rpg_conditions": {"restrained": true}}
+    {"rpg_conditions": {"rooted": true}}
 
 Pieces:
 - agent form section "Condition" (checkbox),
-- a turn filter that drops the move step of a restrained agent,
+- a turn filter that drops the move step of a rooted agent,
 - the ``untie_agent`` handler for an object action such as "untie" on ropes,
 - ``condition_prompt_lines`` used by the combat prompt section.
 """
@@ -32,24 +35,24 @@ def _blob(agent) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-def is_restrained(agent) -> bool:
+def is_rooted(agent) -> bool:
     if agent is None:
         return False
     blob = _blob(agent) or {}
     block = blob.get(PRIVATE_KEY)
-    return isinstance(block, dict) and bool(block.get("restrained"))
+    return isinstance(block, dict) and bool(block.get("rooted"))
 
 
-def set_restrained(session, agent, restrained: bool) -> str | None:
-    """Write the restrained flag. Returns an error message or None."""
+def set_rooted(session, agent, rooted: bool) -> str | None:
+    """Write the rooted flag. Returns an error message or None."""
     blob = _blob(agent)
     if blob is None:
         return f"{agent.name}'s private data is not JSON, so the condition cannot be changed."
     block = dict(blob.get(PRIVATE_KEY) or {})
-    if restrained:
-        block["restrained"] = True
+    if rooted:
+        block["rooted"] = True
     else:
-        block.pop("restrained", None)
+        block.pop("rooted", None)
     if block:
         blob[PRIVATE_KEY] = block
     else:
@@ -68,11 +71,11 @@ def build_condition_section(session, entity) -> dict[str, Any]:
         "title": "Condition",
         "fields": [
             {
-                "name": "restrained",
-                "label": "Tied up / restrained (cannot move until freed)",
+                "name": "rooted",
+                "label": "Rooted (held in place: tied up, webbed, trapped)",
                 "type": "checkbox",
-                "value": is_restrained(entity),
-                "hint": "Free them later with an object action using the untie_agent handler, or untick this.",
+                "value": is_rooted(entity),
+                "hint": "They can still talk and act within reach. Free them with an object action using the untie_agent handler, or untick this.",
             }
         ],
     }
@@ -88,24 +91,24 @@ def apply_condition_values(
     existing: dict[str, Any] | None, values: dict[str, Any]
 ) -> dict[str, Any] | None:
     block = dict(existing) if isinstance(existing, dict) else {}
-    if _truthy(values.get("restrained")):
-        block["restrained"] = True
+    if _truthy(values.get("rooted")):
+        block["rooted"] = True
     else:
-        block.pop("restrained", None)
+        block.pop("rooted", None)
     return block or None
 
 
 # --- turn filter ------------------------------------------------------------
 
 
-def restrained_turn_filter(session, agent, turn):
-    """Drop the move step for a restrained agent; everything else still happens."""
+def rooted_turn_filter(session, agent, turn):
+    """Drop the move step for a rooted agent; everything else still happens."""
     del session
-    if not is_restrained(agent) or not (getattr(turn, "move", None) or "").strip():
+    if not is_rooted(agent) or not (getattr(turn, "move", None) or "").strip():
         return turn, None
     return (
         turn.model_copy(update={"move": None}),
-        f"{agent.name} is tied up and cannot move.",
+        f"{agent.name} is rooted and cannot move.",
     )
 
 
@@ -113,9 +116,11 @@ def restrained_turn_filter(session, agent, turn):
 
 
 def condition_prompt_lines(agent) -> list[str]:
-    if not is_restrained(agent):
+    if not is_rooted(agent):
         return []
-    return ["- Condition: you are tied up. You cannot move until someone unties you."]
+    return [
+        "- Condition: you are rooted (held in place, e.g. tied up or trapped). You cannot move until you are freed."
+    ]
 
 
 # --- untie handler ----------------------------------------------------------
@@ -126,7 +131,7 @@ PARAM_FIELDS = [
         "label": "Who gets untied (agent id)",
         "type": "text",
         "required": False,
-        "placeholder": "blank = whoever is tied up on or next to this object",
+        "placeholder": "blank = whoever is rooted on or next to this object",
     },
     {
         "name": "remove_object",
@@ -169,17 +174,17 @@ def untie_agent(session, area, agent, obj, action) -> str | None:
         captive = session.get_agent(wanted)
         if captive is None:
             return f"There is no {wanted} to untie."
-        targets = [captive] if is_restrained(captive) else []
+        targets = [captive] if is_rooted(captive) else []
     else:
         targets = [
             other
             for other in area.agents
-            if other.id != agent.id and is_restrained(other) and _near(obj, other)
+            if other.id != agent.id and is_rooted(other) and _near(obj, other)
         ]
     if not targets:
-        return "Nobody here is tied up."
+        return "Nobody here is held in place."
     for captive in targets:
-        err = set_restrained(session, captive, False)
+        err = set_rooted(session, captive, False)
         if err:
             return err
     if (params.get("remove_object") or "yes").strip().lower() in ("yes", "true"):
@@ -191,7 +196,7 @@ def register(ctx) -> None:
     ctx.register_handler(
         HANDLER_ID,
         untie_agent,
-        description="Untie or free a tied-up character (rescue a captive)",
+        description="Free a rooted character: untie a captive, cut a web, open a trap",
         validate_params=validate_untie_params,
         param_fields=PARAM_FIELDS,
         summary_template=SUMMARY_TEMPLATE,
@@ -203,4 +208,4 @@ def register(ctx) -> None:
         private_key=PRIVATE_KEY,
         apply_values=apply_condition_values,
     )
-    ctx.register_turn_filter(restrained_turn_filter)
+    ctx.register_turn_filter(rooted_turn_filter)

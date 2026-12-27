@@ -1,4 +1,4 @@
-"""RPG conditions: tied-up agents cannot move; untie_agent frees them."""
+"""RPG conditions: rooted agents cannot move; untie_agent frees them."""
 
 import json
 from pathlib import Path
@@ -47,7 +47,7 @@ def client():
 
 def _tie(agent):
     get_session().set_entity_private_data(
-        agent.id, json.dumps({"rpg_conditions": {"restrained": True}})
+        agent.id, json.dumps({"rpg_conditions": {"rooted": True}})
     )
 
 
@@ -62,12 +62,12 @@ def _manual(client, agent, **turn):
     ).json()
 
 
-def test_tied_up_agent_cannot_move_but_can_speak(client):
+def test_rooted_agent_cannot_move_but_can_speak(client):
     captive = create_agent(name="Mira", position=(2, 2), personality=".", is_player=True)
     _tie(captive)
     body = _manual(client, captive, move="0,0", say="Help!")
     assert body["ok"] is True, body
-    assert "tied up and cannot move" in body["message"]
+    assert "rooted and cannot move" in body["message"]
     assert get_session().get_agent(captive.id).position == (2, 2)
 
 
@@ -99,7 +99,7 @@ def test_untie_action_frees_captive_and_removes_ropes(client):
     body = _manual(client, hero, action="interact", target=ropes.id, verb="untie")
     assert body["ok"] is True, body
     session = get_session()
-    assert not conditions.is_restrained(session.get_agent(captive.id))
+    assert not conditions.is_rooted(session.get_agent(captive.id))
     assert session.find_object(ropes.id) is None
     moved = _manual(client, captive, move="0,0")
     assert session.get_agent(captive.id).position == (0, 0), moved
@@ -114,20 +114,20 @@ def test_condition_form_section_and_prompt_line(client):
         json={
             "kind": "agent",
             "private_data": "",
-            "values": {"efs_rpg_condition_restrained": True},
+            "values": {"efs_rpg_condition_rooted": True},
         },
     ).json()
-    assert json.loads(merged["private_data"]) == {"rpg_conditions": {"restrained": True}}
+    assert json.loads(merged["private_data"]) == {"rpg_conditions": {"rooted": True}}
     get_session().set_entity_private_data(captive.id, merged["private_data"])
     text = combat_prompt.format_combat_prompt(get_session(), get_session().get_agent(captive.id))
-    assert "you are tied up" in text
+    assert "you are rooted" in text
     assert "Until then you can move" not in text
     untied = client.post(
         "/api/entity-form-sections/merge",
         json={
             "kind": "agent",
             "private_data": merged["private_data"],
-            "values": {"efs_rpg_condition_restrained": False},
+            "values": {"efs_rpg_condition_rooted": False},
         },
     ).json()
     assert untied["private_data"] == ""
