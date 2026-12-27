@@ -37,6 +37,8 @@ class PluginManifest:
     )
     # fn(session, agent, compound_turn) -> (compound_turn, note | None)
     turn_filters: list[Callable[..., Any]] = field(default_factory=list)
+    # fn(session, agent) -> None, at the start of the agent's turn (before overrides / LLM)
+    turn_start_hooks: list[Callable[..., Any]] = field(default_factory=list)
     # fn(session, agent) -> (compound_turn | None, note | None)
     turn_overrides: list[Callable[..., Any]] = field(default_factory=list)
     # fn(session, agent) -> None, after the agent's turn succeeded
@@ -207,6 +209,13 @@ class PluginContext:
         ``(None, None)`` to carry on normally.
         """
         self._manifest.turn_overrides.append(fn)
+
+    def register_turn_start(self, fn: Callable[..., Any]) -> None:
+        """
+        Run *fn(session, agent)* when that agent's turn starts, before any turn
+        override and before the prompt is built (e.g. resolve a prepared action).
+        """
+        self._manifest.turn_start_hooks.append(fn)
 
     def register_after_turn(self, fn: Callable[..., Any]) -> None:
         """Run *fn(session, agent)* after that agent's turn succeeded (countdowns)."""

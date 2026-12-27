@@ -92,6 +92,13 @@ def _after_successful_turn(session: Session, acting_id: str | None = None) -> No
             fn(session, agent)
 
 
+def _plugin_turn_start(session: Session, agent) -> None:
+    """Start-of-turn plugin hooks (resolve prepared actions before the agent acts)."""
+    for manifest in _enabled_manifests(session):
+        for fn in manifest.turn_start_hooks:
+            fn(session, agent)
+
+
 def _plugin_turn_override(session: Session, agent):
     """First enabled plugin override wins: returns (turn, note) or (None, None)."""
     for manifest in _enabled_manifests(session):
@@ -102,10 +109,13 @@ def _plugin_turn_override(session: Session, agent):
     return None, None
 
 
-def _run_override_turn(session: Session, agent, agent_id, turn, note) -> dict[str, Any]:
+def _run_override_turn(
+    session: Session, agent, agent_id, turn, note, checkpoint=None
+) -> dict[str, Any]:
     """Play a plugin-forced turn (no LLM), with the usual undo and initiative."""
     store = get_session_store()
-    checkpoint = store.capture_checkpoint()
+    if checkpoint is None:
+        checkpoint = store.capture_checkpoint()
     prev_active = _active_agent_before_explicit_turn(session, agent_id)
     result = session.run_compound_turn(turn, agent_id=agent_id)
     if not result.ok or result.record is None:
@@ -179,9 +189,12 @@ def run_manual_turn(
     if not gate.ok:
         return _failure(gate.message, error_code=gate.error_code)
 
+    # Undo point before start-of-turn hooks, so undoing the turn also undoes them.
+    start_checkpoint = get_session_store().capture_checkpoint()
+    _plugin_turn_start(session, agent)
     forced, note = _plugin_turn_override(session, agent)
     if forced is not None:
-        return _run_override_turn(session, agent, agent_id, forced, note)
+        return _run_override_turn(session, agent, agent_id, forced, note, start_checkpoint)
 
     try:
         compound_turn = AgentCompoundTurn.model_validate(turn_payload)
@@ -189,7 +202,7 @@ def run_manual_turn(
         return _failure(str(exc))
 
     store = get_session_store()
-    checkpoint = store.capture_checkpoint()
+    checkpoint = start_checkpoint
     prev_active = _active_agent_before_explicit_turn(session, agent_id)
     acting_id = agent.id
     compound_turn, filter_notes = _apply_plugin_turn_filters(session, agent, compound_turn)
@@ -261,9 +274,11 @@ def _run_llm_turn(
         if not gate.ok:
             return _failure(gate.message, error_code=gate.error_code)
 
+        start_checkpoint = get_session_store().capture_checkpoint()
+        _plugin_turn_start(session, agent)
         forced, note = _plugin_turn_override(session, agent)
         if forced is not None:
-            return _run_override_turn(session, agent, agent_id, forced, note)
+            return _run_override_turn(session, agent, agent_id, forced, note, start_checkpoint)
 
         prompt = None
         try:
@@ -313,7 +328,7 @@ def _run_llm_turn(
             raise
 
         store = get_session_store()
-        checkpoint = store.capture_checkpoint()
+        checkpoint = start_checkpoint
         prev_active = _active_agent_before_explicit_turn(session, agent_id)
         acting_id = agent.id
         compound_turn, filter_notes = _apply_plugin_turn_filters(session, agent, compound_turn)
