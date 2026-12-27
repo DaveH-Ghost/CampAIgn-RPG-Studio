@@ -246,6 +246,7 @@ def test_rope_ties_up_a_target_who_can_then_be_untied(client):
         get_session(), get_session().get_agent(goblin.id)
     )
     assert '"verb": "untie", "target": "' + captive.id in goblin_text
+    assert f"Mira ({captive.id}) is tied up." in goblin_text
     assert '"verb": "tie_up"' in goblin_text
     captive_text = combat_prompt.format_combat_prompt(
         get_session(), get_session().get_agent(captive.id)
@@ -309,3 +310,14 @@ def test_condition_form_section_round_trip(client):
         },
     ).json()
     assert cleared["private_data"] == ""
+
+
+def test_everyone_in_area_sees_who_is_tied_up(client):
+    from studio_plugin_rpg.combat import prompt as combat_prompt
+
+    captive = _player("Mira", (0, 0))
+    far = _player("Goblin", (4, 4))
+    _set(captive, rooted={"turns": 0, "untie": True}, stunned={"turns": 1})
+    text = combat_prompt.format_combat_prompt(get_session(), get_session().get_agent(far.id))
+    assert f"Mira ({captive.id}) is tied up and stunned." in text
+    assert '"verb": "untie"' not in text, "only someone next to her gets the untie hint"

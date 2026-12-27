@@ -291,18 +291,29 @@ def condition_prompt_lines(session, agent) -> list[str]:
     if area is not None:
         from campaign_rpg_engine.grid import chebyshev_distance
 
-        freeable = [
-            other
-            for other in area.agents
-            if other.id != agent.id
-            and (get_condition(other, ROOTED) or {}).get("untie")
-            and chebyshev_distance(agent.position, other.position) <= 1
-        ]
-        for other in freeable:
-            lines.append(
-                f"- {other.name} ({other.id}) is tied up next to you. Free them: "
-                f'"action": "verb", "verb": "{UNTIE_VERB}", "target": "{other.id}".'
-            )
+        for other in area.agents:
+            if other.id == agent.id:
+                continue
+            conds = get_conditions(other)
+            if not conds:
+                continue
+            rooted_other = conds.get(ROOTED)
+            states = []
+            if rooted_other is not None:
+                states.append("tied up" if rooted_other.get("untie") else "held in place")
+            if STUNNED in conds:
+                states.append("stunned")
+            line = f"- {other.name} ({other.id}) is {' and '.join(states)}."
+            if (
+                rooted_other is not None
+                and rooted_other.get("untie")
+                and chebyshev_distance(agent.position, other.position) <= 1
+            ):
+                line += (
+                    f' You are next to them; to free them: "action": "verb", '
+                    f'"verb": "{UNTIE_VERB}", "target": "{other.id}".'
+                )
+            lines.append(line)
     for verb, item, action in _item_condition_actions(session, agent):
         detail = describe(
             str(action.handler_params.get("condition") or ROOTED),
