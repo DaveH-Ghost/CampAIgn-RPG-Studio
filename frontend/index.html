@@ -41,7 +41,7 @@
       <button type="button" id="delete-area" class="area-manage-btn area-manage-btn--danger" title="Delete the active area (clears objects and agents first)">Del</button>
     </span>
 
-    <label class="active-agent-label">
+    <label class="active-agent-label" title="Whose turn it is. Run turn plays this character.">
 
       Active
 
@@ -49,7 +49,7 @@
 
     </label>
 
-    <button type="button" id="emit-event" class="emit-event-btn">Emit event…</button>
+    <button type="button" id="emit-event" class="emit-event-btn" title="Narrate something everyone nearby notices, like thunder or a door slamming">Emit event…</button>
 
     <span class="run-turn-wrap">
       <button type="button" id="run-turn" class="run-turn-btn">Run turn ▶</button>
@@ -58,7 +58,7 @@
 
     <button type="button" id="undo-turn" class="undo-turn-btn" disabled title="Undo last turn">Undo turn</button>
 
-    <button type="button" id="refresh">Refresh</button>
+    <button type="button" id="refresh" title="Reload the map and panels">Refresh</button>
 
     <span class="header-session-actions">
       <button type="button" id="open-settings" class="icon-btn" title="Settings" aria-label="Settings">
@@ -85,6 +85,16 @@
     <span id="status" aria-live="polite"></span>
 
   </header>
+
+  <div id="setup-banner" class="setup-banner" role="note" hidden>
+    <span>
+      <strong>One step left before the AI can play your NPCs:</strong>
+      add a key for an AI service (OpenRouter, Featherless) or point Studio at a model on
+      your own computer. Building maps, placing characters, and player turns already work.
+    </span>
+    <button type="button" id="setup-banner-open" class="setup-banner-btn">Set up AI</button>
+    <button type="button" id="setup-banner-dismiss" class="setup-banner-dismiss" aria-label="Hide this message">Not now</button>
+  </div>
 
   <nav class="app-tabs" role="tablist" aria-label="campaign-rpg-studio views">
     <button type="button" id="tab-main" class="app-tab active" role="tab" aria-selected="true">Main</button>

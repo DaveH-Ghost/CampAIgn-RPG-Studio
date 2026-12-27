@@ -55,6 +55,7 @@ import {
 import { initPlugins } from "./plugins.js";
 import { initPromptLayout, reloadPromptLayoutIfOpen } from "./promptLayout.js";
 import { initSettings } from "./settings.js";
+import { initSetupBanner } from "./setupBanner.js";
 import {
   activeAreaView,
   asArray,
@@ -904,10 +905,12 @@ initDecorations({
   },
   getSnapshot: () => lastSnapshot,
 });
+const setupBanner = initSetupBanner();
 initSettings({
   showToastFn: showToast,
-  onSettingsAppliedFn: () => {
+  onSettingsAppliedFn: (data) => {
     void refreshRunTurnTokenHint();
+    void setupBanner.refresh(data);
   },
 });
 initAppTabs();

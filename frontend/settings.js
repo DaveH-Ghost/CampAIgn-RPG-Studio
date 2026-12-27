@@ -112,7 +112,9 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
           ? "Local server: base URL comes from LOCAL_LLM_BASE_URL (default http://localhost:11434/v1). API key optional."
           : data.key_configured
             ? "API key configured (*****)."
-            : "No API key set in this session.";
+            : data.provider === "featherless"
+              ? "No API key yet. Create one in your account at featherless.ai and paste it above."
+              : "No API key yet. Sign up at openrouter.ai, add a little credit, create a key on its Keys page, and paste it above.";
     }
     syncProviderHints(data.provider || "openrouter", data.defaults);
   }
