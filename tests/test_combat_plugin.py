@@ -163,6 +163,11 @@ def test_start_combat_seeds_hp_and_end_clears(client):
     )
     assert end.json()["ok"] is True
     assert get_session().get_extension("combat")["active"] is False
+    # The fight's turn order ends with it: people who surrendered can act again,
+    # and the next fight rolls fresh instead of reusing this order.
+    from backend.initiative import initiative_enabled
+
+    assert initiative_enabled(get_session()) is False
 
 
 def test_emit_combat_start_tag(client):

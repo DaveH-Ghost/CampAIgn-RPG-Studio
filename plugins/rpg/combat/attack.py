@@ -420,8 +420,15 @@ def end_combat(session) -> dict[str, Any]:
         return {"ok": False, "message": "RPG plugin is not enabled."}
     if not state.combat_active(session):
         return {"ok": False, "message": "There is no fight going on."}
+    from backend.initiative import initiative_enabled, put_initiative
+
     state.set_combat_active(session, False)
     _clear_executions(session)
+    # The turn order belonged to the fight. Leaving it on would keep anyone who
+    # surrendered (or sat out) from ever acting again, and the next fight would
+    # reuse this order instead of rolling fresh.
+    if initiative_enabled(session):
+        put_initiative(session, enabled=False)
     emit = session.emit_area_event("[Combat End] Combat is over.")
     if not emit.ok:
         return {"ok": False, "message": emit.message}
