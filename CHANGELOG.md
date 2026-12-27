@@ -28,6 +28,15 @@ Nothing yet.
 | Hung AI requests | Could freeze a turn for 10+ minutes | Cancelled after 90 s (300 s local) with a clear error | `LLM_REQUEST_TIMEOUT=0` |
 | Memory dropdown | All five modules | **Recent turns** and **Affinity 2.0**; the other three are hidden but still run for existing agents and saves | — |
 | RPG stats | `CON STR DEX WIS INT CHM` | `STR DEX CON INT WIS CHA` | Old `CHM` values, actions and items are read as `CHA` |
+| Start combat | Refused unless initiative was on with an order | Everyone in the area rolls d20 + DEX bonus when initiative is off | Set up initiative yourself first; an existing order is kept |
+
+### Easier for new game masters
+
+- **Game stats (plugins)** group on Create/Edit agent: six ability scores, a plain skills line (`stealth 3, persuasion 1`) and Max/Current HP. No more editing `private_data` JSON to make a DEX 14 goblin.
+- **Starter weapons and armor** (`entity_templates/rpg-*.json`): Dagger, Club, Shortsword, Spear, Longsword, Greataxe, Shortbow, Light crossbow, Leather armor, Chain shirt, Chain mail. Add one from Inventory, click Equip, fight.
+- **Start combat** rolls initiative for the whole area when turn order is off.
+- **AI setup banner** under the header while no key is configured, with a Set up AI button; the Settings "no key" line says where to get one.
+- Plain-language help: hints under agent/object dialog fields, header tooltips, RPG panel text without JSON or handler jargon, handler dropdown descriptions with examples, and clearer interact/trigger choices.
 
 ### LLM settings
 
