@@ -33,6 +33,7 @@ def _load_domain(domain: str):
 # Ensure shared helpers are importable under the expected name for tests/host.
 _load_module("studio_plugin_rpg.common", _PLUGIN_DIR / "common.py")
 _load_module("studio_plugin_rpg.migrate", _PLUGIN_DIR / "migrate.py")
+conditions = _load_module("studio_plugin_rpg.conditions", _PLUGIN_DIR / "conditions.py")
 
 inventory = _load_domain("inventory")
 skills = _load_domain("skills")
@@ -98,6 +99,7 @@ def register(ctx):
     skills.register(ctx)
     resources.register(ctx)
     combat.register(ctx)
+    conditions.register(ctx)
 
     def on_session_loaded(session, **payload):
         del payload

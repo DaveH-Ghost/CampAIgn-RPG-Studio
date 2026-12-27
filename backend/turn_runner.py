@@ -96,6 +96,25 @@ def _failure(message: str, *, error_code: str | None = None, **extra: Any) -> di
     return payload
 
 
+def _apply_plugin_turn_filters(session: Session, agent, compound_turn):
+    """Run enabled plugins' turn filters; returns (turn, notes)."""
+    from backend.plugin_registry import is_plugin_enabled, list_installed_plugins
+
+    notes: list[str] = []
+    for manifest in list_installed_plugins():
+        if not manifest.turn_filters or not is_plugin_enabled(session, manifest.plugin_id):
+            continue
+        for fn in manifest.turn_filters:
+            compound_turn, note = fn(session, agent, compound_turn)
+            if note:
+                notes.append(str(note))
+    return compound_turn, notes
+
+
+def _with_notes(message: str, notes: list[str]) -> str:
+    return "\n".join([*notes, message]) if notes else message
+
+
 def run_manual_turn(
     session: Session,
     turn_payload: dict[str, Any],
@@ -125,6 +144,7 @@ def run_manual_turn(
     checkpoint = store.capture_checkpoint()
     prev_active = _active_agent_before_explicit_turn(session, agent_id)
     acting_id = agent.id
+    compound_turn, filter_notes = _apply_plugin_turn_filters(session, agent, compound_turn)
     result = session.run_compound_turn(compound_turn, agent_id=agent_id)
     if not result.ok or result.record is None:
         _restore_active_agent(session, prev_active)
@@ -140,7 +160,7 @@ def run_manual_turn(
     store.push_undo(checkpoint)
     return {
         "ok": True,
-        "message": result.message,
+        "message": _with_notes(result.message, filter_notes),
         "snapshot": normalize_state_snapshot(session.snapshot(include_private=True)),
         "steps": _serialize_steps(result.record),
         "manual_turn": True,
@@ -244,6 +264,7 @@ def _run_llm_turn(
         checkpoint = store.capture_checkpoint()
         prev_active = _active_agent_before_explicit_turn(session, agent_id)
         acting_id = agent.id
+        compound_turn, filter_notes = _apply_plugin_turn_filters(session, agent, compound_turn)
         result = session.run_compound_turn(compound_turn, agent_id=agent_id)
         if not result.ok or result.record is None:
             _restore_active_agent(session, prev_active)
@@ -259,7 +280,7 @@ def _run_llm_turn(
         store.push_undo(checkpoint)
         return {
             "ok": True,
-            "message": result.message,
+            "message": _with_notes(result.message, filter_notes),
             "snapshot": normalize_state_snapshot(session.snapshot(include_private=True)),
             "steps": _serialize_steps(result.record),
             "prompt": prompt,

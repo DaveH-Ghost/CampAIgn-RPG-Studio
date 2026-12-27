@@ -29,11 +29,15 @@ def format_combat_prompt(session, agent) -> str:
         hp_line = f"HP: {hp}{max_part}"
 
     ac = equip.compute_ac(session, agent)
+    conditions = sys.modules.get("studio_plugin_rpg.conditions")
+    restrained = bool(conditions and conditions.is_restrained(agent))
     lines = [
         "Combat:",
         f"- {hp_line}",
         f"- AC: {ac}",
     ]
+    if conditions is not None:
+        lines.extend(conditions.condition_prompt_lines(agent))
 
     weapon = equip.get_equipped_weapon(session, agent)
     armor = equip.get_equipped_armor(session, agent)
@@ -74,7 +78,11 @@ def format_combat_prompt(session, agent) -> str:
                 "",
                 "You are currently not in combat.",
                 "The game master starts combat; attack verbs (weapon actions or unarmed) work from then on.",
-                "Until then you can move, talk, emote, use objects, and equip or unequip gear.",
+                (
+                    "Until then you can talk, emote, use objects within reach, and equip or unequip gear."
+                    if restrained
+                    else "Until then you can move, talk, emote, use objects, and equip or unequip gear."
+                ),
             ]
         )
         return "\n".join(lines)

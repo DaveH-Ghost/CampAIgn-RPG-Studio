@@ -35,6 +35,8 @@ class PluginManifest:
     entity_form_sections: list[tuple[str, str, str, Callable, Callable]] = field(
         default_factory=list
     )
+    # fn(session, agent, compound_turn) -> (compound_turn, note | None)
+    turn_filters: list[Callable[..., Any]] = field(default_factory=list)
 
     def to_catalog_dict(self, *, enabled: bool) -> dict[str, Any]:
         return {
@@ -175,6 +177,16 @@ class PluginContext:
         the active agent (or empty). Host merges results from enabled plugins.
         """
         self._manifest.player_turn_assist = builder
+
+    def register_turn_filter(self, fn: Callable[..., Any]) -> None:
+        """
+        Adjust a compound turn just before it runs (LLM and manual turns).
+
+        *fn(session, agent, compound_turn)* returns ``(compound_turn, note)``;
+        *note* (or ``None``) is added to the turn message. Only runs while the
+        plugin is enabled for the session.
+        """
+        self._manifest.turn_filters.append(fn)
 
     def register_entity_form_section(
         self,
