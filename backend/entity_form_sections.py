@@ -54,6 +54,7 @@ def merged_entity_form_sections(
             private_key,
             builder,
             _apply,
+            _after_save,
         ) in manifest.entity_form_sections:
             if section_kind != cleaned_kind:
                 continue
@@ -128,8 +129,9 @@ def merge_entity_form_private_data(
             private_key,
             _builder,
             apply_values,
+            _after_save,
         ) in manifest.entity_form_sections:
-            if section_kind != cleaned_kind:
+            if section_kind != cleaned_kind or apply_values is None:
                 continue
             prefix = field_prefix(manifest.plugin_id, section_id)
             section_vals: dict[str, Any] = {}
@@ -159,3 +161,47 @@ def merge_entity_form_private_data(
         "ok": True,
         "private_data": json.dumps(blob, indent=2, sort_keys=True),
     }
+
+
+def run_entity_form_after_save(
+    session,
+    kind: str,
+    entity_id: str,
+    form_values: dict[str, Any],
+) -> dict[str, Any]:
+    """Run plugin ``after_save`` callbacks once the dialog saved *entity_id*."""
+    cleaned_kind = (kind or "").strip().lower()
+    entity = session.get_agent(entity_id) if cleaned_kind == "agent" else None
+    if cleaned_kind == "object":
+        located = session.find_object(entity_id)
+        entity = located[1] if located is not None else None
+    if entity is None:
+        return {"ok": False, "message": f"{entity_id!r} not found."}
+    values = form_values if isinstance(form_values, dict) else {}
+    notes: list[str] = []
+    for manifest in list_installed_plugins():
+        if not is_plugin_enabled(session, manifest.plugin_id):
+            continue
+        for (
+            section_kind,
+            section_id,
+            _key,
+            _builder,
+            _apply,
+            after_save,
+        ) in manifest.entity_form_sections:
+            if section_kind != cleaned_kind or after_save is None:
+                continue
+            prefix = field_prefix(manifest.plugin_id, section_id)
+            section_vals = {
+                str(k)[len(prefix) :]: v for k, v in values.items() if str(k).startswith(prefix)
+            }
+            if not section_vals:
+                continue
+            try:
+                note = after_save(session, entity, section_vals)
+            except Exception as exc:
+                return {"ok": False, "message": f"Plugin {manifest.plugin_id!r}: {exc}"}
+            if note:
+                notes.append(str(note))
+    return {"ok": True, "message": " ".join(notes)}

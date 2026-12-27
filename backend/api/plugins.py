@@ -44,6 +44,23 @@ def post_entity_form_sections_merge(body: dict) -> dict[str, object]:
     return result
 
 
+@router.post("/api/entity-form-sections/after-save")
+def post_entity_form_sections_after_save(body: dict) -> dict[str, object]:
+    from backend.entity_form_sections import run_entity_form_after_save
+    from backend.snapshot_compat import normalize_state_snapshot
+
+    session = get_session_store().session
+    result = run_entity_form_after_save(
+        session,
+        str(body.get("kind") or ""),
+        str(body.get("entity_id") or ""),
+        body.get("values") or {},
+    )
+    if result.get("ok"):
+        result["snapshot"] = normalize_state_snapshot(session.snapshot(include_private=True))
+    return result
+
+
 @router.post("/api/plugins/{plugin_id}/enable")
 def enable_plugin_route(plugin_id: str) -> dict[str, object]:
     result = post_enable_plugin(get_session_store().session, plugin_id)

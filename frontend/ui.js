@@ -29,6 +29,7 @@ import {
   postEditArea,
   postEntityPrivateData,
   postEvent,
+  postEntityFormAfterSave,
   postMergeEntityFormPrivateData,
   postSaveAreaTemplate,
   postSaveEntityTemplate,
@@ -780,6 +781,28 @@ async function resolvePrivateDataWithPlugins(kind, privateDataText, formData) {
   return merged.private_data ?? "";
 }
 
+function pluginFormValues(formData) {
+  const values = {};
+  for (const [key, value] of Object.entries(formData || {})) {
+    if (String(key).startsWith("efs_")) values[key] = value;
+  }
+  return values;
+}
+
+/**
+ * After a create/edit dialog saved, let plugins act on their fields outside
+ * private_data (e.g. give the chosen weapon). Returns { message, snapshot } or null.
+ */
+async function runPluginAfterSave(kind, entityId, formData) {
+  const values = pluginFormValues(formData);
+  if (!Object.keys(values).length) return null;
+  return postEntityFormAfterSave({ kind, entity_id: entityId, values });
+}
+
+function joinToast(first, extra) {
+  return [first, extra?.message].filter((part) => part && String(part).trim()).join(" ");
+}
+
 async function persistPrivateDataIfChanged(entityId, value, previous) {
   const next = String(value ?? "");
   const prev = String(previous ?? "");
@@ -918,8 +941,9 @@ function openCreateObjectModal(x, y) {
         if (!objectId) throw new Error("Created object id not found in response.");
         const privateData = await resolvePrivateDataWithPlugins("object", data.privateData, data);
         const privateResult = await persistPrivateDataIfChanged(objectId, privateData, "");
-        showToast(result.message, false);
-        await onStateChanged(privateResult?.snapshot ?? result.snapshot);
+        const after = await runPluginAfterSave("object", objectId, data);
+        showToast(joinToast(result.message, after), false);
+        await onStateChanged(after?.snapshot ?? privateResult?.snapshot ?? result.snapshot);
       },
     );
   })();
@@ -1164,8 +1188,9 @@ function openCreateAgentModal(x, y) {
       if (!agentId) throw new Error("Created agent id not found in response.");
       const privateData = await resolvePrivateDataWithPlugins("agent", data.privateData, data);
       const privateResult = await persistPrivateDataIfChanged(agentId, privateData, "");
-      showToast(result.message, false);
-      await onStateChanged(privateResult?.snapshot ?? result.snapshot);
+      const after = await runPluginAfterSave("agent", agentId, data);
+      showToast(joinToast(result.message, after), false);
+      await onStateChanged(after?.snapshot ?? privateResult?.snapshot ?? result.snapshot);
     });
   })();
 }
@@ -1277,8 +1302,9 @@ function openEditObjectModal(entity, areaId) {
           privateData,
           entity.private_data,
         );
-        showToast(committed.message, false);
-        await onStateChanged(committed.snapshot);
+        const after = await runPluginAfterSave("object", entity.id, data);
+        showToast(joinToast(committed.message, after), false);
+        await onStateChanged(after?.snapshot ?? committed.snapshot);
       },
     );
   })();
@@ -1406,8 +1432,9 @@ function openEditAgentModal(entity, areaId) {
           privateData,
           entity.private_data,
         );
-        showToast(committed.message, false);
-        await onStateChanged(committed.snapshot);
+        const after = await runPluginAfterSave("agent", entity.id, data);
+        showToast(joinToast(committed.message, after), false);
+        await onStateChanged(after?.snapshot ?? committed.snapshot);
       },
     );
   })();

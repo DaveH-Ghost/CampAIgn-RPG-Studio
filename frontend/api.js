@@ -814,6 +814,19 @@ export async function postMergeEntityFormPrivateData({ kind, private_data, value
   return data;
 }
 
+export async function postEntityFormAfterSave({ kind, entity_id, values }) {
+  const res = await fetch("/api/entity-form-sections/after-save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind, entity_id, values }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    throw new Error(data.detail || data.message || `HTTP ${res.status}`);
+  }
+  return data;
+}
+
 export async function fetchEntityTemplates() {
   const res = await fetch("/api/entity-templates");
   const data = await res.json();

@@ -31,9 +31,9 @@ class PluginManifest:
     panel_actions: dict[str, Callable[..., dict[str, Any]]] = field(default_factory=dict)
     interact_template_vars: list[dict[str, str]] = field(default_factory=list)
     player_turn_assist: Callable[[Any], list[dict[str, Any]]] | None = None
-    # (kind, section_id, private_key, builder, apply_values)
-    entity_form_sections: list[tuple[str, str, str, Callable, Callable]] = field(
-        default_factory=list
+    # (kind, section_id, private_key, builder, apply_values, after_save)
+    entity_form_sections: list[tuple[str, str, str, Callable, Callable | None, Callable | None]] = (
+        field(default_factory=list)
     )
     # fn(session, agent, compound_turn) -> (compound_turn, note | None)
     turn_filters: list[Callable[..., Any]] = field(default_factory=list)
@@ -231,8 +231,10 @@ class PluginContext:
         section_id: str,
         builder: Callable[..., dict[str, Any]],
         *,
-        private_key: str,
-        apply_values: Callable[[dict[str, Any] | None, dict[str, Any]], dict[str, Any] | None],
+        private_key: str = "",
+        apply_values: Callable[[dict[str, Any] | None, dict[str, Any]], dict[str, Any] | None]
+        | None = None,
+        after_save: Callable[..., str | None] | None = None,
     ) -> None:
         """
         Add a Plugins-group section on create/edit entity modals.
@@ -242,14 +244,22 @@ class PluginContext:
         use the same shapes as handler ``param_fields`` (plus optional ``value``).
         *apply_values(existing_block, field_values)* returns the new private_data
         sub-object, or ``None`` to remove *private_key*.
+        *after_save(session, entity, field_values)* (optional) runs after the
+        dialog saved the entity, for changes outside private_data (e.g. giving
+        items); it may return a short note for the toast. A section needs
+        *private_key* + *apply_values*, *after_save*, or both.
         """
         cleaned_kind = kind.strip().lower()
         if cleaned_kind not in ("object", "agent"):
             raise ValueError("entity form section kind must be 'object' or 'agent'")
         cleaned_id = section_id.strip()
-        cleaned_key = private_key.strip()
-        if not cleaned_id or not cleaned_key:
-            raise ValueError("section_id and private_key must be non-empty")
+        cleaned_key = (private_key or "").strip()
+        if not cleaned_id:
+            raise ValueError("section_id must be non-empty")
+        if bool(cleaned_key) != (apply_values is not None):
+            raise ValueError("private_key and apply_values go together")
+        if not cleaned_key and after_save is None:
+            raise ValueError("give private_key + apply_values, after_save, or both")
         self._manifest.entity_form_sections.append(
-            (cleaned_kind, cleaned_id, cleaned_key, builder, apply_values)
+            (cleaned_kind, cleaned_id, cleaned_key, builder, apply_values, after_save)
         )
