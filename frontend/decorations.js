@@ -128,6 +128,11 @@ export function renderSceneDecorations(view, elements) {
     if (background) {
       gridViewportBackgroundEl.appendChild(createViewportBackgroundElement(background));
     }
+    // With a background picture the white grid turns see-through, so the
+    // floor shows under the tiles (styles.css: .has-scene-background).
+    gridViewportBackgroundEl
+      .closest(".grid-viewport")
+      ?.classList.toggle("has-scene-background", Boolean(background));
   }
 
   gridSpritesEl.innerHTML = "";

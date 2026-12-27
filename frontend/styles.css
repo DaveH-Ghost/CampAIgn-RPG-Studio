@@ -1098,6 +1098,27 @@ textarea.player-turn-control {
   border: none;
 }
 
+/* Area has a background picture: let it show through the grid. */
+.has-scene-background .grid,
+.has-scene-background .tile {
+  background: transparent;
+}
+
+.has-scene-background .tile-covered {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Dim the picture outside the map so the edge of the area is clear. */
+.has-scene-background .grid-lines::after {
+  border-color: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 0 4000px rgba(0, 0, 0, 0.55);
+}
+
+.has-scene-background .grid-lines .tile-line {
+  border-right-color: rgba(255, 255, 255, 0.28);
+  border-bottom-color: rgba(255, 255, 255, 0.28);
+}
+
 .grid:not(.grid-with-lines-layer) .tile {
   border-right: 1px dashed rgba(0, 0, 0, 0.22);
   border-bottom: 1px dashed rgba(0, 0, 0, 0.22);
