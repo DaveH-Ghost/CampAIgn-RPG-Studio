@@ -38,7 +38,8 @@ logger = logging.getLogger(__name__)
 class SurrenderReply(BaseModel):
     """What an AI leader answers when another team surrenders."""
 
-    reasoning: str = Field(description="Why, in character, in one or two sentences.")
+    reasoning: str = Field(description="Private: why, in one or two sentences.")
+    say: str = Field(default="", description="What you call out to them, if anything.")
     accept: bool = Field(description="true = accept the surrender, false = keep fighting.")
 
 
@@ -129,14 +130,14 @@ def surrender_turn_verb(session, agent, area, turn):
 # --- answering --------------------------------------------------------------------
 
 
-def answer(session, team: str, other: str, accept: bool, *, by: str = "", why: str = "") -> str:
+def answer(session, team: str, other: str, accept: bool, *, by: str = "", say: str = "") -> str:
     """Record *other*'s answer to *team*'s surrender; returns the event text."""
     offer = _offers(session).get(team)
     if not offer or (offer.get("answers") or {}).get(other, False) is not None:
         return ""
     offer["answers"][other] = bool(accept)
     who = by or _name(session, teams.leader(session, other))
-    reason = f' "{why.strip()}"' if why.strip() else ""
+    reason = f' {who} says: "{say.strip()}"' if say.strip() else ""
     if accept:
         teams.add_truce(session, team, other)
         _call_off_executions(session, team, other)
@@ -182,6 +183,12 @@ def _leave_fight_if_done(session, team: str) -> None:
         new_index = kept.index(after[0]) if after else 0
     put_initiative(session, order=kept, index=new_index if kept else 0)
     session.emit_area_event(f"[Surrender] The {team} lay down their arms and leave the fight.")
+    fighting = [t for t in teams.team_names(session) if not _team_out(session, t)]
+    still_hostile = any(
+        not teams.at_peace(session, a, b) for a in fighting for b in fighting if a != b
+    )
+    if not still_hostile:
+        session.emit_area_event("[Combat] Nobody is left to fight; the battle is over.")
 
 
 # --- AI leaders -----------------------------------------------------------------
@@ -204,7 +211,8 @@ def ask_ai(session, leader_agent, team: str) -> SurrenderReply | None:
         "Accept: you stop fighting the "
         f"{team}; they leave the fight and their fallen are spared.\n"
         "Refuse: the fight goes on.\n"
-        'Answer only with JSON: {"reasoning": "...", "accept": true or false}.'
+        "Your reasoning is private; say is what you call out to them (may be empty).\n"
+        'Answer only with JSON: {"reasoning": "...", "say": "...", "accept": true or false}.'
     )
     prompt = PromptMessages(system=base.system, user=base.user + question)
     response = get_structured_turn(prompt, SurrenderReply)
@@ -229,7 +237,8 @@ def answer_ai_leaders(session, agent) -> None:
             reply = None
         if reply is None:
             continue
-        answer(session, team, other, reply.accept, by=lead.name, why=reply.reasoning)
+        logger.info("Surrender answer from %s: %s (%s)", lead.name, reply.accept, reply.reasoning)
+        answer(session, team, other, reply.accept, by=lead.name, say=reply.say)
 
 
 # --- player questions and GM panel ---------------------------------------------

@@ -1337,6 +1337,7 @@ def test_surrender_player_leader_accepts_and_team_leaves_fight(client, monkeypat
     order = get_initiative_state(session)["order"]
     assert order == [fighter.id]  # the goblins left the turn order
     assert any("The goblins lay down their arms" in e for e in _events(session))
+    assert any("Nobody is left to fight" in e for e in _events(session))
     # Truce: the party cannot attack them any more.
     from studio_plugin_rpg.combat import attack as combat_attack
 
@@ -1353,7 +1354,9 @@ def test_surrender_ai_leader_answers_out_of_turn(client, monkeypatch):
 
     def fake_ask(session_, leader_agent, team):
         seen["who"], seen["team"] = leader_agent.name, team
-        return surrender.SurrenderReply(reasoning="No mercy for raiders.", accept=False)
+        return surrender.SurrenderReply(
+            reasoning="They burned my village.", say="No mercy for raiders!", accept=False
+        )
 
     monkeypatch.setattr(surrender, "ask_ai", fake_ask)
     res = _surrender_turn(client, session.get_agent(foe.id), "We give up.")
@@ -1362,9 +1365,10 @@ def test_surrender_ai_leader_answers_out_of_turn(client, monkeypatch):
     assert surrender.pending(session) == []
     assert not teams.at_peace(session, "goblins", "party")
     assert any(
-        "Fighter refuses the surrender of the goblins" in e and "No mercy for raiders." in e
+        "Fighter refuses the surrender of the goblins" in e and "No mercy for raiders!" in e
         for e in _events(session)
     )
+    assert not any("burned my village" in e for e in _events(session))  # reasoning stays private
 
 
 def test_surrender_only_leader_and_gm_can_answer_from_panel(client, monkeypatch):
