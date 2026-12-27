@@ -111,6 +111,13 @@ export async function fetchPlayerMe(token) {
   return playerFetch(token, "/api/player/me");
 }
 
+export async function postPlayerAnswer(token, pluginId, questionId, option) {
+  return playerFetch(token, "/api/player/answer", {
+    method: "POST",
+    body: JSON.stringify({ plugin_id: pluginId, question_id: questionId, option }),
+  });
+}
+
 export async function postPlayerTurn(token, compoundTurn) {
   return playerFetch(token, "/api/player/turn", {
     method: "POST",

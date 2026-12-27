@@ -201,6 +201,7 @@ def build_player_view(session: Session, agent_id: str) -> dict[str, Any]:
         "recent_events": list(area_block.get("recent_events") or []),
         "history": build_player_history(agent),
         "assist": assist,
+        "questions": player_questions(session, agent),
         "social_candidates": social_candidates,
         **_combat_status_for_view(session, agent),
         **_skills_status_for_view(session, agent),
@@ -305,3 +306,34 @@ def _public_object(obj: dict[str, Any]) -> dict[str, Any]:
     # Player client should not see hidden; strip the flag if present.
     out.pop("hidden", None)
     return out
+
+
+def player_questions(session: Session, agent) -> list[dict[str, Any]]:
+    """Open plugin questions for this character (see register_player_questions)."""
+    from backend.plugin_registry import is_plugin_enabled, list_installed_plugins
+
+    out: list[dict[str, Any]] = []
+    for manifest in list_installed_plugins():
+        if not manifest.player_questions or not is_plugin_enabled(session, manifest.plugin_id):
+            continue
+        for list_fn, _answer in manifest.player_questions:
+            for question in list_fn(session, agent) or []:
+                if isinstance(question, dict) and question.get("id"):
+                    out.append({**question, "plugin_id": manifest.plugin_id})
+    return out
+
+
+def answer_player_question(
+    session: Session, agent, plugin_id: str, question_id: str, option: str
+) -> dict[str, Any]:
+    from backend.plugin_registry import is_plugin_enabled, list_installed_plugins
+
+    for manifest in list_installed_plugins():
+        if manifest.plugin_id != plugin_id or not is_plugin_enabled(session, plugin_id):
+            continue
+        for list_fn, answer_fn in manifest.player_questions:
+            ids = {q.get("id") for q in (list_fn(session, agent) or []) if isinstance(q, dict)}
+            if question_id in ids:
+                result = answer_fn(session, agent, question_id, option) or {}
+                return {"ok": bool(result.get("ok")), "message": str(result.get("message") or "")}
+    return {"ok": False, "message": "That question is no longer open."}

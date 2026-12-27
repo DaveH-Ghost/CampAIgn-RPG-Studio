@@ -201,6 +201,12 @@ class PlayerTurnRequest(BaseModel):
     compound_turn: dict[str, object]
 
 
+class PlayerAnswerRequest(BaseModel):
+    plugin_id: str = Field(min_length=1)
+    question_id: str = Field(min_length=1)
+    option: str = Field(min_length=1)
+
+
 class InitiativePutRequest(BaseModel):
     enabled: bool | None = None
     order: list[str] | None = None

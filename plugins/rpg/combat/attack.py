@@ -375,6 +375,9 @@ def _clear_executions(session) -> None:
     teams_mod = sys.modules.get("studio_plugin_rpg.combat.teams")
     if teams_mod is not None:
         teams_mod.clear(session)
+    surrender = sys.modules.get("studio_plugin_rpg.combat.surrender")
+    if surrender is not None:
+        surrender.clear_all(session)
 
 
 def end_combat(session) -> dict[str, Any]:

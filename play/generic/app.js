@@ -10,6 +10,7 @@ import {
   clearSeatToken,
   fetchPlayerView,
   loadSeatToken,
+  postPlayerAnswer,
   postPlayerTurn,
 } from "/play/generic/assets/api.js?v=2.0.0";
 import { renderSceneDecorations } from "/play/generic/assets/decorations.js?v=2.0.0";
@@ -666,9 +667,49 @@ function renderResources(view) {
   }
 }
 
+/** Plugin questions asked outside your turn (accept a surrender?). */
+function renderQuestions(view) {
+  const host = document.getElementById("play-questions");
+  if (!host) return;
+  const questions = asArray(view.questions);
+  host.innerHTML = "";
+  host.classList.toggle("hidden", questions.length === 0);
+  for (const question of questions) {
+    const card = document.createElement("div");
+    card.className = "play-question";
+    const text = document.createElement("p");
+    text.className = "play-question-text";
+    text.textContent = question.text || "";
+    card.appendChild(text);
+    const row = document.createElement("div");
+    row.className = "play-question-options";
+    for (const option of asArray(question.options)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "play-question-btn";
+      btn.textContent = option.label || option.id;
+      btn.addEventListener("click", async () => {
+        for (const b of row.querySelectorAll("button")) b.disabled = true;
+        try {
+          const result = await postPlayerAnswer(seatToken, question.plugin_id, question.id, option.id);
+          showToast(result.message || "Answered.", !result.ok);
+          if (result.view) renderView(result.view);
+        } catch (err) {
+          showToast(err?.message || "Could not send your answer.", true);
+          for (const b of row.querySelectorAll("button")) b.disabled = false;
+        }
+      });
+      row.appendChild(btn);
+    }
+    card.appendChild(row);
+    host.appendChild(card);
+  }
+}
+
 function renderView(view, opts = {}) {
   try {
     lastView = view;
+    renderQuestions(view);
     renderGrid(view);
     renderSidebar(view, opts);
     syncActingState(view);
@@ -879,6 +920,15 @@ function showAgentMenu(x, y, agent) {
     }
   } else {
     items.push({ label: "(you)", action: () => {}, hidden: false });
+    // Actions on yourself (Surrender for your team).
+    for (const row of asArray(lastView?.assist).filter((r) => r.id === agent.id)) {
+      for (const verb of asArray(row.verbs)) {
+        items.push({
+          label: row.label || verb,
+          action: () => queueAction({ kind: "verb", verb, target: agent.id, label: row.label || verb }),
+        });
+      }
+    }
   }
   showMenu(x, y, items);
 }

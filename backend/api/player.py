@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 
 from backend.initiative import can_agent_act
 from backend.player_seats import create_seat, resolve_seat, revoke_seat
-from backend.player_view import build_player_view
-from backend.schemas import CreateSeatRequest, PlayerTurnRequest
+from backend.player_view import answer_player_question, build_player_view
+from backend.schemas import CreateSeatRequest, PlayerAnswerRequest, PlayerTurnRequest
 from backend.session_store import get_session_store
 from backend.sse import sse_streaming_response
 from backend.turn_runner import run_manual_turn
@@ -173,3 +173,18 @@ def post_player_turn(
         "steps": result.get("steps") or [],
         "view": view,
     }
+
+
+@router.post("/api/player/answer")
+def post_player_answer(
+    body: PlayerAnswerRequest,
+    seat: Annotated[tuple[str, str, float | None], Depends(_require_seat)],
+) -> dict[str, object]:
+    """Answer a plugin question outside the player's turn (e.g. accept a surrender)."""
+    _token, agent_id, _expires = seat
+    session = get_session_store().session
+    agent = session.get_agent(agent_id)
+    if agent is None:
+        raise HTTPException(status_code=404, detail="Your character is gone.")
+    result = answer_player_question(session, agent, body.plugin_id, body.question_id, body.option)
+    return {**result, "view": build_player_view(session, agent_id)}

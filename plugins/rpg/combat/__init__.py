@@ -35,6 +35,7 @@ form_section = _import_plugin_module("form_section")
 gear_section = _import_plugin_module("gear_section")
 teams = _import_plugin_module("teams")
 execution = _import_plugin_module("execution")
+surrender = _import_plugin_module("surrender")
 
 PLUGIN_ID = state.RPG_PLUGIN_ID
 PLUGIN_LABEL = "Combat"
@@ -135,6 +136,7 @@ def _build_panel(session):
             "params_from_inputs": {"max_hp": "max_hp_input"},
         },
         _start_combat_section(session),
+        *surrender.panel_sections(session),
         {
             "type": "button",
             "id": "end_combat",
@@ -364,6 +366,11 @@ def _player_turn_assist(session):
             rows.append(
                 {"id": other.id, "label": f"Execute {other.name}", "verbs": [execution.VERB]}
             )
+        if surrender.why_cannot_surrender(session, agent) is None:
+            team = teams.team_of(session, agent.id)
+            rows.append(
+                {"id": agent.id, "label": f"Surrender for the {team}", "verbs": [surrender.VERB]}
+            )
     return rows
 
 
@@ -440,6 +447,7 @@ def register(ctx):
     ctx.register_player_turn_assist(_player_turn_assist)
     ctx.register_turn_override(attack.out_of_action_turn_override)
     execution.register(ctx)
+    surrender.register(ctx)
     ctx.register_token_status(_token_status)
     ctx.register_panel_action("start_combat", _start_combat_action)
     ctx.register_panel_action("end_combat", _end_combat_action)

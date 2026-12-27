@@ -45,6 +45,10 @@ class PluginManifest:
     after_turn_hooks: list[Callable[..., Any]] = field(default_factory=list)
     # fn(session, agent) -> list[str]: map status words (dead, downed, rooted)
     token_statuses: list[Callable[..., Any]] = field(default_factory=list)
+    # (list(session, agent) -> [question], answer(session, agent, question_id, option) -> dict)
+    player_questions: list[tuple[Callable[..., Any], Callable[..., Any]]] = field(
+        default_factory=list
+    )
     # (export(session, agent) -> dict | None, apply(session, agent, data) -> str | None)
     agent_template_data: list[tuple[Callable[..., Any], Callable[..., Any]]] = field(
         default_factory=list
@@ -220,6 +224,20 @@ class PluginContext:
     def register_after_turn(self, fn: Callable[..., Any]) -> None:
         """Run *fn(session, agent)* after that agent's turn succeeded (countdowns)."""
         self._manifest.after_turn_hooks.append(fn)
+
+    def register_player_questions(
+        self, list_fn: Callable[..., Any], answer_fn: Callable[..., Any]
+    ) -> None:
+        """
+        Ask a player something outside their turn (accept a surrender?).
+
+        ``list_fn(session, agent)`` returns open questions for that character:
+        ``[{"id": str, "text": str, "options": [{"id": str, "label": str}]}]``.
+        They reach the join client as ``questions`` in the player view.
+        ``answer_fn(session, agent, question_id, option_id)`` returns
+        ``{"ok": bool, "message": str}``.
+        """
+        self._manifest.player_questions.append((list_fn, answer_fn))
 
     def register_token_status(self, fn: Callable[..., Any]) -> None:
         """

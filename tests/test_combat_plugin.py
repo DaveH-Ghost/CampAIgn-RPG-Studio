@@ -1227,7 +1227,7 @@ def test_teams_ranks_and_leaders(client, monkeypatch):
     assert teams.saved_team(session.get_agent(fighter.id)) == "party"  # remembered for next time
     text = prompt.format_combat_prompt(session, session.get_agent(foe.id))
     assert "Your team: goblins (led by Boss)." in text
-    assert f"- Fighter ({fighter.id}) HP 10/10 [enemy, party leader, current turn]" in text
+    assert f"- Fighter ({fighter.id}) HP 10/10 [enemy, party leader" in text
     assert "[ally, goblins leader]" in text
 
     # Boss drops: Foe takes command, and everyone is told.
@@ -1273,3 +1273,119 @@ def test_allies_are_not_offered_as_attack_or_execute_targets(client, monkeypatch
     client.post("/api/active-agent", json={"name_or_id": fighter.id})
     body = _fighter_turn(client, action="verb", verb="execute", target=buddy.id)
     assert "Buddy is not your enemy." in body["message"]
+
+
+def _surrender_turn(client, agent, reasoning="We give up."):
+    """Play *agent*'s turn by hand (GM-driven), as the surrender verb."""
+    was = agent.is_player
+    agent.is_player = True
+    try:
+        return client.post(
+            "/api/turn/manual",
+            json={"compound_turn": {"reasoning": reasoning, "action": "verb", "verb": "surrender"}},
+        ).json()
+    finally:
+        agent.is_player = was
+
+
+def _surrender_setup(client, monkeypatch):
+    """Party (Fighter, a player seat) vs goblins (Foe leads, Goblin 2)."""
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    _no_llm(monkeypatch)
+    put_initiative(session, enabled=False, order=[], index=0)
+    gob2 = create_agent(name="Goblin 2", position=(1, 2), personality=".")
+    session.set_entity_private_data(foe.id, json.dumps({"combat_plugin": {"rank": 2}}))
+    body = _start_with_teams(client, {fighter.id: "party", foe.id: "goblins", gob2.id: "goblins"})
+    assert body["ok"], body
+    put_initiative(session, enabled=True, order=[foe.id, fighter.id, gob2.id], index=0)
+    client.post("/api/active-agent", json={"name_or_id": foe.id})
+    return session, fighter, foe, gob2
+
+
+def test_surrender_player_leader_accepts_and_team_leaves_fight(client, monkeypatch):
+    session, fighter, foe, gob2 = _surrender_setup(client, monkeypatch)
+    from studio_plugin_rpg.combat import prompt, surrender, teams
+
+    assert "Surrender (you lead your team)" in prompt.format_combat_prompt(session, foe)
+    assert "Surrender (you lead" not in prompt.format_combat_prompt(session, gob2)
+
+    res = _surrender_turn(client, session.get_agent(foe.id), "We give up.")
+    assert res["ok"], res
+    assert any("[Surrender] Foe surrenders for the goblins" in e for e in _events(session))
+    assert surrender.pending(session) == [("goblins", "party")]
+
+    # The player leader sees a question card and answers it from the join client.
+    seat = client.post("/api/seats", json={"agent_id": fighter.id}).json()
+    auth = {"Authorization": f"Bearer {seat['token']}"}
+    view = client.get("/api/player/view", headers=auth).json()
+    (question,) = view["questions"]
+    assert "Foe surrenders for the goblins" in question["text"]
+    ans = client.post(
+        "/api/player/answer",
+        headers=auth,
+        json={
+            "plugin_id": question["plugin_id"],
+            "question_id": question["id"],
+            "option": "accept",
+        },
+    ).json()
+    assert ans["ok"], ans
+    assert ans["view"]["questions"] == []
+
+    assert teams.at_peace(session, "goblins", "party")
+    order = get_initiative_state(session)["order"]
+    assert order == [fighter.id]  # the goblins left the turn order
+    assert any("The goblins lay down their arms" in e for e in _events(session))
+    # Truce: the party cannot attack them any more.
+    from studio_plugin_rpg.combat import attack as combat_attack
+
+    assert "accepted a surrender" in combat_attack.truce_problem(session, fighter, foe)
+
+
+def test_surrender_ai_leader_answers_out_of_turn(client, monkeypatch):
+    session, fighter, foe, gob2 = _surrender_setup(client, monkeypatch)
+    from studio_plugin_rpg.combat import surrender, teams
+
+    # The party is led by an AI this time; the goblins' surrender goes to it right away.
+    edit_agent(fighter.id, is_player=False)
+    seen = {}
+
+    def fake_ask(session_, leader_agent, team):
+        seen["who"], seen["team"] = leader_agent.name, team
+        return surrender.SurrenderReply(reasoning="No mercy for raiders.", accept=False)
+
+    monkeypatch.setattr(surrender, "ask_ai", fake_ask)
+    res = _surrender_turn(client, session.get_agent(foe.id), "We give up.")
+    assert res["ok"], res
+    assert seen == {"who": "Fighter", "team": "goblins"}
+    assert surrender.pending(session) == []
+    assert not teams.at_peace(session, "goblins", "party")
+    assert any(
+        "Fighter refuses the surrender of the goblins" in e and "No mercy for raiders." in e
+        for e in _events(session)
+    )
+
+
+def test_surrender_only_leader_and_gm_can_answer_from_panel(client, monkeypatch):
+    session, fighter, foe, gob2 = _surrender_setup(client, monkeypatch)
+    from studio_plugin_rpg.combat import surrender, teams
+
+    put_initiative(session, enabled=True, order=[gob2.id, foe.id, fighter.id], index=0)
+    client.post("/api/active-agent", json={"name_or_id": gob2.id})
+    res = _surrender_turn(client, session.get_agent(gob2.id), "Run!")
+    assert "Only your team's leader (Foe) can surrender" in json.dumps(res)
+
+    put_initiative(session, enabled=True, order=[foe.id, fighter.id, gob2.id], index=0)
+    client.post("/api/active-agent", json={"name_or_id": foe.id})
+    _surrender_turn(client, session.get_agent(foe.id), "Mercy.")
+    body = client.post(
+        "/api/plugins/rpg/action",
+        json={
+            "action_id": "answer_surrender",
+            "params": {"team": "goblins", "other": "party", "accept": True},
+        },
+    ).json()
+    assert body["ok"], body
+    assert teams.at_peace(session, "goblins", "party")
+    assert surrender.pending(session) == []

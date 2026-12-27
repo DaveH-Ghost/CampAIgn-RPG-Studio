@@ -2952,3 +2952,22 @@ textarea.player-turn-control {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   margin-bottom: 2px;
 }
+
+/* Join client: plugin questions (accept a surrender?) */
+.play-questions {
+  border: 2px solid #e0b25a;
+}
+.play-question-text {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.play-question-options {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.play-question-btn {
+  flex: 1;
+  padding: 6px 10px;
+  cursor: pointer;
+}

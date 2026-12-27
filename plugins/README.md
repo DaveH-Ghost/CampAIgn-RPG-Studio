@@ -49,6 +49,7 @@ Turn hooks (only while the plugin is enabled):
 - `register_turn_filter(fn)` — `fn(session, agent, turn)` returns `(turn, note)`; adjust a turn just before it runs (e.g. drop the move of a rooted agent).
 - `register_turn_override(fn)` — `fn(session, agent)` returns `(turn, note)` to play that turn instead, without asking the AI (e.g. stunned), or `(None, None)`.
 - `register_turn_start(fn)` — `fn(session, agent)` when that agent's turn starts, before overrides and before the prompt is built (the RPG plugin resolves prepared executions here). Undo of the turn also undoes what it changed.
+- `register_player_questions(list_fn, answer_fn)` — ask a player something outside their turn. `list_fn(session, agent)` returns `[{"id", "text", "options": [{"id", "label"}]}]`; the join client shows each as a card with buttons and sends the choice to `POST /api/player/answer`, which calls `answer_fn(session, agent, question_id, option_id)` → `{"ok", "message"}`. The RPG plugin uses it for "accept this surrender?".
 - `register_after_turn(fn)` — `fn(session, agent)` after that agent's turn (e.g. count down conditions).
 
 `register_token_status(fn)` — `fn(session, agent)` returns status words such as `["downed"]`. They arrive as `status` on each agent in `/api/state` and the player view; both maps add a `status-<word>` class to the token and list the words in its tooltip (the RPG plugin uses `dead`, `downed`, `rooted`, `stunned`). Never sent to the AI.
@@ -74,6 +75,7 @@ Lorebooks need no setup either: loaded lorebooks are always in the prompt (alway
 | `register_player_turn_assist` | Verb/target rows for Studio player-turn panel (when enabled) |
 | `register_entity_form_section` | Create/edit modal Plugins fields → `private_data` merge, optional `after_save` |
 | `register_turn_start` / `register_turn_filter` / `register_turn_override` / `register_after_turn` | Start, adjust, replace, or follow up a turn |
+| `register_player_questions` | Yes/no style questions for players outside their turn |
 | `register_token_status` | Status words on map tokens (GM and players) |
 | `register_agent_template_data` | Plugin data inside saved agent templates |
 | `on` | Session event listener (active when enabled) |

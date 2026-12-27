@@ -239,4 +239,19 @@ def format_combat_prompt(session, agent) -> str:
             lines.append(
                 "- Downed within 5 ft now: " + ", ".join(f"{o.name} ({o.id})" for o in downed)
             )
+    surrender = sys.modules.get("studio_plugin_rpg.combat.surrender")
+    if surrender is not None and surrender.why_cannot_surrender(session, agent) is None:
+        lines.extend(
+            [
+                "",
+                'Surrender (you lead your team): "action": "verb", "verb": "surrender". It uses '
+                "your action and gives up for your whole team; the other side's leader decides "
+                "whether to accept. If they accept, your team leaves the fight and your fallen "
+                "are spared.",
+            ]
+        )
+    if surrender is not None:
+        for team, other in surrender.pending(session):
+            if teams is not None and team == teams.team_of(session, agent.id):
+                lines.append(f"- Your team's surrender is waiting on the {other}.")
     return "\n".join(lines)
