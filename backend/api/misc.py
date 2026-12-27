@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from backend.command_dispatch import dispatch_command
@@ -15,6 +13,7 @@ from backend.decorations_api import reorder_decoration as api_reorder_decoration
 from backend.decorations_api import update_decoration as api_update_decoration
 from backend.interaction_handlers_api import get_interaction_handlers_catalog
 from backend.memory_modules_api import get_memory_modules_catalog
+from backend.messages import strip_cli_hints
 from backend.plugins_api import get_player_turn_assist_route
 from backend.schemas import (
     CommandRequest,
@@ -68,16 +67,6 @@ def put_coordinate_mode_route(body: CoordinateModeRequest) -> dict[str, object]:
         get_session_store().session,
         mode=body.mode,
     )
-
-
-_CLI_ID_HINT = re.compile(
-    r"\s*Use '(?:agents|objects)' or 'list' to (?:look up|see all)(?: \w+)? ids\."
-)
-
-
-def strip_cli_hints(message: str) -> str:
-    """Drop the engine's text-console tips ("Use 'objects' or 'list'…"); Studio has a map."""
-    return _CLI_ID_HINT.sub("", message or "").strip()
 
 
 @router.post("/api/command")

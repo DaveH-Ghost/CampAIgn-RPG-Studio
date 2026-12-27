@@ -1,6 +1,6 @@
 """Studio-side tidying of engine command messages."""
 
-from backend.api.misc import strip_cli_hints
+from backend.messages import strip_cli_hints
 
 
 def test_strip_cli_hints_removes_console_tips():
@@ -15,3 +15,10 @@ def test_strip_cli_hints_removes_console_tips():
         == "Agent 'agent_9' not found."
     )
     assert strip_cli_hints("Nothing to strip.") == "Nothing to strip."
+
+
+def test_strip_memory_tag():
+    assert (
+        strip_cli_hints('Created agent agent_goblin_02 "Goblin" at (8, 4). memory=recent_turns')
+        == 'Created agent agent_goblin_02 "Goblin" at (8, 4).'
+    )
