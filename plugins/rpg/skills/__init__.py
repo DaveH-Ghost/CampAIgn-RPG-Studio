@@ -74,22 +74,19 @@ def _build_panel(session):
         return {
             "title": "Skills",
             "description": PLUGIN_DESCRIPTION,
-            "sections": [{"type": "text", "content": "No active agent."}],
+            "sections": [
+                {
+                    "type": "text",
+                    "content": "Pick an agent in the Active dropdown to see their scores.",
+                }
+            ],
         }
     data = sheet.get_sheet(agent)
-    status = (
-        "Stored in private_data."
-        if data.get("initialized")
-        else "Not stored yet — checks still use defaults (all 10); click Initialize to write JSON."
-    )
+    status = "" if data.get("initialized") else " (not set yet, so every score counts as 10)"
     sections: list[dict[str, Any]] = [
         {
             "type": "text",
-            "content": (
-                f"Stats for {agent.name}. {status} "
-                "Edit via right-click → Edit agent → Advanced → private_data "
-                "(JSON key skills_plugin)."
-            ),
+            "content": f"Ability scores for {agent.name}{status}. The number in brackets is added to rolls.",
         },
         {
             "type": "key_value_list",

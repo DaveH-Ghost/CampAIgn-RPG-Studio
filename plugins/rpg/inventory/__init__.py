@@ -229,13 +229,13 @@ def _build_panel(session):
             "content": (
                 f"Carried by {agent.name}: {len(items)} item{'' if len(items) == 1 else 's'}."
                 if agent is not None
-                else "No active agent."
+                else "Pick an agent in the Active dropdown to see what they carry."
             ),
         },
         {
             "type": "template_id",
             "id": "grant_template_id",
-            "label": "Add object template to inventory",
+            "label": "Give the selected agent an item (starter weapons and armor start with rpg-)",
             "kind": "object",
         },
         {
@@ -250,8 +250,8 @@ def _build_panel(session):
             {
                 "type": "text",
                 "content": (
-                    "No items yet. Use Add to inventory above, or on a map object add action "
-                    f"pick_up with handler {_HANDLER_ID!r}."
+                    "Nothing carried yet. Use Add to inventory above, or give a map object a "
+                    f"pick_up action (handler {_HANDLER_ID}) so agents can pick it up."
                 ),
             }
         )
@@ -296,8 +296,8 @@ def _build_panel(session):
         {
             "type": "text",
             "content": (
-                f'Inventory turns: action "verb", target = item id, verb = action name '
-                f'or "{_DROP_VERB}". Give/show: target = "<agent_id> <item_id>" (range {social.SOCIAL_RANGE}).'
+                "On their turn, agents (and players) can use, drop, give, or show what "
+                f"they carry. Giving and showing need the other person within {social.SOCIAL_RANGE} tile."
             ),
         }
     )

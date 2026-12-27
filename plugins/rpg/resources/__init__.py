@@ -83,16 +83,21 @@ def _build_panel(session):
     agent = session.get_active_agent()
     sections: list[dict[str, Any]] = []
     if agent is None:
-        sections.append({"type": "text", "content": "No active agent."})
+        sections.append(
+            {
+                "type": "text",
+                "content": "Pick an agent in the Active dropdown to see their resources.",
+            }
+        )
     else:
         data = sheet.get_resources(agent)
         sections.append(
             {
                 "type": "text",
                 "content": (
-                    f"Resources for {agent.name}. Stored in private_data under "
-                    "resources_plugin. Agent entity templates already include "
-                    "private_data, so spawned agents keep their resources."
+                    f"Resources for {agent.name}: anything you want to count, like "
+                    "mana, arrows, or hunger. Add one with a name, current and max "
+                    "below. (Hit points live in Combat.)"
                 ),
             }
         )

@@ -65,12 +65,10 @@ def _build_panel(session):
         {
             "type": "text",
             "content": (
-                "Combat uses initiative order as the fighter list. "
-                "Start refuses if initiative is off or empty. "
-                "The combat section is added to each agent's prompt automatically. "
-                "Weapon/armor stats: object Edit → Plugins. "
-                "Attack verbs + hit/miss copy: Manage actions → handler combat_attack "
-                "(one or more names, e.g. swing and shoot)."
+                "Quick fight: give each fighter a weapon (Inventory → Add to inventory → "
+                "a starter weapon such as Dagger or Shortbow), click Equip below, then "
+                "Start combat. If turn order is off, everyone in this area rolls "
+                "initiative (d20 + DEX). Set HP on each agent's Edit → Game stats."
             ),
         },
         {
@@ -85,12 +83,12 @@ def _build_panel(session):
         {
             "type": "button",
             "id": "set_max_hp",
-            "label": "Set max HP (fills current HP)",
+            "label": "Set max HP (heals to full)",
             "inputs": [
                 {
                     "id": "max_hp_input",
                     "type": "number",
-                    "label": "Active agent max HP",
+                    "label": "Max HP for the selected agent",
                     "value": max_hp_value,
                     "min": 1,
                 },
@@ -120,7 +118,7 @@ def _build_panel(session):
                 "type": "key_value_list",
                 "items": [
                     {"key": f"{agent.name} HP", "value": hp_text},
-                    {"key": "AC", "value": str(equip.compute_ac(session, agent))},
+                    {"key": "Armor class (AC)", "value": str(equip.compute_ac(session, agent))},
                     {
                         "key": "Weapon",
                         "value": (
@@ -163,8 +161,8 @@ def _build_panel(session):
                     {
                         "type": "text",
                         "content": (
-                            f"GM equip for {agent.name} (set them active first). "
-                            "Equip/unequip without spending a turn."
+                            f"Gear {agent.name} is carrying. Equipping here does not "
+                            "use up their turn."
                         ),
                     }
                 )
@@ -192,8 +190,8 @@ def _build_panel(session):
                     {
                         "type": "text",
                         "content": (
-                            f"{agent.name} has no combat gear in inventory. "
-                            "Grant a weapon/armor template from the Inventory panel first."
+                            f"{agent.name} carries no weapon or armor, so they fight "
+                            "unarmed (1d4). Add one from Inventory → Add to inventory."
                         ),
                     }
                 )

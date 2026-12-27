@@ -246,7 +246,7 @@ def test_panel_shows_active_agent_sheet(client):
     text = str(panel["panel"])
     assert "Hero" in text
     assert "STR" in text
-    assert "skills_plugin" in text
+    assert "Game stats" in text
     assert "init_stats" in text
 
 
