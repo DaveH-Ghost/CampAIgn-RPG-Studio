@@ -36,6 +36,7 @@ gear_section = _import_plugin_module("gear_section")
 teams = _import_plugin_module("teams")
 execution = _import_plugin_module("execution")
 surrender = _import_plugin_module("surrender")
+lethal = _import_plugin_module("lethal")
 
 PLUGIN_ID = state.RPG_PLUGIN_ID
 PLUGIN_LABEL = "Combat"
@@ -137,11 +138,10 @@ def _build_panel(session):
         },
         _start_combat_section(session),
         *surrender.panel_sections(session),
-        {
-            "type": "button",
-            "id": "end_combat",
-            "label": "End combat",
-        },
+        *(
+            lethal.panel_sections(session)
+            or [{"type": "button", "id": "end_combat", "label": "End combat"}]
+        ),
     ]
 
     if agent is not None:
@@ -254,8 +254,13 @@ def _start_combat_action(session, params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _end_combat_action(session, params: dict[str, Any]) -> dict[str, Any]:
-    del params
-    return attack.end_combat(session)
+    killed = []
+    if (params or {}).get("lethal") in (True, "true", "True", 1, "1"):
+        killed = lethal.carry_out(session)
+    result = attack.end_combat(session)
+    if killed and result.get("ok"):
+        result["message"] = " ".join([*killed, str(result.get("message") or "")]).strip()
+    return result
 
 
 def _set_max_hp_action(session, params: dict[str, Any]) -> dict[str, Any]:

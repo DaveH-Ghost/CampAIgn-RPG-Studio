@@ -288,11 +288,13 @@ def build_hit_points_section(session, entity) -> dict[str, Any]:
                 "label": "Traits",
                 "type": "text",
                 "value": ", ".join(traits),
-                "placeholder": "e.g. frail, ruthless",
+                "placeholder": "e.g. frail, ruthless, lethal",
                 "hint": (
                     "Frail: dies at 0 HP instead of being downed (minions, skeletons). "
                     "Ruthless: can execute a downed foe within 5 ft during combat; "
-                    "it dies at the start of the Ruthless character's next turn."
+                    "it dies at the start of the Ruthless character's next turn. "
+                    "Lethal: when its side wins (every enemy downed, no surrender "
+                    "accepted), End combat can let it finish off the downed enemies."
                 ),
             },
             {
