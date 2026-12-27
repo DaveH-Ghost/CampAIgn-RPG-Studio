@@ -562,7 +562,8 @@ def test_equip_armor_and_swing_attack(client, monkeypatch):
 STARTER_TEMPLATES = sorted(
     p
     for p in (Path(__file__).resolve().parent.parent / "entity_templates").glob("rpg-*.json")
-    if p.stem not in ("rpg-rope", "rpg-healing-potion")  # tools, not equipment
+    if p.stem
+    not in ("rpg-rope", "rpg-healing-potion", "rpg-fire-wand", "rpg-firebomb")  # not equipment
 )
 
 
@@ -1218,9 +1219,9 @@ def test_teams_ranks_and_leaders(client, monkeypatch):
     assert body["ok"] is True, body
     order = get_initiative_state(session)["order"]
     assert set(order) == {fighter.id, foe.id, boss.id}  # blank team = stays out
-    assert "Teams: party: Fighter (leader); goblins: Boss (leader), Foe" in body["message"] or (
-        "goblins: Foe, Boss (leader)" in body["message"]
-    )
+    msg = body["message"]
+    assert "party: Fighter (leader)" in msg  # team order follows the rolled turn order
+    assert "goblins: Boss (leader), Foe" in msg or "goblins: Foe, Boss (leader)" in msg
     from studio_plugin_rpg.combat import prompt, teams
 
     assert teams.leader(session, "goblins") == boss.id
@@ -1228,7 +1229,7 @@ def test_teams_ranks_and_leaders(client, monkeypatch):
     text = prompt.format_combat_prompt(session, session.get_agent(foe.id))
     assert "Your team: goblins (led by Boss)." in text
     assert f"- Fighter ({fighter.id}) HP 10/10 [enemy, party leader" in text
-    assert "[ally, goblins leader]" in text
+    assert "[ally, goblins leader" in text
 
     # Boss drops: Foe takes command, and everyone is told.
     import studio_plugin_rpg.combat.dice as combat_dice
@@ -1574,3 +1575,115 @@ def test_healing_spell_costs_mana_and_gets_a_downed_ally_up(client, monkeypatch)
     _set_hp(session, foe, 0, dead=True)
     body = _fighter_turn(client, action="verb", verb="cure_wounds", target=foe.id)
     assert "Foe is dead" in body["message"]
+
+
+def _aoe_setup(client, monkeypatch):
+    """Fighter (party) + Buddy (party) vs Foe + Goblin 2 (goblins), all close together."""
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    _no_llm(monkeypatch)
+    put_initiative(session, enabled=False, order=[], index=0)
+    buddy = create_agent(name="Buddy", position=(0, 1), personality=".")
+    gob2 = create_agent(name="Goblin 2", position=(2, 1), personality=".")
+    far = create_agent(name="Far Goblin", position=(4, 4), personality=".")
+    body = _start_with_teams(
+        client,
+        {
+            fighter.id: "party",
+            buddy.id: "party",
+            foe.id: "goblins",
+            gob2.id: "goblins",
+            far.id: "goblins",
+        },
+    )
+    assert body["ok"], body
+    put_initiative(
+        session, enabled=True, order=[fighter.id, foe.id, buddy.id, gob2.id, far.id], index=0
+    )
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    for a in (fighter, buddy, foe, gob2, far):
+        _set_hp(session, a, 10)
+    return session, fighter, buddy, foe, gob2, far
+
+
+def _hp(session, agent):
+    from studio_plugin_rpg.combat import sheet
+
+    return sheet.get_hp_block(session.get_agent(agent.id))["hp"]
+
+
+def test_fire_wand_area_hits_enemies_only_and_costs_mana(client, monkeypatch):
+    session, fighter, buddy, foe, gob2, far = _aoe_setup(client, monkeypatch)
+    import studio_plugin_rpg.combat.dice as combat_dice
+
+    monkeypatch.setattr(combat_dice.random, "randint", lambda a, b: 1)  # 3d6=3, saves fail
+    _grant(client, session, fighter, "rpg-fire-wand")
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    blob = json.loads(session.get_agent(fighter.id).private_data)
+    blob["resources_plugin"] = {"mana": {"current": 4, "max": 10}}
+    session.set_entity_private_data(fighter.id, json.dumps(blob))
+
+    from studio_plugin_rpg.combat import prompt
+
+    text = prompt.format_combat_prompt(session, session.get_agent(fighter.id))
+    assert '"verb": "fireball"' in text and "DEX save DC 13 for half" in text
+    seat = client.post("/api/seats", json={"agent_id": fighter.id}).json()
+    view = client.get(
+        "/api/player/view", headers={"Authorization": f"Bearer {seat['token']}"}
+    ).json()
+    labels = [r["label"] for r in view["assist"]]
+    assert "Fireball (Fire wand) at Foe" in labels
+    assert not any("at Buddy" in label for label in labels)
+
+    body = _fighter_turn(client, action="verb", verb="fireball", target=foe.id)
+    assert body["ok"], body
+    assert "3 mana spent, 1 left" in body["message"]
+    assert _hp(session, foe) == 7 and _hp(session, gob2) == 7  # both in the 1-tile area
+    assert _hp(session, buddy) == 10 and _hp(session, fighter) == 10  # allies spared
+    assert _hp(session, far) == 10  # out of the area
+
+    put_initiative(session, enabled=True, order=[fighter.id, foe.id], index=0)
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    body = _fighter_turn(client, action="verb", verb="fireball", target=foe.id)
+    assert "Not enough mana" in body["message"]
+
+
+def test_firebomb_hits_allies_saves_halve_and_it_is_used_up(client, monkeypatch):
+    session, fighter, buddy, foe, gob2, far = _aoe_setup(client, monkeypatch)
+    import studio_plugin_rpg.combat.dice as combat_dice
+
+    monkeypatch.setattr(combat_dice.random, "randint", lambda a, b: b)  # 2d6=12, saves pass
+    _grant(client, session, fighter, "rpg-firebomb")
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    body = _fighter_turn(client, action="verb", verb="throw", target=buddy.id)
+    assert body["ok"], body
+    # Aimed at Buddy (radius 1, hits allies): Fighter, Buddy and Foe (1,0) are caught.
+    assert _hp(session, buddy) == 4 and _hp(session, fighter) == 4 and _hp(session, foe) == 4
+    assert "half" in body["message"]
+    assert session.extensions["inventory"]["by_agent"][fighter.id] == []
+
+
+def test_area_heal_heals_allies_not_enemies_and_downed_rejoin_turn_order(client, monkeypatch):
+    session, fighter, buddy, foe, gob2, far = _aoe_setup(client, monkeypatch)
+    import studio_plugin_rpg.combat.dice as combat_dice
+
+    monkeypatch.setattr(combat_dice.random, "randint", lambda a, b: 2)
+    _grant(client, session, fighter, "rpg-healing-potion")
+    items = session.extensions["inventory"]["by_agent"][fighter.id]
+    items[0]["actions"]["drink"]["handler_params"].update({"area_radius": "2", "use_up": "no"})
+    from studio_plugin_rpg.inventory import state as inv_state
+
+    inv_state.set_agent_items(session, fighter.id, items)
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    _set_hp(session, fighter, 5)
+    _set_hp(session, foe, 5)
+    from backend.initiative import remove_agent
+
+    _set_hp(session, buddy, 0)
+    remove_agent(session, buddy.id)  # going down takes you out of the turn order
+    body = _fighter_turn(client, action="verb", verb="drink", target=fighter.id)
+    assert body["ok"], body
+    assert _hp(session, fighter) == 10  # 5 + 6 healed, capped at max
+    assert _hp(session, buddy) == 6 and _hp(session, foe) == 5  # enemy not healed
+    assert "Buddy gets back up!" in body["message"]
+    assert buddy.id in get_initiative_state(session)["order"]

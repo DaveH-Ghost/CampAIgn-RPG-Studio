@@ -47,6 +47,9 @@ def set_agent_items(session, agent_id: str, items: list[dict[str, Any]]) -> None
     healing = sys.modules.get("studio_plugin_rpg.combat.healing")
     if healing is not None:
         healing.ensure_verbs_for_items(items)
+    spells = sys.modules.get("studio_plugin_rpg.combat.spells")
+    if spells is not None:
+        spells.ensure_verbs_for_items(items)
 
 
 def forget_agent(session, agent=None, **payload) -> None:

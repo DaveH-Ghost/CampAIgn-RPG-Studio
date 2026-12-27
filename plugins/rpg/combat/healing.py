@@ -54,6 +54,13 @@ PARAM_FIELDS = [
         "default": "anyone",
     },
     {
+        "name": "area_radius",
+        "label": "Area radius in tiles (0 = one person); heals you and allies around the target",
+        "type": "number",
+        "default": "0",
+        "min": 0,
+    },
+    {
         "name": "cost_resource",
         "label": "Costs resource (blank = free), e.g. mana",
         "type": "text",
@@ -123,10 +130,42 @@ def validate_params(params: dict[str, str]) -> str | None:
         return f"Heals: {rolled}"
     if str(params.get("who") or "anyone") not in WHO:
         return "who must be anyone, self or others."
-    raw = str(params.get("cost_amount") or "").strip()
-    if raw and (not raw.isdigit()):
-        return "Cost amount must be a whole number."
+    for key in ("cost_amount", "area_radius"):
+        raw = str(params.get(key) or "").strip()
+        if raw and not raw.isdigit():
+            return f"{key} must be a whole number."
     return None
+
+
+def _radius(params: dict[str, Any]) -> int:
+    raw = str(params.get("area_radius") or "0").strip()
+    return int(raw) if raw.isdigit() else 0
+
+
+def _hurt(agent) -> bool:
+    block = sheet.get_hp_block(agent)
+    hp, max_hp = block.get("hp"), block.get("max_hp")
+    return not (hp is not None and max_hp is not None and int(hp) >= int(max_hp))
+
+
+def recipients(session, agent, center, params) -> list:
+    """Who an (area) heal aimed at *center* reaches: hurt, alive, friendly."""
+    radius = _radius(params)
+    if radius <= 0:
+        return [center]
+    teams = sys.modules.get("studio_plugin_rpg.combat.teams")
+    area = session.get_area_for_agent(center)
+    out = []
+    for other in list(getattr(area, "agents", None) or []):
+        if chebyshev_distance(other.position, center.position) > radius:
+            continue
+        if sheet.is_dead(other) or not _hurt(other):
+            continue
+        if other.id != agent.id and teams is not None:
+            if teams.relation(session, agent.id, other.id) in ("enemy", "truce"):
+                continue
+        out.append(other)
+    return out
 
 
 def heal_stub(session, area, agent, obj, action) -> str | None:
@@ -175,10 +214,10 @@ def why_cannot_heal(session, agent, item, action, target) -> str | None:
         action
     ):
         return f"{target.name} is too far away (range {_reach(action)})."
-    block = sheet.get_hp_block(target)
-    hp, max_hp = block.get("hp"), block.get("max_hp")
-    if hp is not None and max_hp is not None and int(hp) >= int(max_hp):
+    if _radius(params) <= 0 and not _hurt(target):
         return f"{target.name} is not hurt."
+    if _radius(params) > 0 and not recipients(session, agent, target, params):
+        return f"Nobody around {target.name} needs healing."
     return cost_problem(agent, params)
 
 
@@ -210,19 +249,44 @@ def _make_executor(verb: str):
     return executor
 
 
+def _heal_one(session, target, amount: int) -> tuple[int, int, int, bool]:
+    """Heal *target* by *amount*: (gained, after, max_hp, got_up)."""
+    sheet.ensure_default_hp(session, target)
+    block = sheet.get_hp_block(target)
+    before = int(block.get("hp") or 0)
+    max_hp = int(block.get("max_hp") or before)
+    after = min(max_hp, max(0, before) + amount)
+    sheet.write_hp(session, target, hp=after, max_hp=max_hp)
+    got_up = before <= 0 < after
+    if got_up:
+        _call_off_executions(session, target)
+        _rejoin_turn_order(session, target)
+        attack.queue_area_event(session, f"[Healing] {target.name} is back on their feet.")
+    return after - max(0, before), after, max_hp, got_up
+
+
+def _rejoin_turn_order(session, target) -> None:
+    """Going down removed them from the turn order; back up = back in, at the end."""
+    if not state.combat_active(session):
+        return
+    teams = sys.modules.get("studio_plugin_rpg.combat.teams")
+    if teams is not None and teams.fight_teams(session) and not teams.team_of(session, target.id):
+        return  # was never part of this fight
+    from backend.initiative import get_initiative_state, put_initiative
+
+    init = get_initiative_state(session)
+    order = list(init.get("order") or [])
+    if target.id in order:
+        return
+    put_initiative(session, order=[*order, target.id], index=int(init.get("index") or 0))
+
+
 def _heal(session, agent, item, action, target) -> ActionOutcome | str:
     params = dict(action.handler_params or {})
     rolled = dice.roll_damage(str(params.get("heal") or "1"))
     if isinstance(rolled, str):
         return rolled
-    sheet.ensure_default_hp(session, target)
-    block = sheet.get_hp_block(target)
-    before = int(block.get("hp") or 0)
-    max_hp = int(block.get("max_hp") or before)
-    after = min(max_hp, max(0, before) + int(rolled["total"]))
-    err = sheet.write_hp(session, target, hp=after, max_hp=max_hp)
-    if err:
-        return err
+    healed = recipients(session, agent, target, params)
     spent = pay_cost(session, agent, params)
     item_name = str(item.get("name") or "item")
     if str(params.get("use_up") or "no") == "yes":
@@ -230,21 +294,18 @@ def _heal(session, agent, item, action, target) -> ActionOutcome | str:
         items, index = inv.find_item(session, agent.id, str(item.get("item_id")))
         if index is not None:
             inv.set_agent_items(session, agent.id, items[:index] + items[index + 1 :])
-    who = "yourself" if target.id == agent.id else target.name
-    gained = after - max(0, before)
-    note = ""
-    if before <= 0 < after:
-        note = f" {target.name} gets back up!"
-        _call_off_executions(session, target)
-        attack.queue_area_event(session, f"[Healing] {target.name} is back on their feet.")
-    result = (
-        f"You heal {who} with {item_name}: +{gained} HP ({rolled['detail']}), "
-        f"now {after}/{max_hp}.{spent}{note}"
-    )
-    passive = (
-        f"{agent.name} heals {'themself' if target.id == agent.id else target.name} "
-        f"with {item_name} (+{gained} HP).{note}"
-    )
+    parts, passive_parts = [], []
+    for who in healed:
+        gained, after, max_hp, got_up = _heal_one(session, who, int(rolled["total"]))
+        name = "yourself" if who.id == agent.id else who.name
+        up = f" {who.name} gets back up!" if got_up else ""
+        parts.append(f"{name} +{gained} HP, now {after}/{max_hp}.{up}")
+        them = "themself" if who.id == agent.id else who.name
+        passive_parts.append(f"{them} +{gained} HP.{up}")
+    radius = _radius(params)
+    where = f" around {target.name} ({radius} tiles)" if radius > 0 else ""
+    result = f"You heal with {item_name}{where} ({rolled['detail']}): " + " ".join(parts) + spent
+    passive = f"{agent.name} heals with {item_name}{where}: " + " ".join(passive_parts)
     return ActionOutcome(result=result, passive_result=passive)
 
 

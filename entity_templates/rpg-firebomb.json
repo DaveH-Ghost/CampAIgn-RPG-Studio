@@ -1,0 +1,46 @@
+{
+  "template_version": 1,
+  "kind": "object",
+  "name": "Firebomb",
+  "description": "A clay pot of sticky oil with a cloth fuse.",
+  "passive_description": "A clay firebomb.",
+  "appearance": "",
+  "width": 1,
+  "height": 1,
+  "blocks_movement": false,
+  "movement_exceptions": [],
+  "hidden": false,
+  "private_data": "",
+  "actions_detail": {
+    "throw": {
+      "range": 4,
+      "result": "",
+      "passive_result": "",
+      "handler_id": "combat_spell",
+      "handler_params": {
+        "on_hit_root": "",
+        "on_hit_stun": "",
+        "cost_resource": "",
+        "cost_amount": "",
+        "use_up": "yes",
+        "damage": "2d6",
+        "stat": "DEX",
+        "area_radius": "1",
+        "hits_allies": "yes",
+        "save_ability": "DEX",
+        "save_dc": "12"
+      },
+      "kind": "interact",
+      "enabled": true
+    },
+    "pick_up": {
+      "range": 1,
+      "result": "You pick up the firebomb.",
+      "passive_result": "{actor} picks up a clay firebomb.",
+      "handler_id": "inventory_pick_up",
+      "handler_params": {},
+      "kind": "interact",
+      "enabled": true
+    }
+  }
+}

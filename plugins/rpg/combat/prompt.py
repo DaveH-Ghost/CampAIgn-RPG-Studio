@@ -76,6 +76,9 @@ def format_combat_prompt(session, agent) -> str:
     healing = sys.modules.get("studio_plugin_rpg.combat.healing")
     if healing is not None:
         lines.extend(healing.prompt_lines(session, agent))
+    spells = sys.modules.get("studio_plugin_rpg.combat.spells")
+    if spells is not None:
+        lines.extend(spells.prompt_lines(session, agent))
 
     weapon = equip.get_equipped_weapon(session, agent)
     armor = equip.get_equipped_armor(session, agent)

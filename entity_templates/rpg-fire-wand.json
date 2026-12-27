@@ -1,0 +1,46 @@
+{
+  "template_version": 1,
+  "kind": "object",
+  "name": "Fire wand",
+  "description": "A charred wooden wand that smells of smoke.",
+  "passive_description": "A charred wand.",
+  "appearance": "",
+  "width": 1,
+  "height": 1,
+  "blocks_movement": false,
+  "movement_exceptions": [],
+  "hidden": false,
+  "private_data": "",
+  "actions_detail": {
+    "fireball": {
+      "range": 6,
+      "result": "",
+      "passive_result": "",
+      "handler_id": "combat_spell",
+      "handler_params": {
+        "on_hit_root": "",
+        "on_hit_stun": "",
+        "cost_resource": "mana",
+        "cost_amount": "3",
+        "use_up": "no",
+        "damage": "3d6",
+        "stat": "INT",
+        "area_radius": "1",
+        "hits_allies": "no",
+        "save_ability": "DEX",
+        "save_dc": "13"
+      },
+      "kind": "interact",
+      "enabled": true
+    },
+    "pick_up": {
+      "range": 1,
+      "result": "You pick up the wand.",
+      "passive_result": "{actor} picks up a charred wand.",
+      "handler_id": "inventory_pick_up",
+      "handler_params": {},
+      "kind": "interact",
+      "enabled": true
+    }
+  }
+}
