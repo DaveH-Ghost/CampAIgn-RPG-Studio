@@ -362,8 +362,13 @@ def describe(action) -> str:
     bits = [f"{params.get('damage')} damage", f"range {_reach(action)}"]
     radius = _int(params.get("area_radius"), 0)
     if radius > 0:
-        allies = "everyone, allies and you too" if params.get("hits_allies") == "yes" else "enemies"
-        bits.append(f"hits {allies} within {radius} tiles of the target")
+        if params.get("hits_allies") == "yes":
+            bits.append(
+                f"hits EVERYONE within {radius} tiles of the target, allies included; "
+                f"you are hit too unless you are more than {radius} tiles from the target"
+            )
+        else:
+            bits.append(f"hits enemies within {radius} tiles of the target")
     if params.get("save_ability"):
         bits.append(f"{params['save_ability']} save DC {_int(params.get('save_dc'), 13)} for half")
     name, amount = healing.cost_of(params)

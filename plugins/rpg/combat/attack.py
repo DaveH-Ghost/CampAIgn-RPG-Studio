@@ -307,6 +307,10 @@ def start_combat(session, teams: dict[str, str] | None = None) -> dict[str, Any]
         joining = {
             aid for aid, team in chosen.items() if team and _can_fight(session.get_agent(aid))
         }
+        for aid, team in chosen.items():
+            left_out = session.get_agent(aid)
+            if not team and left_out is not None and teams_mod.saved_team(left_out) != "none":
+                sheet.write_combat_field(session, left_out, "team", "none")  # remember it
         if not joining:
             return {"ok": False, "message": "Give at least one character a team to fight."}
         if have_order:
@@ -321,8 +325,12 @@ def start_combat(session, teams: dict[str, str] | None = None) -> dict[str, Any]
         if err:
             return {"ok": False, "message": err}
     elif not have_order:
-        # No turn order yet: everyone in the area rolls initiative (d20 + DEX).
-        order, rolled_note = roll_initiative_for_area(session)
+        # No turn order yet: everyone in the area with a team rolls (d20 + DEX).
+        area = session.areas.get(session.active_area_id)
+        with_team = {
+            a.id for a in (getattr(area, "agents", None) or []) if teams_mod.default_team(a)
+        }
+        order, rolled_note = roll_initiative_for_area(session, only=with_team)
         if not order:
             return {
                 "ok": False,
@@ -477,6 +485,9 @@ def _apply_damage_and_maybe_down(
     teams_mod = sys.modules.get("studio_plugin_rpg.combat.teams")
     if teams_mod is not None and not already_down:
         teams_mod.announce_new_leader(session, target, queue_area_event)
+        note = teams_mod.side_down_note(session, target)
+        if note:
+            queue_area_event(session, note)
     return new_hp, True, killed
 
 

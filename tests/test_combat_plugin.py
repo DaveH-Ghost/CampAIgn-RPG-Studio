@@ -1687,3 +1687,36 @@ def test_area_heal_heals_allies_not_enemies_and_downed_rejoin_turn_order(client,
     assert _hp(session, buddy) == 6 and _hp(session, foe) == 5  # enemy not healed
     assert "Buddy gets back up!" in body["message"]
     assert buddy.id in get_initiative_state(session)["order"]
+
+
+def test_blank_team_is_remembered_and_side_down_is_announced(client, monkeypatch):
+    fighter, foe = _setup_fighters(client)
+    session = get_session()
+    _no_llm(monkeypatch)
+    put_initiative(session, enabled=False, order=[], index=0)
+    captive = create_agent(name="Captive", position=(3, 3), personality=".")
+    body = _start_with_teams(client, {fighter.id: "party", foe.id: "goblins", captive.id: ""})
+    assert body["ok"], body
+    from studio_plugin_rpg.combat import teams
+
+    assert teams.saved_team(session.get_agent(captive.id)) == "none"
+    # Next fight: the captive's box starts blank.
+    assert teams.default_team(session.get_agent(captive.id)) == ""
+
+    import studio_plugin_rpg.combat.dice as combat_dice
+
+    monkeypatch.setattr(combat_dice, "roll_d20", lambda rng=None: 20)
+    _set_hp(session, foe, 1)
+    put_initiative(session, enabled=True, order=[fighter.id, foe.id], index=0)
+    client.post("/api/active-agent", json={"name_or_id": fighter.id})
+    _fighter_turn(client, action="verb", verb="unarmed", target=foe.id)
+    assert "[Combat] Everyone on the goblins side is down." in _events(session)
+
+
+def test_firebomb_prompt_warns_about_hitting_yourself(client, monkeypatch):
+    session, fighter, buddy, foe, gob2, far = _aoe_setup(client, monkeypatch)
+    _grant(client, session, fighter, "rpg-firebomb")
+    from studio_plugin_rpg.combat import prompt
+
+    text = prompt.format_combat_prompt(session, session.get_agent(fighter.id))
+    assert "you are hit too unless you are more than 1 tiles from the target" in text

@@ -108,10 +108,11 @@ def _build_panel(session):
         {
             "type": "text",
             "content": (
-                "Quick fight: give each fighter a weapon (Inventory → Add to inventory → "
-                "a starter weapon such as Dagger or Shortbow), click Equip below, then "
-                "Start combat. If turn order is off, everyone in this area rolls "
-                "initiative (d20 + DEX). Set HP on each agent's Edit → Game stats."
+                "Quick fight: set each fighter's HP, team, rank and gear in their Edit "
+                "dialog (Combat and Gear sections), check the Team boxes below (blank = "
+                "stays out, e.g. a captive), then Start combat. Everyone with a team "
+                "rolls initiative (d20 + DEX). Potions, wands and bombs come from "
+                "Inventory → Add to inventory."
             ),
         },
         {

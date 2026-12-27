@@ -24,6 +24,7 @@ sheet = sys.modules["studio_plugin_rpg.combat.sheet"]
 
 PLAYER_DEFAULT = "party"
 OTHER_DEFAULT = "foes"
+STAYS_OUT = "none"  # saved team meaning "leave this character out of fights"
 
 
 def clean_team(raw: Any) -> str:
@@ -38,7 +39,22 @@ def saved_team(agent) -> str:
 
 
 def default_team(agent) -> str:
-    return saved_team(agent) or (PLAYER_DEFAULT if agent.is_player else OTHER_DEFAULT)
+    saved = saved_team(agent)
+    if saved == STAYS_OUT:
+        return ""
+    return saved or (PLAYER_DEFAULT if agent.is_player else OTHER_DEFAULT)
+
+
+def side_down_note(session, fallen) -> str | None:
+    """'[Combat] Everyone on the party side is down.' when *fallen* was the last one up."""
+    team = team_of(session, fallen.id)
+    if not team:
+        return None
+    for aid in members(session, team):
+        agent = session.get_agent(aid)
+        if agent is not None and _can_lead(agent):
+            return None
+    return f"[Combat] Everyone on the {team} side is down."
 
 
 def rank(agent) -> int:

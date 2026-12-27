@@ -272,7 +272,10 @@ def build_hit_points_section(session, entity) -> dict[str, Any]:
                 "value": str(combat.get("team") or ""),
                 "placeholder": "party" if getattr(entity, "is_player", False) else "foes",
                 "half": True,
-                "hint": "Suggested when combat starts; you can change it then.",
+                "hint": (
+                    "Suggested when combat starts; you can change it then. "
+                    '"none" = left out of fights (a captive).'
+                ),
             },
             {
                 "name": "rank",
