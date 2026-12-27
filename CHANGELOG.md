@@ -36,6 +36,7 @@ Nothing yet.
 - **Starter weapons and armor** (`entity_templates/rpg-*.json`): Dagger, Club, Shortsword, Spear, Longsword, Greataxe, Shortbow, Light crossbow, Leather armor, Chain shirt, Chain mail. Add one from Inventory, click Equip, fight.
 - **Start combat** rolls initiative for the whole area when turn order is off.
 - **AI setup banner** under the header while no key is configured, with a Set up AI button; the Settings "no key" line says where to get one.
+- User manual chapter **Prepare your campaign**: build several maps in one session, save rooms and characters as templates, bring a prepared map in mid-game, and when to use Load session versus Load….
 - Plain-language help: hints under agent/object dialog fields, header tooltips, RPG panel text without JSON or handler jargon, handler dropdown descriptions with examples, and clearer interact/trigger choices.
 
 ### LLM settings
