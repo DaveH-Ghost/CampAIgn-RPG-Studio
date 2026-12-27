@@ -91,6 +91,7 @@ def merged_entity_form_sections(
                     "section_id": section_id,
                     "private_key": private_key,
                     "title": str(built.get("title") or manifest.label),
+                    "hint": str(built.get("hint") or ""),
                     "fields": rewritten,
                 }
             )

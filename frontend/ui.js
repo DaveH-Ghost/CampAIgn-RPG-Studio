@@ -473,7 +473,7 @@ const MODAL_GROUPS = {
   placement: { title: "Placement", open: false },
   simulation: { title: "Simulation", open: false },
   memory: { title: "Memory options", open: false },
-  plugins: { title: "Plugins", open: false },
+  plugins: { title: "Game stats (plugins)", open: false },
   advanced: { title: "Advanced", open: false },
 };
 
@@ -514,7 +514,7 @@ function ensureLocationSection(form) {
 function appendModalField(form, field) {
   if (field.type === "context") {
     const context = document.createElement("p");
-    context.className = "modal-context";
+    context.className = field.heading ? "modal-context modal-context-heading" : "modal-context";
     context.textContent = field.text ?? "";
     ensureModalGroup(form, resolveFieldGroup(field)).appendChild(context);
     return;
@@ -579,7 +579,16 @@ function appendModalField(form, field) {
   input.name = field.name;
   if (field.required) input.required = true;
   if (field.placeholder) input.placeholder = field.placeholder;
+  if (field.min != null) input.min = String(field.min);
+  if (field.max != null) input.max = String(field.max);
+  if (field.half) wrap.classList.add("modal-field-half");
   wrap.appendChild(input);
+  if (field.hint) {
+    const hint = document.createElement("small");
+    hint.className = "modal-field-hint";
+    hint.textContent = field.hint;
+    wrap.appendChild(hint);
+  }
 
   const groupId = resolveFieldGroup(field);
   const parent = ensureModalGroup(form, groupId);
@@ -737,8 +746,12 @@ async function loadPluginEntityFormFields(kind, entityId = null) {
       fields.push({
         type: "context",
         text: section.title || section.plugin_label || section.plugin_id,
+        heading: true,
         group: "plugins",
       });
+      if (section.hint) {
+        fields.push({ type: "context", text: section.hint, group: "plugins" });
+      }
       for (const field of section.fields || []) {
         fields.push(field);
       }
@@ -790,7 +803,7 @@ async function commitEditAndPrivateData(editResult, entityId, nextPrivate, prevP
     throw new Error(editResult.message);
   }
   return {
-    message: privateResult?.message ?? editResult.message,
+    message: editResult.ok ? editResult.message : "Saved changes.",
     snapshot: privateResult?.snapshot ?? editResult.snapshot,
   };
 }
@@ -901,7 +914,7 @@ function openCreateObjectModal(x, y) {
         if (!objectId) throw new Error("Created object id not found in response.");
         const privateData = await resolvePrivateDataWithPlugins("object", data.privateData, data);
         const privateResult = await persistPrivateDataIfChanged(objectId, privateData, "");
-        showToast(privateResult?.message ?? result.message, false);
+        showToast(result.message, false);
         await onStateChanged(privateResult?.snapshot ?? result.snapshot);
       },
     );
@@ -1023,6 +1036,7 @@ function openCreateAgentModal(x, y) {
     // Older memory modules stay loadable for existing agents and saves, but are
     // not offered when creating a new agent (catalog marks them hidden).
     const selectableModules = catalog.modules.filter((mod) => !mod.hidden);
+    const pluginForm = await loadPluginEntityFormFields("agent");
 
     const fields = [
       { name: "name", label: "Name", value: "New Agent", required: true, group: "basic" },
@@ -1083,6 +1097,7 @@ function openCreateAgentModal(x, y) {
         placeholder: "tokens/my-agent.svg",
         group: "advanced",
       },
+      ...pluginForm.fields,
       privateDataField(),
     ];
 
@@ -1134,8 +1149,9 @@ function openCreateAgentModal(x, y) {
       if (!result.ok) throw new Error(result.message);
       const agentId = parseCreatedAgentId(result.message);
       if (!agentId) throw new Error("Created agent id not found in response.");
-      const privateResult = await persistPrivateDataIfChanged(agentId, data.privateData, "");
-      showToast(privateResult?.message ?? result.message, false);
+      const privateData = await resolvePrivateDataWithPlugins("agent", data.privateData, data);
+      const privateResult = await persistPrivateDataIfChanged(agentId, privateData, "");
+      showToast(result.message, false);
       await onStateChanged(privateResult?.snapshot ?? result.snapshot);
     });
   })();
@@ -1256,118 +1272,123 @@ function openEditAgentModal(entity, areaId) {
   const resolvedAreaId = areaId ?? activeAreaView(getSnapshot())?.active_area_id ?? DEFAULT_AREA_ID;
   const areaOptions = listAreaOptions();
 
-  openModal(
-    `Edit agent — ${entity.name}`,
-    [
-      { name: "name", label: "Name", value: entity.name, required: true, group: "basic" },
-      {
-        name: "personality",
-        label: "Personality (LLM)",
-        value: entity.personality ?? "",
-        type: "textarea",
-        group: "basic",
+  void (async () => {
+    const pluginForm = await loadPluginEntityFormFields("agent", entity.id);
+    openModal(
+      `Edit agent — ${entity.name}`,
+      [
+        { name: "name", label: "Name", value: entity.name, required: true, group: "basic" },
+        {
+          name: "personality",
+          label: "Personality (LLM)",
+          value: entity.personality ?? "",
+          type: "textarea",
+          group: "basic",
+        },
+        {
+          name: "pdesc",
+          label: "Passive description",
+          value: entity.passive_description ?? "",
+          type: "textarea",
+          group: "descriptions",
+        },
+        {
+          name: "desc",
+          label: "Detailed description",
+          value: entity.description ?? "",
+          type: "textarea",
+          group: "descriptions",
+        },
+        {
+          name: "moveSpeed",
+          label: "Move speed (steps per turn)",
+          value: entity.move_speed != null ? String(entity.move_speed) : "",
+          type: "number",
+          placeholder: "blank = unlimited (teleport)",
+          group: "simulation",
+        },
+        {
+          name: "isPlayer",
+          label: "Player (manual turns, no LLM)",
+          type: "checkbox",
+          value: Boolean(entity.is_player),
+          group: "simulation",
+        },
+        ...objectMovementFields({
+          blocksMovement: entity.blocks_movement === true,
+          movementExceptions: (entity.movement_exceptions || []).join(", "),
+        }),
+        {
+          name: "memoryModule",
+          label: "Memory module (set at creation)",
+          type: "readonly",
+          value: entity.memory_module ?? "recent_turns",
+          group: "simulation",
+        },
+        {
+          name: "areaId",
+          label: "Area",
+          type: "select",
+          value: resolvedAreaId,
+          options: areaOptions,
+          group: "placement",
+        },
+        {
+          name: "x",
+          label: "X",
+          value: String(entity.position[0]),
+          type: "number",
+          required: true,
+          group: "placement",
+        },
+        {
+          name: "y",
+          label: "Y",
+          value: String(entity.position[1]),
+          type: "number",
+          required: true,
+          group: "placement",
+        },
+        {
+          name: "appearance",
+          label: "Token image path",
+          value: entity.appearance ?? "",
+          placeholder: "tokens/my-agent.svg",
+          group: "advanced",
+        },
+        ...pluginForm.fields,
+        privateDataField(entity.private_data),
+      ],
+      async (data) => {
+        const line = buildEditAgent({
+          id: entity.id,
+          name: data.name,
+          pdesc: data.pdesc || undefined,
+          desc: data.desc || undefined,
+          personality: data.personality || undefined,
+          appearance: data.appearance,
+          moveSpeed: data.moveSpeed,
+          isPlayer: data.isPlayer,
+          blocksMovement: data.blocksMovement,
+          movementExceptions: data.blocksMovement ? data.movementExceptions : "",
+          areaId: data.areaId,
+          sourceAreaId: resolvedAreaId,
+          x: data.x,
+          y: data.y,
+        });
+        const result = await postCommand(line);
+        const privateData = await resolvePrivateDataWithPlugins("agent", data.privateData, data);
+        const committed = await commitEditAndPrivateData(
+          result,
+          entity.id,
+          privateData,
+          entity.private_data,
+        );
+        showToast(committed.message, false);
+        await onStateChanged(committed.snapshot);
       },
-      {
-        name: "pdesc",
-        label: "Passive description",
-        value: entity.passive_description ?? "",
-        type: "textarea",
-        group: "descriptions",
-      },
-      {
-        name: "desc",
-        label: "Detailed description",
-        value: entity.description ?? "",
-        type: "textarea",
-        group: "descriptions",
-      },
-      {
-        name: "moveSpeed",
-        label: "Move speed (steps per turn)",
-        value: entity.move_speed != null ? String(entity.move_speed) : "",
-        type: "number",
-        placeholder: "blank = unlimited (teleport)",
-        group: "simulation",
-      },
-      {
-        name: "isPlayer",
-        label: "Player (manual turns, no LLM)",
-        type: "checkbox",
-        value: Boolean(entity.is_player),
-        group: "simulation",
-      },
-      ...objectMovementFields({
-        blocksMovement: entity.blocks_movement === true,
-        movementExceptions: (entity.movement_exceptions || []).join(", "),
-      }),
-      {
-        name: "memoryModule",
-        label: "Memory module (set at creation)",
-        type: "readonly",
-        value: entity.memory_module ?? "recent_turns",
-        group: "simulation",
-      },
-      {
-        name: "areaId",
-        label: "Area",
-        type: "select",
-        value: resolvedAreaId,
-        options: areaOptions,
-        group: "placement",
-      },
-      {
-        name: "x",
-        label: "X",
-        value: String(entity.position[0]),
-        type: "number",
-        required: true,
-        group: "placement",
-      },
-      {
-        name: "y",
-        label: "Y",
-        value: String(entity.position[1]),
-        type: "number",
-        required: true,
-        group: "placement",
-      },
-      {
-        name: "appearance",
-        label: "Token image path",
-        value: entity.appearance ?? "",
-        placeholder: "tokens/my-agent.svg",
-        group: "advanced",
-      },
-      privateDataField(entity.private_data),
-    ],
-    async (data) => {
-      const line = buildEditAgent({
-        id: entity.id,
-        name: data.name,
-        pdesc: data.pdesc || undefined,
-        desc: data.desc || undefined,
-        personality: data.personality || undefined,
-        appearance: data.appearance,
-        moveSpeed: data.moveSpeed,
-        isPlayer: data.isPlayer,
-        blocksMovement: data.blocksMovement,
-        movementExceptions: data.blocksMovement ? data.movementExceptions : "",
-        areaId: data.areaId,
-        sourceAreaId: resolvedAreaId,
-        x: data.x,
-        y: data.y,
-      });
-      const result = await postCommand(line);
-      const committed = await commitEditAndPrivateData(
-        result,
-        entity.id,
-        data.privateData,
-        entity.private_data,
-      );
-      showToast(committed.message, false);
-      await onStateChanged(committed.snapshot);
-    },
-  );
+    );
+  })();
 }
 
 function buildAgentMultiselectOptions(snapshot) {

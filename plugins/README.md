@@ -97,7 +97,7 @@ Carried items live in `session.extensions["inventory"]` and round-trip in sessio
 
 #### Skills
 
-1. On a new agent, open the RPG panel (Skills section) and click **Initialize stats in private_data** (writes default all-10 stats). Then edit via right-click → **Edit** → Advanced → **private_data**, e.g.:
+1. Set stats and skills on **Create agent** / right-click → **Edit** → **Game stats (plugins)** → **Ability scores** (six numbers plus a skills line such as `stealth 3, persuasion 1`). The same section has **Hit points** (Max HP, Current HP). Under the hood this writes agent `private_data`:
 
 ```json
 {
@@ -108,7 +108,7 @@ Carried items live in `session.extensions["inventory"]` and round-trip in sessio
 }
 ```
 
-Missing stats default to **10**. Modifier is `(score - 10) // 2`. The Plugins panel shows the active agent's sheet (read-only) plus a JSON example.
+Missing stats default to **10**. Modifier is `(score - 10) // 2`. The Plugins panel shows the active agent's sheet (read-only); **Give this agent a stat sheet (all 10s)** writes the defaults.
 
 Skills format — string name to integer level:
 

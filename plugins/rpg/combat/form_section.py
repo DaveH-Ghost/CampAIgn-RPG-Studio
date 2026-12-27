@@ -204,3 +204,71 @@ def apply_equipment_values(
             block["ac_stat_cap"] = ac_stat_cap
         return block
     return None
+
+
+AGENT_SECTION_ID = "hit_points"
+
+
+def _int_or_none(raw: Any) -> int | None:
+    text = str(raw if raw is not None else "").strip()
+    if not text:
+        return None
+    try:
+        return int(float(text))
+    except ValueError:
+        return None
+
+
+def build_hit_points_section(session, entity) -> dict[str, Any]:
+    del session
+    block = sheet.get_hp_block(entity) if entity is not None else {}
+    max_hp = block.get("max_hp")
+    hp = block.get("hp")
+    return {
+        "title": "Hit points",
+        "hint": (
+            f"Blank max HP means {state.DEFAULT_HP} when combat starts. "
+            "Armor class comes from equipped armor (or 10 + DEX bonus)."
+        ),
+        "fields": [
+            {
+                "name": "max_hp",
+                "label": "Max HP",
+                "type": "number",
+                "value": "" if max_hp is None else str(max_hp),
+                "min": 1,
+                "placeholder": str(state.DEFAULT_HP),
+                "half": True,
+            },
+            {
+                "name": "hp",
+                "label": "Current HP",
+                "type": "number",
+                "value": "" if hp is None else str(hp),
+                "min": 0,
+                "placeholder": "same as max",
+                "half": True,
+            },
+        ],
+    }
+
+
+def apply_hit_points_values(
+    existing: dict[str, Any] | None,
+    values: dict[str, Any],
+) -> dict[str, Any] | None:
+    max_hp = _int_or_none(values.get("max_hp"))
+    hp = _int_or_none(values.get("hp"))
+    block = dict(existing) if isinstance(existing, dict) else {}
+    if max_hp is None and hp is None:
+        block.pop("max_hp", None)
+        block.pop("hp", None)
+        return block or None
+    if max_hp is None:
+        max_hp = max(hp or 0, state.DEFAULT_HP)
+    max_hp = max(1, max_hp)
+    if hp is None:
+        hp = max_hp
+    block["max_hp"] = max_hp
+    block["hp"] = max(0, min(hp, max_hp))
+    return block

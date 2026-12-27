@@ -28,6 +28,7 @@ state = _import_plugin_module("state")
 dice = _import_plugin_module("dice")
 sheet = _import_plugin_module("sheet")
 handlers = _import_plugin_module("handlers")
+form_section = _import_plugin_module("form_section")
 
 PLUGIN_ID = state.RPG_PLUGIN_ID
 PLUGIN_LABEL = "Skills"
@@ -122,7 +123,7 @@ def _build_panel(session):
             {
                 "type": "button",
                 "id": "init_stats",
-                "label": "Initialize stats in private_data",
+                "label": "Give this agent a stat sheet (all 10s)",
             }
         )
 
@@ -130,27 +131,18 @@ def _build_panel(session):
         {
             "type": "text",
             "content": (
-                "private_data example (skills are name → level integers):\n"
-                "{\n"
-                '  "skills_plugin": {\n'
-                '    "stats": { "STR": 10, "DEX": 14, "CON": 10, '
-                '"INT": 10, "WIS": 10, "CHA": 10 },\n'
-                '    "skills": { "lockpicking": 3, "persuasion": 1 }\n'
-                "  }\n"
-                "}"
+                "To change stats or skills: right-click the agent → Edit → "
+                "Game stats (plugins) → Ability scores."
             ),
         }
     )
-
     sections.append(
         {
             "type": "text",
             "content": (
-                "Object action: handler skill_check with params stat, dc, optional skill, "
-                "fail_result, fail_passive, pass_handler, fail_handler "
-                "(nested follow-up params use pass_/fail_ prefixes). "
-                "Success uses the action's result/passive_result; both support roll "
-                "placeholders {raw_roll}, {roll_bonus}, {modified_roll}, {dc_target}."
+                "Skill checks on objects: Manage actions → handler skill_check. "
+                "Pick a stat and a DC (10 easy, 15 medium, 20 hard). "
+                "Pass uses the action's normal result; fail uses the fail text."
             ),
         }
     )
@@ -187,3 +179,10 @@ def register(ctx):
         description="Active agent stats and skills",
     )
     ctx.register_panel_action("init_stats", _init_stats_action)
+    ctx.register_entity_form_section(
+        "agent",
+        form_section.SECTION_ID,
+        form_section.build_abilities_section,
+        private_key=state.PRIVATE_KEY,
+        apply_values=form_section.apply_abilities_values,
+    )

@@ -341,6 +341,13 @@ def register(ctx):
         private_key=state.PRIVATE_KEY,
         apply_values=form_section.apply_equipment_values,
     )
+    ctx.register_entity_form_section(
+        "agent",
+        form_section.AGENT_SECTION_ID,
+        form_section.build_hit_points_section,
+        private_key=state.PRIVATE_KEY,
+        apply_values=form_section.apply_hit_points_values,
+    )
 
     ctx.register_turn_verb(
         equip._EQUIP_VERB,

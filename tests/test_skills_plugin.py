@@ -421,3 +421,93 @@ def test_skill_check_accepts_legacy_chm_param(client):
     handlers = sys.modules["studio_plugin_rpg.skills.handlers"]
     assert handlers.validate_skill_check_params({"stat": "CHM", "dc": "12"}) is None
     assert handlers.validate_skill_check_params({"stat": "CHA", "dc": "12"}) is None
+
+
+def _merge_agent_form(client, values, private_data=""):
+    response = client.post(
+        "/api/entity-form-sections/merge",
+        json={"kind": "agent", "private_data": private_data, "values": values},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ok"] is True, body
+    return body["private_data"]
+
+
+def test_agent_form_lists_ability_and_hp_sections(client):
+    _enable_skills(client)
+    body = client.get("/api/entity-form-sections", params={"kind": "agent"}).json()
+    titles = [section["title"] for section in body["sections"]]
+    assert titles == ["Ability scores", "Hit points"]
+    names = [field["name"] for field in body["sections"][0]["fields"]]
+    assert names[:6] == [
+        f"efs_rpg_abilities_stat_{stat}" for stat in ("STR", "DEX", "CON", "INT", "WIS", "CHA")
+    ]
+    assert body["sections"][0]["fields"][0]["value"] == "10"
+
+
+def test_agent_form_writes_stats_skills_and_hp(client):
+    import json
+
+    _enable_skills(client)
+    text = _merge_agent_form(
+        client,
+        {
+            "efs_rpg_abilities_stat_DEX": "14",
+            "efs_rpg_abilities_stat_STR": "8",
+            "efs_rpg_abilities_skills": "stealth 3, persuasion: 1, lock picking=2, sneaky",
+            "efs_rpg_hit_points_max_hp": "7",
+            "efs_rpg_hit_points_hp": "",
+        },
+    )
+    data = json.loads(text)
+    assert data["skills_plugin"]["stats"]["DEX"] == 14
+    assert data["skills_plugin"]["stats"]["STR"] == 8
+    assert data["skills_plugin"]["skills"] == {
+        "stealth": 3,
+        "persuasion": 1,
+        "lock picking": 2,
+        "sneaky": 1,
+    }
+    assert data["combat_plugin"] == {"hp": 7, "max_hp": 7}
+
+
+def test_agent_form_leaves_private_data_empty_when_untouched(client):
+    _enable_skills(client)
+    text = _merge_agent_form(
+        client,
+        {
+            "efs_rpg_abilities_stat_DEX": "10",
+            "efs_rpg_abilities_skills": "",
+            "efs_rpg_hit_points_max_hp": "",
+            "efs_rpg_hit_points_hp": "",
+        },
+    )
+    assert text == ""
+
+
+def test_agent_form_prefills_existing_sheet_and_keeps_legacy_chm(client):
+    import json
+
+    _enable_skills(client)
+    agent = create_agent(name="Bard", position=(0, 0), personality="Sings.", is_player=True)
+    session = get_session()
+    session.set_entity_private_data(
+        agent.id,
+        json.dumps(
+            {
+                "skills_plugin": {"stats": {"CHM": 16}, "skills": {"perform": 4}},
+                "combat_plugin": {"hp": 3, "max_hp": 9},
+            }
+        ),
+    )
+    body = client.get(
+        "/api/entity-form-sections", params={"kind": "agent", "entity_id": agent.id}
+    ).json()
+    values = {
+        field["name"]: field["value"] for section in body["sections"] for field in section["fields"]
+    }
+    assert values["efs_rpg_abilities_stat_CHA"] == "16"
+    assert values["efs_rpg_abilities_skills"] == "perform 4"
+    assert values["efs_rpg_hit_points_max_hp"] == "9"
+    assert values["efs_rpg_hit_points_hp"] == "3"
