@@ -66,6 +66,7 @@ Nothing yet.
 
 ### Housekeeping
 
+- User manual (PDF) updated for 2.0.0: new pages for local models, Structured output, Reasoning and the fixed prompt layout; memory, lorebook and RPG chapters rewritten; 20 screenshots retaken. Linked from the top of the README.
 - Requires engine 2.0.1, which brings the positive interact rule, emotes written about the character (no more "Hilda leveled my spear") and no failed turn for an empty `reasoning`.
 - Studio installs the engine from PyPI again; uncomment `[tool.uv.sources]` in `pyproject.toml` to develop against a sibling engine checkout.
 - `ruff check` / `ruff format` and Biome are clean, so CI passes.
