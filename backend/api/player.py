@@ -8,8 +8,13 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 
 from backend.initiative import can_agent_act
 from backend.player_seats import create_seat, resolve_seat, revoke_seat
-from backend.player_view import answer_player_question, build_player_view
-from backend.schemas import CreateSeatRequest, PlayerAnswerRequest, PlayerTurnRequest
+from backend.player_view import answer_player_question, build_player_view, player_questions
+from backend.schemas import (
+    CreateSeatRequest,
+    GmAnswerRequest,
+    PlayerAnswerRequest,
+    PlayerTurnRequest,
+)
 from backend.session_store import get_session_store
 from backend.sse import sse_streaming_response
 from backend.turn_runner import run_manual_turn
@@ -188,3 +193,26 @@ def post_player_answer(
         raise HTTPException(status_code=404, detail="Your character is gone.")
     result = answer_player_question(session, agent, body.plugin_id, body.question_id, body.option)
     return {**result, "view": build_player_view(session, agent_id)}
+
+
+@router.get("/api/questions")
+def get_open_questions() -> dict[str, object]:
+    """GM: every open question waiting on a player character (surrender, Lethal...)."""
+    session = get_session_store().session
+    out = []
+    for agent in [a for area in session.areas.values() for a in area.agents]:
+        if not agent.is_player:
+            continue
+        for question in player_questions(session, agent):
+            out.append({**question, "agent_id": agent.id, "agent_name": agent.name})
+    return {"questions": out}
+
+
+@router.post("/api/questions/answer")
+def post_gm_answer(body: GmAnswerRequest) -> dict[str, object]:
+    """GM answers for a player character (same effect as the player answering)."""
+    session = get_session_store().session
+    agent = session.get_agent(body.agent_id)
+    if agent is None:
+        raise HTTPException(status_code=404, detail="No such character.")
+    return answer_player_question(session, agent, body.plugin_id, body.question_id, body.option)

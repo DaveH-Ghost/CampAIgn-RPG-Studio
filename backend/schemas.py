@@ -207,6 +207,12 @@ class PlayerAnswerRequest(BaseModel):
     option: str = Field(min_length=1)
 
 
+class GmAnswerRequest(PlayerAnswerRequest):
+    """The GM answers a player character's question (no seat needed)."""
+
+    agent_id: str = Field(min_length=1)
+
+
 class InitiativePutRequest(BaseModel):
     enabled: bool | None = None
     order: list[str] | None = None

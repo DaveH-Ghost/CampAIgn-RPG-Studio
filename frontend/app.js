@@ -54,6 +54,7 @@ import {
 } from "./playerTurnPanel.js";
 import { initPlugins } from "./plugins.js";
 import { initPromptLayout, reloadPromptLayoutIfOpen } from "./promptLayout.js";
+import { initQuestionsCard, syncQuestionsCard } from "./questionsCard.js";
 import { initSettings } from "./settings.js";
 import { initSetupBanner } from "./setupBanner.js";
 import {
@@ -507,6 +508,7 @@ function renderState(data) {
   if (activeAgentSelect) renderActiveAgentSelect(activeAgentSelect, lastSnapshot);
   snapshotEl.textContent = JSON.stringify(lastSnapshot, null, 2);
   syncPlayerTurnPanel(lastSnapshot);
+  syncQuestionsCard();
   syncInitiativeSnapshot(lastSnapshot);
   renderInitiativeBar(lastSnapshot);
   syncRunTurnInitiativeGate();
@@ -943,6 +945,7 @@ initPlugins({
     await syncPlayerTurnPanel(snapshot ?? lastSnapshot);
   },
 });
+initQuestionsCard({ showToastFn: showToast, onAnsweredFn: () => refreshAfterMutation() });
 initGridViewport(gridViewportEl, gridWorldEl);
 bindGridContextMenu(gridWorldEl);
 if (activeAreaSelect) bindActiveAreaSelect(activeAreaSelect, refreshAfterMutation);

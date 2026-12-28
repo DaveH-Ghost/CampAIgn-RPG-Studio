@@ -2985,3 +2985,21 @@ textarea.player-turn-control {
   background: rgba(217, 164, 65, 0.12);
   font-size: 0.9em;
 }
+
+.questions-card {
+  flex-direction: column;
+  align-items: stretch;
+  border-color: #8a4a2a;
+  background: #2a1a14;
+}
+
+.questions-card-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.questions-card-row > span {
+  flex: 1 1 24rem;
+}
