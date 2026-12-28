@@ -312,10 +312,11 @@ function entityFootprintSize(entity, kind) {
 function createFootprintMarker(entity, kind, grid, isActive = false) {
   const marker = document.createElement("div");
   const hiddenObject = kind === "object" && entity.hidden;
-  marker.className = `footprint-marker footprint-marker-${kind}${isActive ? " footprint-marker-active" : ""}${hiddenObject ? " footprint-marker-hidden" : ""}`;
+  const inactiveAgent = kind === "agent" && entity.inactive === true;
+  marker.className = `footprint-marker footprint-marker-${kind}${isActive ? " footprint-marker-active" : ""}${hiddenObject ? " footprint-marker-hidden" : ""}${inactiveAgent ? " footprint-marker-inactive" : ""}`;
   marker.dataset.kind = kind;
   marker.dataset.id = entity.id;
-  marker.title = `${entity.name} (${entity.id})${hiddenObject ? " — hidden" : ""}`;
+  marker.title = `${entity.name} (${entity.id})${hiddenObject ? " — hidden" : ""}${inactiveAgent ? " — inactive" : ""}`;
 
   const { width, height } = entityFootprintSize(entity, kind);
   const [ax, ay] = entity.position;

@@ -1,14 +1,16 @@
-"""World editing routes: area CRUD and app-owned entity private data."""
+"""World editing routes: area CRUD, app-owned entity private data, inactive toggle."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter
 
+from backend.agent_inactive_api import set_agent_inactive
 from backend.area_api import create_area as api_create_area
 from backend.area_api import delete_area as api_delete_area
 from backend.area_api import edit_area as api_edit_area
 from backend.entity_private_data_api import put_entity_private_data
 from backend.schemas import (
+    AgentInactiveRequest,
     CreateAreaRequest,
     DeleteAreaRequest,
     EditAreaRequest,
@@ -26,6 +28,16 @@ def put_entity_private_data_route(body: EntityPrivateDataRequest) -> dict[str, o
         get_session_store().session,
         entity_id=body.entity_id.strip(),
         private_data=body.private_data,
+    )
+
+
+@router.post("/api/agent-inactive")
+def post_agent_inactive(body: AgentInactiveRequest) -> dict[str, object]:
+    """GM toggle: make an agent inactive (no turns, no AI calls, no memory) or wake it."""
+    return set_agent_inactive(
+        get_session_store().session,
+        agent_id=body.agent_id.strip(),
+        inactive=body.inactive,
     )
 
 

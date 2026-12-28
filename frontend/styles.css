@@ -1021,6 +1021,12 @@ textarea.player-turn-control {
   font-style: italic;
 }
 
+/* Inactive (asleep) agent: faded and greyed out. */
+.footprint-marker-inactive {
+  opacity: 0.5;
+  filter: grayscale(0.8);
+}
+
 .footprint-marker-agent {
   z-index: 2;
   background: rgba(212, 237, 218, 0.4);

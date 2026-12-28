@@ -118,17 +118,27 @@ def sync_active_agent(session: Session) -> None:
     session.active_agent_id = current
 
 
+def _is_inactive(session: Session, agent_id: str) -> bool:
+    agent = session.get_agent(agent_id)
+    return agent is not None and bool(getattr(agent, "inactive", False))
+
+
 def advance(session: Session) -> dict[str, Any]:
-    """Advance to the next initiative slot; increment round on wrap."""
+    """Advance to the next initiative slot (skipping inactive agents); increment round on wrap."""
     state = get_initiative_state(session)
     order = state.get("order") or []
     if not order:
         return state
     index = int(state.get("index") or 0)
-    next_index = (index + 1) % len(order)
-    state["index"] = next_index
-    if next_index == 0:
+    # Skip inactive (asleep) agents; if everyone is inactive, just move one slot.
+    steps = 1
+    for step in range(1, len(order) + 1):
+        if not _is_inactive(session, order[(index + step) % len(order)]):
+            steps = step
+            break
+    if (index % len(order)) + steps >= len(order):
         state["round"] = int(state.get("round") or 1) + 1
+    state["index"] = (index + steps) % len(order)
     session.set_extension(INITIATIVE_KEY, state)
     sync_active_agent(session)
     return get_initiative_state(session)

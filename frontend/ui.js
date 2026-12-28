@@ -23,6 +23,7 @@ import {
   parseCreatedObjectId,
   postActiveAgent,
   postActiveArea,
+  postAgentInactive,
   postCommand,
   postCreateArea,
   postDeleteArea,
@@ -311,8 +312,9 @@ async function showEntityMenu(x, y, kind, id) {
       entity,
       areaId: activeAreaView(getSnapshot())?.active_area_id,
     };
+    const isInactive = entity.inactive === true;
     let runTurnClass = "context-menu-item--ok";
-    if (!entity.is_player) {
+    if (!entity.is_player && !isInactive) {
       try {
         const budget = await getPrompt(entity.id);
         if (budget.over_limit) {
@@ -328,9 +330,13 @@ async function showEntityMenu(x, y, kind, id) {
     showMenu(x, y, [
       { info: statusLine, hidden: !statusLine },
       {
+        info: "Inactive: takes no turns and remembers nothing until made active.",
+        hidden: !isInactive,
+      },
+      {
         label: "Run turn ▶",
         action: () => onRunAgentTurn(entity.id),
-        hidden: Boolean(entity.is_player),
+        hidden: Boolean(entity.is_player) || isInactive,
         className: runTurnClass,
       },
       {
@@ -350,6 +356,12 @@ async function showEntityMenu(x, y, kind, id) {
           void copyPlayerJoinLink(entity.id);
         },
         hidden: !entity.is_player,
+      },
+      {
+        label: isInactive ? "Make active (wake up)" : "Make inactive (asleep)",
+        action: () => {
+          void runToggleInactive(entity.id, !isInactive);
+        },
       },
       {
         label: "Play as this agent",
@@ -432,6 +444,18 @@ async function runActiveAgent(nameOrId) {
   }
   showToast(result.message, false);
   await onStateChanged();
+}
+
+async function runToggleInactive(agentId, inactive) {
+  let result;
+  try {
+    result = await postAgentInactive(agentId, inactive);
+  } catch (err) {
+    showToast(err.message, true);
+    return;
+  }
+  showToast(result.message, !result.ok);
+  if (result.ok) await onStateChanged();
 }
 
 async function runDelete(line, name) {
@@ -1510,7 +1534,7 @@ function buildAgentMultiselectOptions(snapshot) {
   const snap = normalizeSnapshot(snapshot);
   return asArray(snap?.agents).map((agent) => {
     const areaTag = agent.area_id ? ` [${agent.area_id}]` : "";
-    const playerTag = agent.is_player ? " (player)" : "";
+    const playerTag = `${agent.is_player ? " (player)" : ""}${agent.inactive ? " (inactive)" : ""}`;
     return {
       value: agent.id,
       label: `${agent.name} (${agent.id})${playerTag}${areaTag}`,
@@ -1641,7 +1665,7 @@ export function renderActiveAgentSelect(selectEl, snapshot) {
     const opt = document.createElement("option");
     opt.value = agent.id;
     const areaTag = agent.area_id ? ` [${agent.area_id}]` : "";
-    const playerTag = agent.is_player ? " (player)" : "";
+    const playerTag = `${agent.is_player ? " (player)" : ""}${agent.inactive ? " (inactive)" : ""}`;
     opt.textContent = `${agent.name} (${agent.id})${playerTag}${areaTag}`;
     if (agent.id === snap.active_agent_id) opt.selected = true;
     selectEl.appendChild(opt);

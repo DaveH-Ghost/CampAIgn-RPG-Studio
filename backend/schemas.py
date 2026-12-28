@@ -98,6 +98,11 @@ class EntityPrivateDataRequest(BaseModel):
     private_data: str = ""
 
 
+class AgentInactiveRequest(BaseModel):
+    agent_id: str = Field(min_length=1)
+    inactive: bool = True
+
+
 class EntityTemplateSaveRequest(BaseModel):
     kind: str = Field(min_length=1)
     entity_id: str = Field(min_length=1)

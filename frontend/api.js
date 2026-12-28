@@ -378,6 +378,20 @@ export function parseCreatedAgentId(message) {
   return match ? match[1] : null;
 }
 
+/** GM toggle: make an agent inactive (no turns, no AI calls, no memory) or wake it. */
+export async function postAgentInactive(agentId, inactive) {
+  const res = await fetch("/api/agent-inactive", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ agent_id: agentId, inactive: Boolean(inactive) }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || `POST /api/agent-inactive failed: HTTP ${res.status}`);
+  }
+  return data;
+}
+
 export async function postEntityPrivateData(entityId, privateData) {
   const res = await fetch("/api/entity-private-data", {
     method: "PUT",
