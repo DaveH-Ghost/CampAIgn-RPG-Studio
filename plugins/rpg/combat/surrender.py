@@ -262,6 +262,11 @@ def questions_for(session, agent) -> list[dict[str, Any]]:
                     f"{by_name} surrenders for the {team}. You lead the {other}: "
                     "accept and let them leave the fight, or fight on?"
                 ),
+                # Read by the GM, after "<name> decides:" on the main screen.
+                "gm_text": (
+                    f"{by_name} surrenders for the {team}. Accept for the {other} "
+                    "and let them leave the fight, or fight on?"
+                ),
                 "options": [
                     {"id": "accept", "label": "Accept surrender"},
                     {"id": "refuse", "label": "Fight on"},

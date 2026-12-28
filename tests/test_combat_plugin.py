@@ -1343,6 +1343,9 @@ def test_surrender_player_leader_accepts_and_team_leaves_fight(client, monkeypat
     view = client.get("/api/player/view", headers=auth).json()
     (question,) = view["questions"]
     assert "Foe surrenders for the goblins" in question["text"]
+    assert question["gm_text"].endswith(
+        "Accept for the party and let them leave the fight, or fight on?"
+    )
     ans = client.post(
         "/api/player/answer",
         headers=auth,
@@ -2116,6 +2119,7 @@ def test_lethal_player_winner_is_asked_and_gm_can_answer(client, monkeypatch):
     # ...and the GM sees the same question on the main screen.
     (gm_q,) = client.get("/api/questions").json()["questions"]
     assert gm_q["agent_name"] == "Fighter" and gm_q["id"] == question["id"]
+    assert "at Fighter's mercy" in gm_q["gm_text"] and "your" not in gm_q["gm_text"]
 
     body = client.post(
         "/api/questions/answer",

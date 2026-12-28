@@ -46,7 +46,7 @@ function render(questions) {
     const text = document.createElement("span");
     const who = document.createElement("strong");
     who.textContent = `${question.agent_name} decides: `;
-    text.append(who, document.createTextNode(question.text || ""));
+    text.append(who, document.createTextNode(question.gm_text || question.text || ""));
     row.append(text);
     const buttons = [];
     for (const option of question.options || []) {

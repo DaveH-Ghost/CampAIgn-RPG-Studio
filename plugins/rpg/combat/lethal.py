@@ -193,6 +193,10 @@ def questions_for(session, agent) -> list[dict[str, Any]]:
                 f"The fight is won. {who} {'lie' if len(victims) > 1 else 'lies'} "
                 "downed at your mercy (Lethal)."
             ),
+            "gm_text": (
+                f"The fight is won. {who} {'lie' if len(victims) > 1 else 'lies'} "
+                f"downed at {agent.name}'s mercy (Lethal). Finish them off or spare them?"
+            ),
             "options": [
                 {"id": "finish", "label": "Finish them off"},
                 {"id": "spare", "label": "Spare them"},
