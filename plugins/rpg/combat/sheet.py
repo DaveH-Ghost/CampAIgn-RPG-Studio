@@ -181,8 +181,8 @@ TRAIT_HELP = {
         "or downed, or the foe is healed"
     ),
     "lethal": (
-        "once every enemy is downed and no surrender was accepted, kills the downed "
-        "enemies it can reach when the fight ends"
+        "when its side wins (every enemy downed, no surrender accepted), decides "
+        "whether to finish off the downed enemies in the area"
     ),
 }
 

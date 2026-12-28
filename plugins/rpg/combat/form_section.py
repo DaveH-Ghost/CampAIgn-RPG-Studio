@@ -274,7 +274,7 @@ def build_hit_points_section(session, entity) -> dict[str, Any]:
                 "half": True,
                 "hint": (
                     "Suggested when combat starts; you can change it then. "
-                    '"none" = left out of fights (a captive).'
+                    '"none" = only watches fights: can talk, but cannot attack or be attacked (a captive).'
                 ),
             },
             {
