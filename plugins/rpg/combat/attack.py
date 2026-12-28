@@ -443,6 +443,9 @@ def start_combat(session, teams: dict[str, str] | None = None) -> dict[str, Any]
         if teams_mod.saved_team(agent) != team:
             sheet.write_combat_field(session, agent, "team", team)  # suggest it next time
     teams_mod.set_fight_teams(session, fight)
+    lethal = sys.modules.get("studio_plugin_rpg.combat.lethal")
+    if lethal is not None:
+        lethal.clear(session)  # an old fight's unanswered "finish them off?" is moot
 
     state.set_combat_active(session, True)
     if _ATTACK_CTX is not None:

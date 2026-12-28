@@ -2144,3 +2144,11 @@ def test_lethal_question_goes_away_if_the_downed_are_healed(client, monkeypatch)
             victim.id, json.dumps({"combat_plugin": {"hp": 4, "max_hp": 10}})
         )
     assert client.get("/api/questions").json()["questions"] == []
+
+
+def test_a_new_fight_drops_an_old_lethal_question(client, monkeypatch):
+    session, fighter, foe, gob2 = _lethal_setup(client, monkeypatch)
+    _fight_won(session)
+    assert client.get("/api/questions").json()["questions"]
+    _start_with_teams(client, {fighter.id: "party", foe.id: "goblins", gob2.id: "goblins"})
+    assert client.get("/api/questions").json()["questions"] == []
