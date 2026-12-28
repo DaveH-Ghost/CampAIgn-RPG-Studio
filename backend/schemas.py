@@ -89,6 +89,10 @@ class HostingSettingsRequest(BaseModel):
     seat_ttl_hours: int | None = Field(default=None, ge=0, le=24)
 
 
+class UndoSettingsRequest(BaseModel):
+    undo_steps: int = Field(ge=0, le=50)
+
+
 class EntityPrivateDataRequest(BaseModel):
     entity_id: str = Field(min_length=1)
     private_data: str = ""

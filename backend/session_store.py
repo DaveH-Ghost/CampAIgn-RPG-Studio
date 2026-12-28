@@ -25,7 +25,32 @@ _store: SessionStore | None = None
 _DEV_STACK_ENV = "REALM_STUDIO_DEV_STACK"
 _DEV_STACK_TILE = (3, 3)
 _DEV_STACK_COUNT = 10
-UNDO_STACK_MAX = 20
+DEFAULT_UNDO_STEPS = 20
+MAX_UNDO_STEPS = 50
+_UNDO_STEPS_ENV = "CAMPAIGN_STUDIO_UNDO_STEPS"
+
+# In-memory override (Settings). None = fall through to env / default.
+_undo_steps_override: int | None = None
+
+
+def _env_undo_steps() -> int:
+    raw = (os.environ.get(_UNDO_STEPS_ENV) or "").strip()
+    if not raw:
+        return DEFAULT_UNDO_STEPS
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_UNDO_STEPS
+    if value < 0 or value > MAX_UNDO_STEPS:
+        return DEFAULT_UNDO_STEPS
+    return value
+
+
+def undo_steps() -> int:
+    """How many turn undo checkpoints are kept (0 = undo off)."""
+    if _undo_steps_override is not None:
+        return _undo_steps_override
+    return _env_undo_steps()
 
 
 def _maybe_dev_stack_seed(session: Session) -> None:
@@ -78,7 +103,7 @@ class SessionStore:
         _seed_studio_hall(self._session)
         _demo_agents_block_movement(self._session)
         _maybe_dev_stack_seed(self._session)
-        self._undo_stack: deque[dict[str, Any]] = deque(maxlen=UNDO_STACK_MAX)
+        self._undo_stack: deque[dict[str, Any]] = deque(maxlen=undo_steps())
 
     def export_session(self) -> dict:
         """Full save document for download."""
@@ -105,6 +130,10 @@ class SessionStore:
     def push_undo(self, checkpoint: dict[str, Any]) -> None:
         """Record a pre-turn checkpoint after a successful turn."""
         self._undo_stack.append(checkpoint)
+
+    def resize_undo(self, steps: int) -> None:
+        """Change how many checkpoints are kept, keeping the newest ones."""
+        self._undo_stack = deque(self._undo_stack, maxlen=steps)
 
     def clear_undo(self) -> None:
         """Drop all turn undo checkpoints."""
@@ -162,9 +191,34 @@ def get_session_store() -> SessionStore:
     return _store
 
 
+def get_undo_settings() -> dict[str, Any]:
+    return {
+        "ok": True,
+        "undo_steps": undo_steps(),
+        "undo_steps_default": DEFAULT_UNDO_STEPS,
+        "undo_steps_max": MAX_UNDO_STEPS,
+    }
+
+
+def set_undo_steps(steps: int) -> dict[str, Any]:
+    """Set the undo length for this process; trims the current stack to the newest."""
+    global _undo_steps_override
+    value = int(steps)
+    if value < 0 or value > MAX_UNDO_STEPS:
+        return {
+            "ok": False,
+            "message": f"Undo steps must be between 0 and {MAX_UNDO_STEPS} (0 = undo off).",
+        }
+    _undo_steps_override = value
+    if _store is not None:
+        _store.resize_undo(value)
+    return get_undo_settings()
+
+
 def reset_session_store() -> None:
     """Reset store (tests only)."""
-    global _store
+    global _store, _undo_steps_override
+    _undo_steps_override = None
     from backend.player_seats import reset_seats_for_tests
     from backend.session_events import reset_session_events_for_tests
 

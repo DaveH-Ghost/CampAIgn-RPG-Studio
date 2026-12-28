@@ -1,6 +1,13 @@
-/** Settings modal: LLM config + hosting / player join links. */
+/** Settings modal: LLM config, hosting / player join links, undo length. */
 
-import { getHostingSettings, getLlmSettings, putHostingSettings, putLlmSettings } from "./api.js";
+import {
+  getHostingSettings,
+  getLlmSettings,
+  getUndoSettings,
+  putHostingSettings,
+  putLlmSettings,
+  putUndoSettings,
+} from "./api.js";
 import { bindBackdropDismiss } from "./modalDismiss.js";
 
 /** DeepSeek V4 Flash — different catalog ids per provider. */
@@ -45,6 +52,8 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
   const listenStatus = document.getElementById("settings-listen-status");
   const remoteHint = document.getElementById("settings-remote-hint");
   const hostingSaveBtn = document.getElementById("settings-hosting-save");
+  const undoStepsInput = document.getElementById("settings-undo-steps");
+  const undoSaveBtn = document.getElementById("settings-undo-save");
   const errorEl = document.getElementById("settings-error");
 
   let settingsDefaults = null;
@@ -133,6 +142,12 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
     if (remoteHint) remoteHint.textContent = data.remote_hint || "";
   }
 
+  function applyUndoToForm(data) {
+    if (undoStepsInput) {
+      undoStepsInput.value = String(data.undo_steps ?? data.undo_steps_default ?? 20);
+    }
+  }
+
   function closeSettings() {
     backdrop.classList.add("hidden");
     setError("");
@@ -142,9 +157,14 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
   async function openSettings() {
     setError("");
     try {
-      const [llm, hosting] = await Promise.all([getLlmSettings(), getHostingSettings()]);
+      const [llm, hosting, undo] = await Promise.all([
+        getLlmSettings(),
+        getHostingSettings(),
+        getUndoSettings(),
+      ]);
       applyLlmToForm(llm);
       applyHostingToForm(hosting);
+      applyUndoToForm(undo);
       if (apiKeyInput) apiKeyInput.value = "";
       backdrop.classList.remove("hidden");
     } catch (err) {
@@ -214,6 +234,25 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
           ? "Seats never expire (until restart)."
           : `New seats last ${data.seat_ttl_hours} hour${data.seat_ttl_hours === 1 ? "" : "s"}.`;
       showToastFn(`Seat lifetime updated (this session only). ${ttlNote}`);
+    } catch (err) {
+      setError(String(err.message || err));
+    }
+  });
+
+  undoSaveBtn?.addEventListener("click", async () => {
+    setError("");
+    try {
+      const data = await putUndoSettings({ undo_steps: Number(undoStepsInput?.value ?? 20) });
+      if (data.ok === false) {
+        setError(data.message || "Failed to apply undo settings.");
+        return;
+      }
+      applyUndoToForm(data);
+      const note =
+        data.undo_steps === 0
+          ? "Undo is off."
+          : `Keeping the last ${data.undo_steps} turn${data.undo_steps === 1 ? "" : "s"}.`;
+      showToastFn(`Undo updated (this session only). ${note}`);
     } catch (err) {
       setError(String(err.message || err));
     }

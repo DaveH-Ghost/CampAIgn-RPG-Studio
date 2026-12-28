@@ -176,3 +176,51 @@ def test_undo_when_empty_returns_error(client):
     data = response.json()
     assert data["ok"] is False
     assert "nothing to undo" in data["message"].lower()
+
+
+def test_undo_settings_default(client):
+    data = client.get("/api/settings/undo").json()
+    assert data["ok"] is True
+    assert data["undo_steps"] == 20
+    assert data["undo_steps_default"] == 20
+    assert data["undo_steps_max"] == 50
+
+
+def test_undo_steps_setting_limits_stack(client):
+    _create_player(client)
+    assert client.put("/api/settings/undo", json={"undo_steps": 2}).json()["undo_steps"] == 2
+    for move in ("1,0", "2,0", "3,0"):
+        assert _manual_move(client, move=move).json()["ok"] is True
+    assert client.get("/api/turn/undo").json()["undo_remaining"] == 2
+
+
+def test_lowering_undo_steps_keeps_newest(client):
+    agent = _create_player(client)
+    for move in ("1,0", "2,0", "3,0"):
+        assert _manual_move(client, move=move).json()["ok"] is True
+    client.put("/api/settings/undo", json={"undo_steps": 1})
+    assert client.get("/api/turn/undo").json()["undo_remaining"] == 1
+    undone = client.post("/api/turn/undo").json()
+    assert undone["ok"] is True
+    restored = get_session_store().session.get_agent(agent.id)
+    assert tuple(restored.position) == (2, 0)
+
+
+def test_undo_steps_zero_turns_undo_off(client):
+    _create_player(client)
+    client.put("/api/settings/undo", json={"undo_steps": 0})
+    assert _manual_move(client, move="1,0").json()["ok"] is True
+    status = client.get("/api/turn/undo").json()
+    assert status["can_undo"] is False
+    assert status["undo_remaining"] == 0
+
+
+def test_undo_steps_out_of_range_rejected(client):
+    assert client.put("/api/settings/undo", json={"undo_steps": 51}).status_code == 422
+    assert client.put("/api/settings/undo", json={"undo_steps": -1}).status_code == 422
+
+
+def test_undo_steps_from_env(monkeypatch):
+    monkeypatch.setenv("CAMPAIGN_STUDIO_UNDO_STEPS", "5")
+    reset_session_store()
+    assert get_session_store()._undo_stack.maxlen == 5

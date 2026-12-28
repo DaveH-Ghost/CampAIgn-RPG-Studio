@@ -1,4 +1,4 @@
-/** HTTP helpers for health, LLM, and hosting settings endpoints. */
+/** HTTP helpers for health, LLM, hosting and undo settings endpoints. */
 
 export async function getHealth() {
   const res = await fetch("/api/health");
@@ -79,6 +79,28 @@ export async function putHostingSettings({ public_base_url, seat_ttl_hours } = {
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data.detail || data.message || `HTTP ${res.status}`);
+  }
+  return data;
+}
+
+export async function getUndoSettings() {
+  const res = await fetch("/api/settings/undo");
+  if (!res.ok) {
+    throw new Error(`GET /api/settings/undo failed: HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function putUndoSettings({ undo_steps }) {
+  const res = await fetch("/api/settings/undo", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ undo_steps: Number(undo_steps) }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const detail = Array.isArray(data.detail) ? data.detail[0]?.msg : data.detail;
+    throw new Error(detail || data.message || `HTTP ${res.status}`);
   }
   return data;
 }

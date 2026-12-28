@@ -1,11 +1,12 @@
-"""LLM + hosting settings routes."""
+"""LLM, hosting and undo settings routes."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter
 
 from backend.hosting import get_hosting_settings, set_hosting_settings
-from backend.schemas import HostingSettingsRequest, LlmSettingsRequest
+from backend.schemas import HostingSettingsRequest, LlmSettingsRequest, UndoSettingsRequest
+from backend.session_store import get_undo_settings, set_undo_steps
 from backend.settings_api import get_llm_settings, put_llm_settings
 
 router = APIRouter()
@@ -41,3 +42,13 @@ def put_hosting_settings_route(body: HostingSettingsRequest) -> dict[str, object
         public_base_url=body.public_base_url,
         seat_ttl_hours=body.seat_ttl_hours,
     )
+
+
+@router.get("/api/settings/undo")
+def get_undo_settings_route() -> dict[str, object]:
+    return get_undo_settings()
+
+
+@router.put("/api/settings/undo")
+def put_undo_settings_route(body: UndoSettingsRequest) -> dict[str, object]:
+    return set_undo_steps(body.undo_steps)

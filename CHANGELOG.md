@@ -6,7 +6,7 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 ## Unreleased
 
-Nothing yet.
+- **Undo length setting.** Settings has a new Undo section to choose how many turns can be undone (default 20, up to 50, 0 turns undo off). Each step is a full copy of the game in memory, so fewer steps use less RAM in long games. Lowering it keeps the newest steps. For a permanent value, set `CAMPAIGN_STUDIO_UNDO_STEPS` in `.env`.
 
 ---
 

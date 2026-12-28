@@ -8,6 +8,8 @@ export {
   putLlmSettings,
   getHostingSettings,
   putHostingSettings,
+  getUndoSettings,
+  putUndoSettings,
 } from "./api/settings.js";
 
 export async function getState() {
