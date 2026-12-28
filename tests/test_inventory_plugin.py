@@ -226,6 +226,14 @@ def test_give_and_show_registered_as_turn_verbs(client):
     assert "show" in verbs
 
 
+def _last_step_fact(session, agent_id):
+    """(fact, about) of the agent's last turn step, or None on an engine without facts."""
+    step = session.get_agent(agent_id).memory.turns[-1].steps[-1]
+    if not hasattr(step, "fact"):
+        return None
+    return step.fact, step.about
+
+
 def test_give_transfers_item_to_other_agent(client):
     _enable_inventory(client)
     carrier, mug = _setup_pickup_ball()
@@ -257,6 +265,7 @@ def test_give_transfers_item_to_other_agent(client):
     inv = session.get_extension("inventory")
     assert inv["by_agent"][carrier.id] == []
     assert mug.id in {item["item_id"] for item in inv["by_agent"][recipient.id]}
+    assert _last_step_fact(session, carrier.id) in (None, (True, (carrier.id, recipient.id)))
 
 
 def test_show_sends_private_event_to_recipient(client):
@@ -788,6 +797,7 @@ def test_dropped_item_without_pick_up_can_be_picked_up_again(client):
     coin = session.area.get_object_by_id("obj_coin_9")
     assert coin is not None
     assert coin.actions["pick_up"].handler_id == "inventory_pick_up"
+    assert getattr(coin.actions["pick_up"], "fact", True) is True
 
     pick = client.post(
         "/api/turn/manual",
@@ -802,6 +812,17 @@ def test_dropped_item_without_pick_up_can_be_picked_up_again(client):
     ).json()
     assert pick["ok"] is True, pick
     assert session.area.get_object_by_id("obj_coin_9") is None
+    assert _last_step_fact(session, agent.id) in (None, (True, (agent.id,)))
     assert [i["item_id"] for i in session.get_extension("inventory")["by_agent"][agent.id]] == [
         "obj_coin_9"
     ]
+
+
+def test_fact_outcome_is_plain_on_an_engine_without_facts(monkeypatch):
+    from studio_plugin_rpg import common
+
+    monkeypatch.setattr(common, "engine_supports_action_facts", lambda: False)
+    outcome = common.fact_outcome("You take it.", "Ann takes it.", about=("a", "b"))
+    assert outcome.result == "You take it."
+    assert outcome.passive_result == "Ann takes it."
+    assert getattr(outcome, "fact", False) is False

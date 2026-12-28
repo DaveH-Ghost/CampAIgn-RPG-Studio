@@ -8,6 +8,16 @@ export async function getHealth() {
   return res.json();
 }
 
+let engineFeaturesPromise = null;
+
+/** Newer-engine features ({ action_facts, inactive_agents }); fetched once. */
+export function getEngineFeatures() {
+  engineFeaturesPromise ??= getHealth()
+    .then((health) => health.engine_features || {})
+    .catch(() => ({}));
+  return engineFeaturesPromise;
+}
+
 export async function getLlmSettings() {
   const res = await fetch("/api/settings/llm");
   if (!res.ok) {

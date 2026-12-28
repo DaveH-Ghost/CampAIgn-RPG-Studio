@@ -24,6 +24,19 @@ def studio_version() -> str:
         return "2.1.0"
 
 
+def engine_features() -> dict[str, bool]:
+    """Newer-engine features the installed CampAIgn-RPG-Engine has (for the GM page)."""
+    import dataclasses
+
+    from campaign_rpg_engine.object_action import ObjectAction
+    from campaign_rpg_engine.session import Session
+
+    return {
+        "action_facts": any(f.name == "fact" for f in dataclasses.fields(ObjectAction)),
+        "inactive_agents": hasattr(Session, "set_agent_inactive"),
+    }
+
+
 def engine_version() -> str:
     try:
         from campaign_rpg_engine import __version__

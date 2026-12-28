@@ -27,6 +27,7 @@ from typing import Any
 from campaign_rpg_engine.action_outcome import ActionOutcome
 from campaign_rpg_engine.grid import chebyshev_distance
 
+common = sys.modules["studio_plugin_rpg.common"]
 state = sys.modules["studio_plugin_rpg.combat.state"]
 sheet = sys.modules["studio_plugin_rpg.combat.sheet"]
 
@@ -259,8 +260,10 @@ def loot(session, agent, area, turn) -> ActionOutcome | str:
         )
     else:
         result = f"You take {name} ({item_id}) from {person.name}."
-    return ActionOutcome(
-        result=result, passive_result=f"{agent.name} takes {name} from {person.name}."
+    return common.fact_outcome(
+        result,
+        f"{agent.name} takes {name} from {person.name}.",
+        about=(agent.id, person.id),
     )
 
 

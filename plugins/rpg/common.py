@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
+from collections.abc import Iterable
+
 RPG_PLUGIN_ID = "rpg"
 _STUDIO_PLUGINS_KEY = "_studio_plugins"
 LEGACY_PLUGIN_IDS = frozenset({"inventory", "skills", "combat"})
@@ -22,3 +25,24 @@ def studio_plugins_enabled(session, plugin_id: str = RPG_PLUGIN_ID) -> bool:
     raw = session.extensions.get(_STUDIO_PLUGINS_KEY) or {}
     enabled = raw.get("enabled") or []
     return plugin_id in enabled
+
+
+def _has_field(cls, name: str) -> bool:
+    return any(f.name == name for f in dataclasses.fields(cls))
+
+
+def engine_supports_action_facts() -> bool:
+    """True when the installed Engine can mark action outcomes as facts."""
+    from campaign_rpg_engine.action_outcome import ActionOutcome
+
+    return _has_field(ActionOutcome, "fact")
+
+
+def fact_outcome(result: str, passive_result: str, *, about: Iterable[str] = (), **extra):
+    """ActionOutcome whose witnessed line is an engine fact (plain outcome on older engines)."""
+    from campaign_rpg_engine.action_outcome import ActionOutcome
+
+    if engine_supports_action_facts():
+        extra["fact"] = True
+        extra["about"] = tuple(about)
+    return ActionOutcome(result=result, passive_result=passive_result, **extra)

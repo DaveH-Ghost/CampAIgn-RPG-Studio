@@ -158,6 +158,8 @@ def _drop_item(session, agent, item_id: str) -> dict[str, Any]:
             result="You pick up {object}.",
             passive_result="{actor} picks up {object}.",
         )
+        if hasattr(actions[name], "fact"):
+            actions[name].fact = True  # picking something up certainly happened
     created = None
     message = ""
     for position in _drop_positions(agent, area):

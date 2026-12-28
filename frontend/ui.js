@@ -15,6 +15,7 @@ import {
   fetchAreaTemplates,
   fetchEntityFormSections,
   fetchEntityTemplates,
+  getEngineFeatures,
   getMemoryModules,
   getPrompt,
   getState,
@@ -313,6 +314,7 @@ async function showEntityMenu(x, y, kind, id) {
       areaId: activeAreaView(getSnapshot())?.active_area_id,
     };
     const isInactive = entity.inactive === true;
+    const canToggleInactive = Boolean((await getEngineFeatures()).inactive_agents);
     let runTurnClass = "context-menu-item--ok";
     if (!entity.is_player && !isInactive) {
       try {
@@ -362,6 +364,7 @@ async function showEntityMenu(x, y, kind, id) {
         action: () => {
           void runToggleInactive(entity.id, !isInactive);
         },
+        hidden: !canToggleInactive,
       },
       {
         label: "Play as this agent",

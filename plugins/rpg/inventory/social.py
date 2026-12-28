@@ -8,6 +8,7 @@ from typing import Any
 from campaign_rpg_engine.action_outcome import ActionOutcome
 from campaign_rpg_engine.grid import chebyshev_distance
 
+common = sys.modules["studio_plugin_rpg.common"]
 state = sys.modules["studio_plugin_rpg.inventory.state"]
 
 SOCIAL_RANGE = 1
@@ -117,9 +118,10 @@ def give_carried_item(session, actor, raw_target: str) -> ActionOutcome | str:
     recipient_items.append(transferred)
     state.set_agent_items(session, recipient.id, recipient_items)
 
-    return ActionOutcome(
-        result=f"You give {item_name} to {recipient.name}.",
-        passive_result=f"{actor.name} gives {item_name} to {recipient.name}.",
+    return common.fact_outcome(
+        f"You give {item_name} to {recipient.name}.",
+        f"{actor.name} gives {item_name} to {recipient.name}.",
+        about=(actor.id, recipient.id),
     )
 
 

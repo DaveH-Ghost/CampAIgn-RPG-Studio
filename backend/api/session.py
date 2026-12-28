@@ -12,7 +12,7 @@ from backend.schemas import ActiveAgentRequest, ActiveAreaRequest, EventRequest
 from backend.session_store import get_session_store
 from backend.snapshot_compat import studio_snapshot
 from backend.sse import sse_streaming_response
-from backend.version import engine_version, studio_version
+from backend.version import engine_features, engine_version, studio_version
 
 router = APIRouter()
 
@@ -26,6 +26,7 @@ def health() -> dict[str, object]:
         "ok": True,
         "version": studio_version(),
         "campaign_rpg_engine_version": engine_version(),
+        "engine_features": engine_features(),
         "listen_host": hosting["listen_host"],
         "listen_port": hosting["listen_port"],
         "public_base_url": hosting["public_base_url"],

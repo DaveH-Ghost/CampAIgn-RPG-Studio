@@ -20,11 +20,12 @@ def serialize_action(action: ObjectAction) -> dict[str, Any]:
         "delete_after_trigger": action.delete_after_trigger,
         "trigger_exceptions": list(action.trigger_exceptions),
         "enabled": bool(getattr(action, "enabled", True)),
+        "fact": bool(getattr(action, "fact", False)),
     }
 
 
 def deserialize_action(data: dict[str, Any]) -> ObjectAction:
-    return ObjectAction(
+    action = ObjectAction(
         name=str(data.get("name", "")),
         range=int(data.get("range", 1)),
         result=str(data.get("result", "")),
@@ -37,6 +38,9 @@ def deserialize_action(data: dict[str, Any]) -> ObjectAction:
         trigger_exceptions=[str(x) for x in list(data.get("trigger_exceptions", []))],
         enabled=bool(data.get("enabled", True)),
     )
+    if data.get("fact") and hasattr(action, "fact"):
+        action.fact = True
+    return action
 
 
 def deserialize_actions(raw: Any) -> dict[str, ObjectAction]:

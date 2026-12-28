@@ -1969,6 +1969,10 @@ def test_unsearched_loot_grabs_something_random(client, monkeypatch):
     monkeypatch.setattr(loot.random, "choice", lambda items: items[-1])
     body = _fighter_turn(client, action="verb", verb="loot", target=f"{foe.id} something")
     assert "rummage through Foe's things and come away with Healing potion" in body["message"]
+    step = session.get_agent(fighter.id).memory.turns[-1].steps[-1]
+    if hasattr(step, "fact"):  # engine with action facts
+        assert step.fact is True
+        assert step.about == (fighter.id, foe.id)
     # Guessing a hidden item's id without searching is still a blind grab.
     client.post("/api/active-agent", json={"name_or_id": fighter.id})
     monkeypatch.setattr(loot.random, "choice", lambda items: items[0])

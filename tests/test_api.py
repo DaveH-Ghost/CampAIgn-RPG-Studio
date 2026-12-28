@@ -264,6 +264,11 @@ def test_health(client):
     from campaign_rpg_engine import __version__ as engine_version
 
     assert data["campaign_rpg_engine_version"] == engine_version
+    from campaign_rpg_engine.session import Session
+
+    features = data["engine_features"]
+    assert features["inactive_agents"] is hasattr(Session, "set_agent_inactive")
+    assert isinstance(features["action_facts"], bool)
 
 
 def test_interact_template_vars(client):

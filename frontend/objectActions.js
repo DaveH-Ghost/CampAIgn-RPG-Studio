@@ -7,6 +7,7 @@ import {
   buildRemoveObjectAction,
   fetchEntityTemplates,
   fetchInteractionHandlers,
+  getEngineFeatures,
   postCommand,
 } from "./api.js";
 import {
@@ -108,6 +109,9 @@ function formatActionSummary(action) {
   let suffix = formatHandlerSummary(action);
   if (action?.enabled === false) {
     suffix += " · hidden";
+  }
+  if (action?.fact === true) {
+    suffix += " · fact";
   }
   if (kind === "trigger") {
     const flags = [];
@@ -382,6 +386,22 @@ async function openActionForm(existingName, existingAction) {
   enabledWrap.appendChild(enabledInput);
   modalForm.appendChild(enabledWrap);
 
+  const factWrap = document.createElement("label");
+  factWrap.className = "modal-field";
+  factWrap.title =
+    "Characters who see it remember the passive line as something that certainly happened (a door unlocked, an item taken).";
+  const factLabel = document.createElement("span");
+  factLabel.textContent = "Passive line is a fact (certainly happened)";
+  factWrap.appendChild(factLabel);
+  const factInput = document.createElement("input");
+  factInput.type = "checkbox";
+  factInput.name = "fact";
+  factInput.checked = existingAction?.fact === true;
+  factWrap.appendChild(factInput);
+  // Older engines can't store the mark: hide the box rather than fail on save.
+  factWrap.hidden = !(await getEngineFeatures()).action_facts;
+  modalForm.appendChild(factWrap);
+
   const handlerWrap = document.createElement("label");
   handlerWrap.className = "modal-field";
   const handlerLabel = document.createElement("span");
@@ -468,6 +488,7 @@ async function openActionForm(existingName, existingAction) {
       handler: handlerId,
       handlerParams,
       enabled: modalForm.elements.enabled?.checked !== false,
+      fact: modalForm.elements.fact?.checked === true,
       haltMovement: modalForm.elements.haltMovement?.checked ?? true,
       deleteAfterTrigger: modalForm.elements.deleteAfterTrigger?.checked ?? true,
       triggerExceptions: modalForm.elements.triggerExceptions?.value?.trim() ?? "",
@@ -488,6 +509,7 @@ async function openActionForm(existingName, existingAction) {
           passive: data.passive,
           kind: data.kind,
           enabled: data.enabled,
+          fact: data.fact,
           haltMovement: data.kind === "trigger" ? data.haltMovement : undefined,
           deleteAfterTrigger: data.kind === "trigger" ? data.deleteAfterTrigger : undefined,
           triggerExceptions: data.kind === "trigger" ? data.triggerExceptions : undefined,

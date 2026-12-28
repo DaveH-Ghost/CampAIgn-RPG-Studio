@@ -3,6 +3,7 @@
 // Health + LLM settings helpers live in api/settings.js; re-exported here so
 // existing `./api.js` imports keep working unchanged.
 export {
+  getEngineFeatures,
   getHealth,
   getLlmSettings,
   putLlmSettings,
@@ -639,6 +640,7 @@ export function buildAddObjectAction(
     deleteAfterTrigger,
     triggerExceptions,
     enabled,
+    fact,
   },
 ) {
   const parts = [`edit-object ${objectId} add-action ${name} range ${range}`];
@@ -649,6 +651,9 @@ export function buildAddObjectAction(
     parts.push("enabled false");
   } else if (enabled === true) {
     parts.push("enabled true");
+  }
+  if (fact === true) {
+    parts.push("fact true");
   }
   if (kind === "trigger") {
     if (haltMovement !== undefined) {
