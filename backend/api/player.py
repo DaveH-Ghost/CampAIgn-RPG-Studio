@@ -197,12 +197,14 @@ def post_player_answer(
 
 @router.get("/api/questions")
 def get_open_questions() -> dict[str, object]:
-    """GM: every open question waiting on a player character (surrender, Lethal...)."""
+    """GM: every open question (surrender, Lethal...).
+
+    Mostly player characters; an AI's question shows up here only when the AI
+    could not answer (no key, network error), so the GM can answer for it.
+    """
     session = get_session_store().session
     out = []
     for agent in [a for area in session.areas.values() for a in area.agents]:
-        if not agent.is_player:
-            continue
         for question in player_questions(session, agent):
             out.append({**question, "agent_id": agent.id, "agent_name": agent.name})
     return {"questions": out}

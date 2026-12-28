@@ -5,7 +5,8 @@
 - Every other team still fighting them (not already at peace) is asked at
   once. AI leaders answer right after the turn through a short out-of-turn
   prompt (accept or refuse, with a reason). Player leaders get a question
-  card in the join client; the GM can also answer from the Combat panel.
+  card in the join client. The GM sees every open one (and any an AI could
+  not answer) on the main screen's question card and can answer it.
 - Accepted: a truce between the two teams. Executions between them are
   called off. A team at peace with every other team still in the fight
   leaves the turn order; its downed members are safe.
@@ -285,39 +286,6 @@ def answer_question(session, agent, question_id: str, option: str) -> dict[str, 
     return {"ok": True, "message": text or "Answered."}
 
 
-def panel_sections(session) -> list[dict[str, Any]]:
-    """Combat panel: let the GM answer for any team (player leaders, or no LLM)."""
-    rows: list[dict[str, Any]] = []
-    for team, other in pending(session):
-        lead = _name(session, teams.leader(session, other))
-        rows.append(
-            {
-                "type": "text",
-                "content": f"The {team} surrender. Waiting on {lead} for the {other}.",
-            }
-        )
-        for accept, label in ((True, "Accept"), (False, "Refuse")):
-            rows.append(
-                {
-                    "type": "button",
-                    "id": "answer_surrender",
-                    "label": f"{label} for the {other}",
-                    "params": {"team": team, "other": other, "accept": accept},
-                }
-            )
-    return rows
-
-
-def answer_surrender_action(session, params: dict[str, Any]) -> dict[str, Any]:
-    team = str(params.get("team") or "")
-    other = str(params.get("other") or "")
-    if (team, other) not in pending(session):
-        return {"ok": False, "message": "That surrender is no longer waiting for an answer."}
-    accept = params.get("accept") in (True, "true", "True", 1, "1")
-    text = answer(session, team, other, accept)
-    return {"ok": True, "message": text}
-
-
 def register(ctx) -> None:
     ctx.register_turn_verb(
         VERB,
@@ -326,4 +294,3 @@ def register(ctx) -> None:
     )
     ctx.register_after_turn(answer_ai_leaders)
     ctx.register_player_questions(questions_for, answer_question)
-    ctx.register_panel_action("answer_surrender", answer_surrender_action)

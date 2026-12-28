@@ -1400,7 +1400,20 @@ def test_surrender_ai_leader_answers_out_of_turn(client, monkeypatch):
     assert not any("burned my village" in e for e in _events(session))  # reasoning stays private
 
 
-def test_surrender_only_leader_and_gm_can_answer_from_panel(client, monkeypatch):
+def _gm_answers(client, option):
+    (question,) = client.get("/api/questions").json()["questions"]
+    return client.post(
+        "/api/questions/answer",
+        json={
+            "agent_id": question["agent_id"],
+            "plugin_id": question["plugin_id"],
+            "question_id": question["id"],
+            "option": option,
+        },
+    ).json()
+
+
+def test_surrender_only_leader_and_gm_can_answer_on_main_screen(client, monkeypatch):
     session, fighter, foe, gob2 = _surrender_setup(client, monkeypatch)
     from studio_plugin_rpg.combat import surrender
 
@@ -1412,16 +1425,28 @@ def test_surrender_only_leader_and_gm_can_answer_from_panel(client, monkeypatch)
     put_initiative(session, enabled=True, order=[foe.id, fighter.id, gob2.id], index=0)
     client.post("/api/active-agent", json={"name_or_id": foe.id})
     _surrender_turn(client, session.get_agent(foe.id), "Mercy.")
-    body = client.post(
-        "/api/plugins/rpg/action",
-        json={
-            "action_id": "answer_surrender",
-            "params": {"team": "goblins", "other": "party", "accept": True},
-        },
-    ).json()
+    body = _gm_answers(client, "accept")
     assert body["ok"], body
     assert any("accepts the surrender of the goblins" in e for e in _events(session))
     assert surrender.pending(session) == []
+
+
+def test_surrender_an_ai_leader_could_not_answer_goes_to_the_gm(client, monkeypatch):
+    session, fighter, foe, gob2 = _surrender_setup(client, monkeypatch)
+    from studio_plugin_rpg.combat import surrender
+
+    edit_agent(fighter.id, is_player=False)
+
+    def boom(*_a):
+        raise RuntimeError("no key")
+
+    monkeypatch.setattr(surrender, "ask_ai", boom)
+    _surrender_turn(client, session.get_agent(foe.id), "Mercy.")
+    assert surrender.pending(session) == [("goblins", "party")]
+    body = _gm_answers(client, "refuse")
+    assert body["ok"], body
+    assert surrender.pending(session) == []
+    assert any("refuses the surrender of the goblins" in e for e in _events(session))
 
 
 def _lethal_setup(client, monkeypatch, *, foe_hp=0):

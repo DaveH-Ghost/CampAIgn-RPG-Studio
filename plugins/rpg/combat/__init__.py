@@ -143,7 +143,6 @@ def _build_panel(session):
             "params_from_inputs": {"max_hp": "max_hp_input"},
         },
         _start_combat_section(session),
-        *surrender.panel_sections(session),
         {"type": "button", "id": "end_combat", "label": "End combat"},
     ]
 
