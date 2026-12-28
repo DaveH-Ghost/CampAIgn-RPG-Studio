@@ -6,6 +6,12 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 ## Unreleased
 
+Nothing yet.
+
+---
+
+## 2.1.0
+
 **Requires:** `campaign-rpg-engine>=2.0.2` from PyPI (no walking through walls at unlimited speed, no diagonal squeeze through a cage's corner, a clearer error when an AI tries to interact with a person).
 
 **Purpose:** Combat that plays like a D&D fight: teams, surrender, downed and dead characters, healing, spells and area attacks, locks and keys, searching and looting. The manual has a new combat chapter and a caged-captive walkthrough.
