@@ -105,12 +105,30 @@ def create_app() -> FastAPI:
 app = create_app()
 
 
+def _load_studio_env() -> None:
+    """Read Studio's own .env (then .env.local) before the engine looks.
+
+    The engine's client calls load_dotenv() from its own folder; that finds
+    Studio's .env only when the engine is installed inside Studio's .venv.
+    With a local engine checkout (PYTHONPATH) the AI key was missing.
+    """
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+    root = Path(__file__).resolve().parents[1]
+    load_dotenv(root / ".env")
+    load_dotenv(root / ".env.local", override=True)
+
+
 def main() -> None:
     import argparse
     import threading
     import webbrowser
 
     import uvicorn
+
+    _load_studio_env()
 
     from backend.hosting import listen_host, listen_port
 
