@@ -1455,37 +1455,12 @@ def _panel_buttons(client):
     return out
 
 
-def test_lethal_finishes_downed_enemies_when_gm_chooses(client, monkeypatch):
-    session, fighter, foe, gob2 = _lethal_setup(client, monkeypatch)
-    from studio_plugin_rpg.combat import lethal, sheet
-
-    assert {(k.name, v.name) for k, v in lethal.finishing_blows(session)} == {
-        ("Fighter", "Foe"),
-        ("Fighter", "Goblin 2"),
-    }
-    labels = [label for _id, label, _p in _panel_buttons(client)]
-    assert "End combat — Lethal finishes them" in labels and "End combat" not in labels
-    body = client.post(
-        "/api/plugins/rpg/action", json={"action_id": "end_combat", "params": {"lethal": True}}
-    ).json()
-    assert body["ok"], body
-    assert "Fighter finishes off Foe after the fight" in body["message"]
-    assert sheet.is_dead(session.get_agent(foe.id)) and sheet.is_dead(session.get_agent(gob2.id))
-
-
-def test_lethal_spare_and_no_kills_while_an_enemy_stands(client, monkeypatch):
+def test_lethal_no_kills_while_an_enemy_stands(client, monkeypatch):
     session, fighter, foe, gob2 = _lethal_setup(client, monkeypatch, foe_hp=3)
-    from studio_plugin_rpg.combat import lethal, sheet
+    from studio_plugin_rpg.combat import lethal
 
     assert lethal.finishing_blows(session) == []  # Foe is still standing
     assert ("end_combat", "End combat", None) in _panel_buttons(client)
-
-    session.set_entity_private_data(foe.id, json.dumps({"combat_plugin": {"hp": 0, "max_hp": 10}}))
-    body = client.post(
-        "/api/plugins/rpg/action", json={"action_id": "end_combat", "params": {"lethal": False}}
-    ).json()
-    assert body["ok"], body
-    assert not sheet.is_dead(session.get_agent(foe.id))
 
 
 def test_lethal_spares_a_team_whose_surrender_was_accepted(client, monkeypatch):
@@ -2062,18 +2037,106 @@ def test_fight_ends_by_itself_when_a_side_is_all_down(client, monkeypatch):
     assert initiative_enabled(session) is False
 
 
-def test_lethal_winner_leaves_the_finishing_blow_to_the_gm(client, monkeypatch):
-    session, fighter, foe, gob2 = _lethal_setup(client, monkeypatch, foe_hp=3)
-    hit = _down_foe_with_a_punch(client, session, monkeypatch, fighter, foe, traits=["lethal"])
-    assert "Foe is downed" in hit["message"], hit
-    assert session.get_extension("combat")["active"] is True  # the GM decides
-    won = [e for e in _events(session) if e.startswith("[Combat] The fight is won.")]
-    assert len(won) == 1
-    assert "Foe (by Fighter)" in won[0] and "Goblin 2 (by Fighter)" in won[0]
-    assert won[0].endswith(
-        "will be finished off unless the game master spares them (Combat panel)."
+def _fight_won(session):
+    """Run the after-turn check that ends a won fight."""
+    import studio_plugin_rpg.combat as combat_pkg
+
+    combat_pkg._end_when_won(session, None)
+
+
+def _ai_answers(monkeypatch, finish, say=""):
+    from studio_plugin_rpg.combat import lethal
+
+    seen = {}
+
+    def fake(session_, killer, victims):
+        seen["killer"], seen["victims"] = killer.name, sorted(v.name for v in victims)
+        return lethal.LethalReply(reasoning="They know my face.", say=say, finish=finish)
+
+    monkeypatch.setattr(lethal, "ask_ai", fake)
+    return seen
+
+
+def test_lethal_ai_winner_finishes_the_downed_in_character(client, monkeypatch):
+    session, fighter, foe, gob2 = _lethal_setup(client, monkeypatch)
+    from studio_plugin_rpg.combat import sheet
+
+    edit_agent(fighter.id, is_player=False)
+    seen = _ai_answers(monkeypatch, True, say="No witnesses.")
+    _fight_won(session)
+    assert seen == {"killer": "Fighter", "victims": ["Foe", "Goblin 2"]}
+    assert sheet.is_dead(session.get_agent(foe.id)) and sheet.is_dead(session.get_agent(gob2.id))
+    events = _events(session)
+    assert any("Fighter finishes off" in e and 'says: "No witnesses."' in e for e in events)
+    assert not any("They know my face" in e for e in events)  # reasoning stays private
+    assert events[-1] == "[Combat End] Combat is over."
+
+
+def test_lethal_ai_winner_can_spare_them(client, monkeypatch):
+    session, fighter, foe, gob2 = _lethal_setup(client, monkeypatch)
+    from studio_plugin_rpg.combat import sheet
+
+    edit_agent(fighter.id, is_player=False)
+    _ai_answers(monkeypatch, False, say="Tie them up.")
+    _fight_won(session)
+    assert not sheet.is_dead(session.get_agent(foe.id))
+    assert any(
+        e.startswith("[Lethal] Fighter spares") and "Tie them up." in e for e in _events(session)
     )
-    labels = [label for _id, label, _p in _panel_buttons(client)]
-    assert "End combat — spare them" in labels
-    _fighter_turn(client, say="Stay down.")  # said once, not every turn
-    assert sum(e.startswith("[Combat] The fight is won.") for e in _events(session)) == 1
+    assert session.get_extension("combat")["active"] is False
+
+
+def test_lethal_without_an_llm_falls_back_to_the_trait(client, monkeypatch):
+    session, fighter, foe, gob2 = _lethal_setup(client, monkeypatch)
+    from studio_plugin_rpg.combat import lethal, sheet
+
+    edit_agent(fighter.id, is_player=False)
+
+    def boom(*_a):
+        raise RuntimeError("no key")
+
+    monkeypatch.setattr(lethal, "ask_ai", boom)
+    _fight_won(session)
+    assert sheet.is_dead(session.get_agent(foe.id))
+
+
+def test_lethal_player_winner_is_asked_and_gm_can_answer(client, monkeypatch):
+    session, fighter, foe, gob2 = _lethal_setup(client, monkeypatch)  # Fighter is a player
+    from studio_plugin_rpg.combat import sheet
+
+    _fight_won(session)
+    assert session.get_extension("combat")["active"] is False  # the fight still ends
+    assert not sheet.is_dead(session.get_agent(foe.id))
+
+    # The player sees it in the join client...
+    seat = client.post("/api/seats", json={"agent_id": fighter.id}).json()
+    auth = {"Authorization": f"Bearer {seat['token']}"}
+    (question,) = client.get("/api/player/view", headers=auth).json()["questions"]
+    assert "at your mercy" in question["text"]
+    # ...and the GM sees the same question on the main screen.
+    (gm_q,) = client.get("/api/questions").json()["questions"]
+    assert gm_q["agent_name"] == "Fighter" and gm_q["id"] == question["id"]
+
+    body = client.post(
+        "/api/questions/answer",
+        json={
+            "agent_id": fighter.id,
+            "plugin_id": gm_q["plugin_id"],
+            "question_id": gm_q["id"],
+            "option": "spare",
+        },
+    ).json()
+    assert body["ok"], body
+    assert "Fighter spares" in body["message"]
+    assert not sheet.is_dead(session.get_agent(foe.id))
+    assert client.get("/api/questions").json()["questions"] == []
+
+
+def test_lethal_question_goes_away_if_the_downed_are_healed(client, monkeypatch):
+    session, fighter, foe, gob2 = _lethal_setup(client, monkeypatch)
+    _fight_won(session)
+    for victim in (foe, gob2):
+        session.set_entity_private_data(
+            victim.id, json.dumps({"combat_plugin": {"hp": 4, "max_hp": 10}})
+        )
+    assert client.get("/api/questions").json()["questions"] == []

@@ -297,7 +297,8 @@ def build_hit_points_section(session, entity) -> dict[str, Any]:
                     "Ruthless: can execute a downed foe within 5 ft during combat; "
                     "it dies at the start of the Ruthless character's next turn. "
                     "Lethal: when its side wins (every enemy downed, no surrender "
-                    "accepted), End combat can let it finish off the downed enemies."
+                    "accepted), it decides whether to finish off the downed enemies "
+                    "(an AI decides in character; a player is asked)."
                 ),
             },
             {

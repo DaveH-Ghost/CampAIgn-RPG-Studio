@@ -83,7 +83,6 @@ def clear(session) -> None:
     ext = state.ensure_combat_state(session)
     ext["teams"] = {}
     ext["truces"] = []
-    ext.pop("lethal_noted", None)
 
 
 def team_of(session, agent_id: str) -> str:
