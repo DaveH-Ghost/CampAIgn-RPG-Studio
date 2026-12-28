@@ -981,6 +981,7 @@ def test_frail_dies_at_zero_hp_and_status_reaches_both_maps(client, monkeypatch)
     assert block["dead"] is True and block["hp"] == 0
     texts = [e.text for e in session.areas[session.active_area_id].recent_events]
     assert any(t.startswith("[Death] Foe is killed by Fighter") for t in texts), texts
+    _assert_fact(session, "[Death] Foe is killed by Fighter", {foe.id, fighter.id})
 
     state = client.get("/api/state").json()
     row = next(a for a in state["agents"] if a["id"] == foe.id)
@@ -1094,6 +1095,23 @@ def _events(session):
     return [e.text for e in session.areas[session.active_area_id].recent_events]
 
 
+def _assert_fact(session, start: str, about: set[str] | None) -> None:
+    """The area event starting with *start* is an engine fact about *about* (None: not a fact).
+
+    On an engine without the fact mark (before Affinity 3 groundwork) only the text is checked.
+    """
+    events = session.areas[session.active_area_id].recent_events
+    record = next((e for e in reversed(events) if e.text.startswith(start)), None)
+    assert record is not None, [e.text for e in events]
+    if not hasattr(record, "fact"):
+        return
+    if about is None:
+        assert record.fact is False, record
+    else:
+        assert record.fact is True, record
+        assert about <= set(record.about), record
+
+
 def test_ruthless_execution_kills_at_start_of_next_turn(client, monkeypatch):
     fighter, foe, session = _ruthless_setup(client, monkeypatch)
 
@@ -1123,6 +1141,7 @@ def test_ruthless_execution_kills_at_start_of_next_turn(client, monkeypatch):
     _fighter_turn(client, say="It is done.")
     assert json.loads(session.get_agent(foe.id).private_data)["combat_plugin"]["dead"] is True
     assert "[Death] Foe is executed by Fighter." in _events(session)
+    _assert_fact(session, "[Death] Foe is executed by Fighter.", {foe.id, fighter.id})
 
     # Undo of that turn brings the foe back to downed with the execution pending.
     assert client.post("/api/turn/undo").json()["ok"] is True
@@ -1362,6 +1381,10 @@ def test_surrender_player_leader_accepts_and_team_leaves_fight(client, monkeypat
     order = get_initiative_state(session)["order"]
     assert order == [fighter.id]  # the goblins left the turn order
     assert any("The goblins lay down their arms" in e for e in _events(session))
+    _assert_fact(session, "[Surrender] Foe surrenders for the goblins", {foe.id})
+    _assert_fact(session, "[Surrender] Fighter accepts the surrender", {foe.id, fighter.id})
+    _assert_fact(session, "[Surrender] The goblins lay down their arms", {foe.id})
+    _assert_fact(session, "[Combat End]", None)
     assert any("Nobody is left to fight" in e for e in _events(session))
     # Nobody hostile is left, so the fight ends by itself: no more attacks, and
     # the turn order is off so the goblins can act (hand over a key) again.
@@ -2263,3 +2286,44 @@ def test_strip_dice_math_keeps_the_outcome():
     )
     assert handlers.strip_dice_math("Ana saves (DEX save 9 vs DC 12).") == "Ana saves."
     assert handlers.strip_dice_math("Bran (the explorer) waves.") == "Bran (the explorer) waves."
+
+
+class _FactSession:
+    """Stand-in session that records emit_area_event calls."""
+
+    def __init__(self, *, knows_facts: bool):
+        self.calls = []
+        self.knows_facts = knows_facts
+
+    def get_agent(self, key):
+        return object() if key.startswith("agent_") else None
+
+    @property
+    def emit_area_event(self):
+        if self.knows_facts:
+
+            def emit(text, *, agent_ids=None, fact=False, about=None):
+                self.calls.append((text, fact, about))
+
+        else:
+
+            def emit(text, *, agent_ids=None):
+                self.calls.append((text,))
+
+        return emit
+
+
+def test_emit_fact_marks_the_event_and_drops_unknown_agents():
+    from studio_plugin_rpg.combat import state
+
+    fake = _FactSession(knows_facts=True)
+    state.emit_fact(fake, "[Downed] Bran is downed.", about=["agent_02", "gone", ""])
+    assert fake.calls == [("[Downed] Bran is downed.", True, ["agent_02"])]
+
+
+def test_emit_fact_sends_a_plain_event_on_an_older_engine():
+    from studio_plugin_rpg.combat import state
+
+    fake = _FactSession(knows_facts=False)
+    state.emit_fact(fake, "[Downed] Bran is downed.", about=["agent_02"])
+    assert fake.calls == [("[Downed] Bran is downed.",)]

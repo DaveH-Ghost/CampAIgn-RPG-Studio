@@ -117,10 +117,11 @@ def surrender_turn_verb(session, agent, area, turn):
     others = _opponents(session, team)
     _offers(session)[team] = {"by": agent.id, "answers": {t: None for t in others}}
     asked = ", ".join(f"{_name(session, teams.leader(session, t))} ({t})" for t in others)
-    attack.queue_area_event(
+    attack.queue_fact(
         session,
         f"[Surrender] {agent.name} surrenders for the {team} and asks for mercy. "
         f"Waiting for an answer from: {asked}.",
+        [agent.id],
     )
     return ActionOutcome(
         result=f"You surrender for the {team}. Now the other side decides.",
@@ -147,7 +148,9 @@ def answer(session, team: str, other: str, accept: bool, *, by: str = "", say: s
         text = (
             f"[Surrender] {who} refuses the surrender of the {team}; the {other} fight on.{reason}"
         )
-    session.emit_area_event(text)
+    leader = teams.leader(session, other)
+    about = [*teams.members(session, team), *([leader] if leader else [])]
+    state.emit_fact(session, text, about=about)
     _leave_fight_if_done(session, team)
     return text
 
@@ -183,7 +186,11 @@ def _leave_fight_if_done(session, team: str) -> None:
         after = [aid for aid in order[index + 1 :] if aid in kept]
         new_index = kept.index(after[0]) if after else 0
     put_initiative(session, order=kept, index=new_index if kept else 0)
-    session.emit_area_event(f"[Surrender] The {team} lay down their arms and leave the fight.")
+    state.emit_fact(
+        session,
+        f"[Surrender] The {team} lay down their arms and leave the fight.",
+        about=teams.members(session, team),
+    )
     fighting = [t for t in teams.team_names(session) if not _team_out(session, t)]
     still_hostile = any(
         not teams.at_peace(session, a, b) for a in fighting for b in fighting if a != b

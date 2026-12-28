@@ -112,6 +112,7 @@ def _still_at_mercy(session, killer, victim_ids) -> list:
 
 def _carry_out(session, killer, victims, finish: bool, say: str = "") -> list[str]:
     lines = []
+    about = [killer.id, *(victim.id for victim in victims)]
     said = f' {killer.name} says: "{say.strip()}"' if say.strip() else ""
     if finish:
         for i, victim in enumerate(victims):
@@ -123,7 +124,7 @@ def _carry_out(session, killer, victims, finish: bool, say: str = "") -> list[st
             f"[Lethal] {killer.name} spares {_names(session, [v.id for v in victims])}.{said}"
         )
     for line in lines:
-        session.emit_area_event(line)
+        state.emit_fact(session, line, about=about)
     return lines
 
 

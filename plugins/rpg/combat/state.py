@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import inspect
+from collections.abc import Iterable
 from typing import Any
 
 RPG_PLUGIN_ID = "rpg"
@@ -9,6 +11,25 @@ EXT_KEY = "combat"
 _STUDIO_PLUGINS_KEY = "_studio_plugins"
 PRIVATE_KEY = "combat_plugin"
 DEFAULT_HP = 10
+
+
+def emit_fact(session, text: str, *, about: Iterable[str] = ()):
+    """
+    Emit an area event marked as an engine fact: something that certainly happened
+    ("Goblin 3 is downed by Bran"), about the given agent ids.
+
+    Memory modules that know the mark (Affinity 3) can trust it; others see a normal
+    area event. On an engine too old for the mark, the plain event is sent.
+    """
+    # Only agents that still exist: an unknown id would make the engine refuse the event.
+    about_ids = [str(aid) for aid in about if aid and session.get_agent(str(aid)) is not None]
+    try:
+        params = inspect.signature(session.emit_area_event).parameters
+    except (TypeError, ValueError):
+        params = {}
+    if "fact" in params and "about" in params:
+        return session.emit_area_event(text, fact=True, about=about_ids)
+    return session.emit_area_event(text)
 
 
 def plugin_enabled(session) -> bool:

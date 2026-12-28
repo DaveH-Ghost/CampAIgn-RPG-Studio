@@ -192,7 +192,11 @@ def resolve_at_turn_start(session, agent) -> None:
         )
         return
     sheet.write_dead(session, target, True)
-    session.emit_area_event(f"[Death] {target.name} is executed by {agent.name}.")
+    state.emit_fact(
+        session,
+        f"[Death] {target.name} is executed by {agent.name}.",
+        about=[target.id, agent.id],
+    )
 
 
 def cancel_when_actor_drops(session, agent) -> None:

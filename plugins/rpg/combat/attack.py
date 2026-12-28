@@ -18,7 +18,8 @@ _REGISTERED_ATTACK_VERBS: set[str] = set()
 _ATTACK_CTX = None
 # Queued [Downed] narrator lines; flushed after the turn increments session_turn
 # so history order is attack first, then downed (same session_turn as the attack).
-_deferred_downed_events: list[tuple[int, str]] = []
+# (session id, text, about ids or None). None = plain event; a list = engine fact.
+_deferred_downed_events: list[tuple[int, str, list[str] | None]] = []
 
 
 def _skills_sheet(agent) -> dict[str, Any]:
@@ -581,7 +582,7 @@ def _apply_damage_and_maybe_down(
             if killed
             else f"[Downed] {target.name} is downed by {attacker.name} and leaves the fight."
         )
-        _deferred_downed_events.append((id(session), text))
+        _deferred_downed_events.append((id(session), text, [target.id, attacker.id]))
     execution = sys.modules.get("studio_plugin_rpg.combat.execution")
     if execution is not None:
         execution.cancel_when_actor_drops(session, target)
@@ -596,7 +597,12 @@ def _apply_damage_and_maybe_down(
 
 def queue_area_event(session, text: str) -> None:
     """Emit *text* to the area right after the current turn (keeps history order)."""
-    _deferred_downed_events.append((id(session), text))
+    _deferred_downed_events.append((id(session), text, None))
+
+
+def queue_fact(session, text: str, about: list[str]) -> None:
+    """Like ``queue_area_event``, but marked as an engine fact about *about* (agent ids)."""
+    _deferred_downed_events.append((id(session), text, list(about)))
 
 
 def flush_deferred_downed_events(session) -> None:
@@ -605,12 +611,15 @@ def flush_deferred_downed_events(session) -> None:
     if not _deferred_downed_events:
         return
     sid = id(session)
-    remaining: list[tuple[int, str]] = []
-    for queued_sid, text in _deferred_downed_events:
+    remaining: list[tuple[int, str, list[str] | None]] = []
+    for queued_sid, text, about in _deferred_downed_events:
         if queued_sid != sid:
-            remaining.append((queued_sid, text))
+            remaining.append((queued_sid, text, about))
             continue
-        session.emit_area_event(text)
+        if about is None:
+            session.emit_area_event(text)
+        else:
+            state.emit_fact(session, text, about=about)
     _deferred_downed_events = remaining
 
 
