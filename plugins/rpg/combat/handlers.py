@@ -165,7 +165,9 @@ def format_attack_outcome(
     }
 
     def _fmt(template: str, fallback: str) -> str:
-        out = (template or "").strip() or fallback
+        out = (template or "").strip()
+        if not out or out in DIALOG_DEFAULT_TEXTS:
+            out = fallback
         for key, value in extra.items():
             out = out.replace("{" + key + "}", value)
         return out
@@ -198,6 +200,36 @@ def format_attack_outcome(
             miss_passive,
             f"{actor_name} misses {target_name}.",
         ),
+    )
+
+
+# What the Manage actions dialog puts in Result / Passive when nobody edits them.
+DIALOG_DEFAULT_TEXTS = frozenset(
+    {"You interact with it.", "{actor} interacts with it.", "(trigger)", "{actor} triggers it."}
+)
+
+
+def custom_text(template, **values: str) -> str:
+    """The GM's own Result / Passive text, or "" if it is blank or the dialog default."""
+    text = str(template or "").strip()
+    if not text or text in DIALOG_DEFAULT_TEXTS:
+        return ""
+    for key, value in values.items():
+        text = text.replace("{" + key + "}", value)
+    return text
+
+
+def with_flavor(action, outcome, **values: str):
+    """Put the GM's Result / Passive text in front of a heal or spell outcome."""
+    from campaign_rpg_engine.action_outcome import ActionOutcome
+
+    mine = custom_text(getattr(action, "result", ""), **values)
+    theirs = custom_text(getattr(action, "passive_result", ""), **values)
+    if not mine and not theirs:
+        return outcome
+    return ActionOutcome(
+        result=f"{mine} {outcome.result}".strip(),
+        passive_result=f"{theirs} {outcome.passive_result}".strip(),
     )
 
 

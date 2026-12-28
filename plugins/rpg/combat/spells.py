@@ -268,7 +268,13 @@ def _cast(session, agent, item, action, center, spell: str) -> ActionOutcome | s
         + f".{spent}"
     )
     passive = f"{agent.name} uses {spell}{where}: " + "; ".join(passive_parts) + "."
-    return ActionOutcome(result=result, passive_result=passive)
+    return sys.modules["studio_plugin_rpg.combat.handlers"].with_flavor(
+        action,
+        ActionOutcome(result=result, passive_result=passive),
+        actor=agent.name,
+        target=center.name,
+        item=item_name,
+    )
 
 
 def _make_executor(verb: str):

@@ -319,7 +319,14 @@ def _heal(session, agent, item, action, target) -> ActionOutcome | str:
     where = f" around {target.name} ({radius} tiles)" if radius > 0 else ""
     result = f"You heal with {item_name}{where} ({rolled['detail']}): " + " ".join(parts) + spent
     passive = f"{agent.name} heals with {item_name}{where}: " + " ".join(passive_parts)
-    return ActionOutcome(result=result, passive_result=passive)
+    handlers = sys.modules["studio_plugin_rpg.combat.handlers"]
+    return handlers.with_flavor(
+        action,
+        ActionOutcome(result=result, passive_result=passive),
+        actor=agent.name,
+        target=target.name,
+        item=item_name,
+    )
 
 
 def _call_off_executions(session, target) -> None:
@@ -391,15 +398,14 @@ def ensure_all_verbs(session) -> None:
 
 
 def assist_rows(session, agent) -> list[dict[str, Any]]:
-    """Join client rows: 'Drink Healing potion' on yourself, 'Cure wounds Bran' on others."""
+    """Join client rows: 'Heal yourself with Healing potion', 'Heal Bran with Prayer beads'."""
     rows = []
     for verb, item, action in heal_actions(session, agent):
         if requirement_problem(agent, item, dict(action.handler_params or {})):
             continue  # not offered to someone who cannot use it
         for target in targets_for(session, agent, item, action):
-            label = f"{verb.replace('_', ' ').capitalize()} ({item.get('name')})"
-            if target.id != agent.id:
-                label = f"{label} on {target.name}"
+            who = "yourself" if target.id == agent.id else target.name
+            label = f"Heal {who} with {item.get('name')}"
             rows.append({"id": target.id, "label": label, "verbs": [verb]})
     return rows
 

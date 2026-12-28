@@ -1541,7 +1541,7 @@ def test_healing_potion_heals_yourself_and_is_used_up(client, monkeypatch):
     view = client.get(
         "/api/player/view", headers={"Authorization": f"Bearer {seat['token']}"}
     ).json()
-    assert ("Drink (Healing potion)", ["drink"]) in [
+    assert ("Heal yourself with Healing potion", ["drink"]) in [
         (r["label"], r["verbs"]) for r in view["assist"]
     ]
 
@@ -2176,4 +2176,45 @@ def test_a_new_fight_drops_an_old_lethal_question(client, monkeypatch):
     _fight_won(session)
     assert client.get("/api/questions").json()["questions"]
     _start_with_teams(client, {fighter.id: "party", foe.id: "goblins", gob2.id: "goblins"})
+    assert client.get("/api/questions").json()["questions"] == []
+
+
+def test_heal_uses_the_gms_own_result_text_but_not_the_dialog_default(client, monkeypatch):
+    """Result / Passive in Manage actions now count for heals (before: ignored)."""
+    from campaign_rpg_engine.action_outcome import ActionOutcome
+    from studio_plugin_rpg.combat import handlers
+
+    base = ActionOutcome(result="You heal: +3 HP.", passive_result="Ana heals: +3 HP.")
+
+    class Act:
+        result = "You press the beads to {target}'s brow."
+        passive_result = "{actor} murmurs a prayer."
+
+    out = handlers.with_flavor(Act(), base, actor="Ana", target="Bran")
+    assert out.result == "You press the beads to Bran's brow. You heal: +3 HP."
+    assert out.passive_result == "Ana murmurs a prayer. Ana heals: +3 HP."
+
+    class Default:
+        result = "You interact with it."
+        passive_result = "{actor} interacts with it."
+
+    assert handlers.with_flavor(Default(), base, actor="Ana", target="Bran") is base
+
+
+def test_undo_takes_back_a_turn_that_ended_the_fight(client, monkeypatch):
+    """Undo after the winning blow: the fight and turn order come back, the question goes."""
+    session, fighter, foe, gob2 = _lethal_setup(client, monkeypatch, foe_hp=3)
+    from backend.initiative import initiative_enabled
+    from studio_plugin_rpg.combat import sheet
+
+    hit = _down_foe_with_a_punch(client, session, monkeypatch, fighter, foe, traits=["lethal"])
+    assert "Foe is downed" in hit["message"], hit
+    assert session.get_extension("combat")["active"] is False
+    assert client.get("/api/questions").json()["questions"]  # Lethal: finish them off?
+
+    assert client.post("/api/turn/undo").json()["ok"] is True
+    session = get_session()
+    assert session.get_extension("combat")["active"] is True
+    assert initiative_enabled(session) is True
+    assert sheet.get_hp_block(session.get_agent(foe.id))["hp"] == 3
     assert client.get("/api/questions").json()["questions"] == []
