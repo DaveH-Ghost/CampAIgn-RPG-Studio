@@ -6,6 +6,7 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 ## Unreleased
 
+- **No dice math in what characters see others do.** In combat, witnessed attack lines (passive and miss passive text) never show roll math: the dice placeholders are left blank there and any leftover "(d20=13+STR-1=12 vs AC 11)" is removed, so memory keeps "Goblin 3 hits Bran". The attacker's own result still shows the full roll.
 - **Undo length setting.** Settings has a new Undo section to choose how many turns can be undone (default 20, up to 50, 0 turns undo off). Each step is a full copy of the game in memory, so fewer steps use less RAM in long games. Lowering it keeps the newest steps. For a permanent value, set `CAMPAIGN_STUDIO_UNDO_STEPS` in `.env`.
 
 ---

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from typing import Any
 
@@ -127,6 +128,28 @@ def combat_attack_stub(session, area, agent, obj, action) -> str | None:
     )
 
 
+# Roll math the attacker sees but witnesses don't: in witnessed (passive) text these
+# template vars are blank, so memory keeps "Goblin 3 hits Bran", not "d20=13+STR-1...".
+DICE_MATH_VARS = frozenset(
+    {"attack_roll", "attack_bonus", "attack_total", "target_ac", "attack_detail", "damage_detail"}
+)
+
+# A bracket holding roll math: "(d20=13+STR-1=12 vs AC 14)", "(1d6=4)", "[vs AC 12]".
+_DICE_BRACKET = re.compile(
+    r"\s*[(\[][^()\[\]]*(?:(?<![A-Za-z])\d*d\d+\s*=|\bvs\.? [AD]C\b)[^()\[\]]*[)\]]"
+)
+_EMPTY_BRACKET = re.compile(r"\s*(?:\(\s*\)|\[\s*\])")
+
+
+def strip_dice_math(text: str) -> str:
+    """Witnessed text without roll math: drop brackets with dice rolls, tidy what's left."""
+    out = _DICE_BRACKET.sub("", text or "")
+    out = _EMPTY_BRACKET.sub("", out)
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    out = re.sub(r"\s+([.,;:!?])", r"\1", out)
+    return out.strip()
+
+
 def format_attack_outcome(
     *,
     action,
@@ -164,13 +187,13 @@ def format_attack_outcome(
         "object": weapon_name,
     }
 
-    def _fmt(template: str, fallback: str) -> str:
+    def _fmt(template: str, fallback: str, *, witnessed: bool = False) -> str:
         out = (template or "").strip()
         if not out or out in DIALOG_DEFAULT_TEXTS:
             out = fallback
         for key, value in extra.items():
-            out = out.replace("{" + key + "}", value)
-        return out
+            out = out.replace("{" + key + "}", "" if witnessed and key in DICE_MATH_VARS else value)
+        return strip_dice_math(out) if witnessed else out
 
     if hit:
         result = _fmt(
@@ -182,6 +205,7 @@ def format_attack_outcome(
             getattr(action, "passive_result", "") or "",
             f"{actor_name} hits {target_name} with {weapon_name}"
             + (f" for {damage_total} damage." if damage_total else "."),
+            witnessed=True,
         )
         if killed and "die" not in result.lower() and "kill" not in result.lower():
             result = result.rstrip(".") + f" {target_name} dies!"
@@ -199,6 +223,7 @@ def format_attack_outcome(
         passive_result=_fmt(
             miss_passive,
             f"{actor_name} misses {target_name}.",
+            witnessed=True,
         ),
     )
 

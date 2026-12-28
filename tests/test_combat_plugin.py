@@ -2218,3 +2218,48 @@ def test_undo_takes_back_a_turn_that_ended_the_fight(client, monkeypatch):
     assert initiative_enabled(session) is True
     assert sheet.get_hp_block(session.get_agent(foe.id))["hp"] == 3
     assert client.get("/api/questions").json()["questions"] == []
+
+
+def test_witnessed_attack_text_has_no_dice_math():
+    """Witnesses see "Goblin 3 hits Bran", not the roll math; the attacker still sees it."""
+    from studio_plugin_rpg.combat import handlers
+
+    class Act:
+        handler_params = {"miss_passive": "{actor} misses {target} ({attack_detail})."}
+        result = "You stab {target} ({attack_detail}); damage {damage_detail}."
+        passive_result = (
+            "{actor} stabs {target} [{attack_roll} vs AC {target_ac}] ({damage_detail})."
+        )
+
+    common = dict(
+        action=Act(),
+        actor_name="Goblin 3",
+        target_name="Bran",
+        action_name="thrust",
+        weapon_name="Spear",
+        attack_roll=13,
+        attack_bonus=-1,
+        attack_total=12,
+        target_ac=11,
+        attack_detail="d20=13+STR-1=12 vs AC 11",
+    )
+    hit = handlers.format_attack_outcome(
+        hit=True, damage_detail="1d6=4", damage_total=4, target_hp=6, **common
+    )
+    assert hit.passive_result == "Goblin 3 stabs Bran."
+    assert "d20=13" in hit.result and "1d6=4" in hit.result
+
+    miss = handlers.format_attack_outcome(hit=False, **common)
+    assert miss.passive_result == "Goblin 3 misses Bran."
+    assert "d20=13" in miss.result
+
+
+def test_strip_dice_math_keeps_the_outcome():
+    from studio_plugin_rpg.combat import handlers
+
+    assert (
+        handlers.strip_dice_math("Goblin 3 hits Bran (d20=13+STR-1=12 vs AC 11) for 4 damage.")
+        == "Goblin 3 hits Bran for 4 damage."
+    )
+    assert handlers.strip_dice_math("Ana saves (DEX save 9 vs DC 12).") == "Ana saves."
+    assert handlers.strip_dice_math("Bran (the explorer) waves.") == "Bran (the explorer) waves."
