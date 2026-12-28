@@ -104,7 +104,7 @@ Use `--no-browser` to skip opening the browser. Use `--host 0.0.0.0` (or `CAMPAI
 
 The guide for game masters and players: [**CampAIgn RPG Studio — User Manual** (PDF)](User%20Documents/CampAIgn-RPG-Studio-User-Manual.pdf) in [`User Documents/`](User%20Documents/).
 
-Updated for 2.0.0 (99 pages): install and settings (including local models, Structured output and Reasoning), the main window and the fixed two-message prompt layout, objects and agents (Recent turns and Affinity 2.0 memory), lorebooks, templates, the RPG plugin, a first-session walkthrough, preparing several maps ahead of time (and bringing them in mid-game), a goblin-cave walkthrough (with art), weapon skills, and the player join client.
+Updated for 2.0 (109 pages): install and settings (including local models, Structured output and Reasoning), the main window and the fixed two-message prompt layout, objects and agents (Recent turns and Affinity 2.0 memory), lorebooks, templates, the RPG plugin and its combat rules (teams, surrender, downed and dead, healing, spells, locks and keys, search and loot), a first-session walkthrough, preparing several maps ahead of time (and bringing them in mid-game), a goblin-cave walkthrough with a caged captive to rescue (and art), weapon skills, and the player join client.
 
 ## Design docs
 

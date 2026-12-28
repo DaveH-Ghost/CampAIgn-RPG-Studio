@@ -6,7 +6,35 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 ## Unreleased
 
-Nothing yet.
+**Requires:** `campaign-rpg-engine>=2.0.2` once it is on PyPI (no walking through walls at unlimited speed, no diagonal squeeze through a cage's corner). Until then the pin stays at `>=2.0.1`.
+
+**Purpose:** Combat that plays like a D&D fight: teams, surrender, downed and dead characters, healing, spells and area attacks, locks and keys, searching and looting. The manual has a new combat chapter and a caged-captive walkthrough.
+
+### Combat
+
+- **Teams and Rank.** Start combat has a Team box for each character. The highest-ranked character who can still act leads the team. A blank box makes a **bystander**: they can talk, emote and look during the fight, but cannot attack or be attacked, and area attacks skip them.
+- **The fight ends by itself** when only one side is left standing, and the turn order turns off. End combat also turns it off.
+- **Downed and dead.** A character at 0 HP is downed and skips turns; dead characters stay dead. Downed characters stay out of new fights until healed. Map tokens show status words: downed or dead, worn gear, conditions such as rooted or stunned, and during a fight the team, leader and traits.
+- **Traits:** **Frail** (dies at 0 HP instead of going down), **Ruthless** (can prepare an execution on a downed enemy; it happens at the start of their next turn unless someone heals the victim, or stuns, downs or moves the executioner away), **Lethal** (when its side wins, decides whether to finish off the downed enemies).
+- **Surrender.** Only a team leader can surrender, and the other team's leader answers. AI leaders answer in character; a player leader gets a question card. Questions waiting on player characters, and any an AI could not answer, appear on the GM's main screen.
+- **Healing** (`combat_heal`): potions and healing spells on carried items, for yourself, one ally or an area, with an optional cost (MP, charges) and "use up". Healed characters rejoin the fight.
+- **Spells and area attacks** (`combat_spell`): damage from a stat, area radius, whether it hits allies, saving throws for half damage, and optional root or stun on a hit.
+- **Requires skill** on heal and spell actions, weapon attacks and the rope: a goblin who loots prayer beads cannot start healing.
+- **Search and loot.** Worn equipment is visible to everyone; what someone carries is not. Search shows the carried items privately; Loot takes one (by name, or at random if you haven't searched). Downed, dead, tied or stunned characters can be searched and looted.
+- **Undo** takes back plugin data a turn changed (inventory, equipped gear), including a turn that ended the fight.
+- Heal and spell actions use the GM's own Result and Passive text.
+
+### Actions and handlers
+
+- **Sequence** runs up to 20 steps (an "+ Add step" button) and stops at the first step that fails. A short summary line shows what it does, with a warning when a check comes after a change.
+- New handlers: **inventory_require** ("Must be carrying", for keys), **skill_require** (on any object action), **set_object_blocking** (open a door, raise a gate). **resource_adjust** can refuse when there isn't enough.
+- Plugins can add a start-of-turn hook (`register_turn_start`) and status words on map tokens.
+
+### Other
+
+- Studio reads its own `.env` at startup, so the OpenRouter key and model set there are used without any other setup.
+- Help text for Lethal and the "none" team matches how they work now.
+- **User manual:** a combat chapter (teams and bystanders, surrender, downed and dead, Lethal, healing, spells, locks and keys, search and loot), a second handlers page, and the goblin-cave walkthrough now locks Mira in a cage with a key the jailer carries.
 
 ---
 
