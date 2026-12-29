@@ -183,3 +183,36 @@ def test_gm_edit_command_moves_onto_a_plate():
     result = dispatch_command(session, f"edit-agent {agent.id} pos 1,2")
     assert result.ok, result.message
     assert area.get_object_by_id("obj_door").blocks_movement is False
+
+
+def test_live_map_in_room_description_follows_pushes():
+    session, area, agent = _session()
+    area.area_description = "A test room.\n[live map]"
+    area.add_object(
+        _obj("obj_block", "Block", (2, 1), actions={"push": _act("push", "puzzle_push")})
+    )
+    area.add_object(_obj("obj_door", "Big Door", (4, 1)))
+    hidden = _obj("obj_trap", "Trap", (0, 0), blocks=False)
+    hidden.hidden = True
+    area.add_object(hidden)
+    agent.position = (1, 1)
+    block = area.get_object_by_id("obj_block")
+    assert _use(session, area, agent, block, "push") is None  # block to (3, 1)
+
+    desc = area.area_description
+    assert desc.startswith("A test room.\nMap (x 0-")
+    lines = desc.splitlines()
+    b = area.bounds
+    rows = lines[2 : 2 + b.max_y - b.min_y + 1]
+    me = agent.name[0].upper()
+    assert rows[1].split()[:5] == [".", me, ".", "B", "D"]  # B is taken: Big Door gets D
+    assert "B = Block" in lines[-1] and "D = Big Door" in lines[-1]
+    assert f"{me} = {agent.name}" in lines[-1]
+    assert "Trap" not in desc  # hidden things stay off the map
+
+    # The GM edits the description: the new text is used from then on.
+    area.area_description = "Renamed room. [live map]"
+    agent.position = (3, 2)
+    assert _use(session, area, agent, block, "push") is None  # block north to (3, 0)
+    assert area.area_description.startswith("Renamed room. Map")
+    assert area.area_description.splitlines()[1].split()[3] == "B"

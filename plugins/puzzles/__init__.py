@@ -145,10 +145,94 @@ def update_plates(session, area) -> None:
             session.emit_area_event(text)
 
 
+# ----------------------------------------------------------------------
+# Live text map: put [live map] in a room's description
+# ----------------------------------------------------------------------
+
+MAP_MARK = "[live map]"
+
+
+def _symbols(names: list[str], used: set[str]) -> dict[str, str]:
+    """One letter per name (a free word initial, else any free letter), same name = same letter."""
+    out: dict[str, str] = {}
+    for name in names:
+        if name in out:
+            continue
+        initials = [w[0].upper() for w in name.split() if w[:1].isalnum()]
+        letters = initials + [c.upper() for c in name if c.isalnum()] + list("123456789")
+        pick = next((c for c in letters if c not in used), "?")
+        used.add(pick)
+        out[name] = pick
+    return out
+
+
+def render_map(area) -> str:
+    """The room as a small grid: one letter per thing, people on top, . = open floor."""
+    b = area.bounds
+    xs, ys = range(b.min_x, b.max_x + 1), range(b.min_y, b.max_y + 1)
+    grid = {(x, y): "." for x in xs for y in ys}
+    objects = [o for o in area.get_objects() if not getattr(o, "hidden", False)]
+    # Floor things first, then solid things, then people, so what's on top shows.
+    objects.sort(key=lambda o: bool(o.blocks_movement))
+    people = list(area.get_agents())
+    used: set[str] = set()
+    person_sym = _symbols([a.name for a in people], used)  # people pick first
+    obj_sym = _symbols([o.name for o in objects], used)
+    for obj in objects:
+        for tile in object_footprint_tiles(obj):
+            if tile in grid:
+                grid[tile] = obj_sym[obj.name]
+    for person in people:
+        if person.position in grid:
+            grid[person.position] = person_sym[person.name]
+    rows = [" ".join(grid[(x, y)] for x in xs) for y in ys]
+    legend = ", ".join(f"{sym} = {name}" for name, sym in {**obj_sym, **person_sym}.items())
+    return (
+        f"Map (x {b.min_x}-{b.max_x} left to right, y {b.min_y}-{b.max_y} top to bottom; "
+        ". = open floor):\n" + "\n".join(rows) + "\n" + legend
+    )
+
+
+def update_map(session, area) -> None:
+    """Redraw the map in this room's description, if it asks for one."""
+    if session is None or area is None:
+        return
+    maps = _state(session).setdefault("maps", {})
+    area_id = _area_id(session, area)
+    desc = area.area_description or ""
+    entry = maps.get(area_id)
+    if entry and desc == entry["rendered"]:
+        template = entry["template"]
+    elif MAP_MARK in desc:
+        template = desc  # new, or the GM edited the description
+    else:
+        maps.pop(area_id, None)
+        return
+    rendered = template.replace(MAP_MARK, render_map(area))
+    area.area_description = rendered
+    maps[area_id] = {"template": template, "rendered": rendered}
+
+
+def update_room(session, area) -> None:
+    update_plates(session, area)
+    update_map(session, area)
+
+
+def update_all_maps(session, **_payload) -> None:
+    """Redraw every room's map (someone may have left one room for another)."""
+    if session is None:
+        return
+    maps = _state(session).get("maps", {})
+    for area_id, area in session.areas.items():
+        if area_id in maps or MAP_MARK in (area.area_description or ""):
+            update_map(session, area)
+
+
 def _update_for_agent(session, agent=None, **_payload) -> None:
     if session is None or agent is None:
         return
     update_plates(session, session.get_area_for_agent(agent))
+    update_all_maps(session)
 
 
 # ----------------------------------------------------------------------
@@ -191,7 +275,7 @@ def puzzle_push(session, area, agent, obj, action) -> str | None:
     while _on_ice(area, obj.position) and fits(moved(obj.position)):
         obj.position = moved(obj.position)
     if session is not None:
-        update_plates(session, area)
+        update_room(session, area)
     return None
 
 
@@ -227,7 +311,7 @@ def puzzle_reset(session, area, agent, obj, action) -> str | None:
             tile = _free_tile_near(area, start, taken)
             person.position = tile
             taken.add(tile)
-    update_plates(session, area)
+    update_room(session, area)
     return None
 
 
@@ -240,7 +324,7 @@ def puzzle_plate(session, area, agent, obj, action) -> str | None:
             plate_action.halt_movement = False
             plate_action.range = 0
     if session is not None:
-        update_plates(session, area)
+        update_room(session, area)
     return None
 
 
@@ -271,7 +355,7 @@ def puzzle_ice(session, area, agent, obj, action) -> str | None:
             break
         agent.position = nxt
     if session is not None:
-        update_plates(session, area)
+        update_room(session, area)
     return None
 
 
@@ -332,7 +416,8 @@ PANEL = {
                 "back to the start). Floor plate: a non-blocking object with a trigger action, "
                 "range 0, handler puzzle_plate, naming the door. Ice: a non-blocking object with "
                 "a trigger action, range 0, stop movement, handler puzzle_ice. Doors to the next "
-                "room: move_area."
+                "room: move_area. Live map: put [live map] in a room's description and it is "
+                "replaced by a small grid of the room, redrawn whenever anything moves or is added."
             ),
         }
     ],
@@ -370,5 +455,7 @@ def register(ctx) -> None:
     )
     ctx.on("agent_moved", _update_for_agent)
     ctx.on("agent_edited", _update_for_agent)
+    for event in ("agent_created", "agent_removed", "object_created", "object_removed"):
+        ctx.on(event, update_all_maps)
     ctx.register_after_turn(lambda session, agent: _update_for_agent(session, agent))
     ctx.set_panel(PANEL)
