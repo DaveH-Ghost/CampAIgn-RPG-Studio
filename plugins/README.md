@@ -96,6 +96,7 @@ Studio tracks enabled plugins in `session.extensions["_studio_plugins"]`.
 | Plugin | Path | What it shows |
 |--------|------|----------------|
 | **RPG** | `plugins/rpg/` | Inventory + Skills + Resources + Combat; slots `inventory` / `skills` / `resources` / `combat` |
+| **Puzzles** | `plugins/puzzles/` | Push blocks (`puzzle_push`), reset lever (`puzzle_reset`), floor plates that hold a door open while pressed (`puzzle_plate`), sliding ice (`puzzle_ice`); doors between rooms use the reference `move_area` |
 | Hello (tests only) | `tests/fixtures/plugins/hello_plugin/` | Minimal enable/disable, static panel, events |
 
 ### RPG setup (Inventory + Skills + Combat)

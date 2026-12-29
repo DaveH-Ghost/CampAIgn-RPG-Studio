@@ -30,6 +30,19 @@ Built into Studio (`reference_handlers/`), no plugin needed.
   - `dest-area` (area_id) Destination area (optional)
   - `dest-at` (text) Destination tile (optional)
 
+## Plugin: Puzzles (`puzzles`)
+
+Puzzle rooms: blocks that can be pushed, a reset lever, floor plates that hold a door open while someone stands on them, and ice that slides you along. Only listed while the plugin is enabled on the Plugins tab.
+
+- **`puzzle_ice`**: Ice: slides whoever steps on it until something blocks them (trigger, range 0)
+- **`puzzle_plate`**: Floor plate: holds a door open while someone or a block stands on it (trigger, range 0)
+  - `door` (text, required) Door it holds open (name or id)
+  - `open_text` (textarea) Door's look when open (optional)
+  - `closed_text` (textarea) Door's look when closed (optional)
+- **`puzzle_push`**: Push this block one tile straight away from the pusher (puzzle block)
+- **`puzzle_reset`**: Put pushed blocks back where they started, and optionally the characters (reset lever)
+  - `start-at` (coord) Characters go to (blank = only the blocks reset)
+
 ## Plugin: RPG (`rpg`)
 
 Inventory, Skills, Combat, and Resources together. Carry items, roll skill checks, run turn-based fights with HP/AC and equip, and track named current/max pools (mana, hunger, …). One enable switch turns on the full RPG stack and adds its sections to the prompt. Only listed while the plugin is enabled on the Plugins tab.

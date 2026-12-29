@@ -1,0 +1,154 @@
+"""Puzzles plugin: push, reset, floor plates, ice."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from backend.plugin_registry import clear_plugin_registry_for_tests
+from backend.plugin_upload import load_all_plugins
+from campaign_rpg_engine import ObjectAction, clear_event_listeners_for_tests
+from campaign_rpg_engine.actions.move import move as do_move
+from campaign_rpg_engine.interaction_handlers.registry import run_interaction_handler
+from campaign_rpg_engine.object import Object
+from campaign_rpg_engine.session import Session
+from reference_handlers import register_reference_handlers
+
+_PLUGINS_DIR = Path(__file__).resolve().parent.parent / "plugins"
+
+
+@pytest.fixture(autouse=True)
+def _plugins():
+    clear_plugin_registry_for_tests()
+    clear_event_listeners_for_tests()
+    register_reference_handlers()
+    load_all_plugins(extra_dirs=[_PLUGINS_DIR])
+    yield
+    clear_plugin_registry_for_tests()
+    clear_event_listeners_for_tests()
+
+
+def _obj(oid, name, pos, *, blocks=True, actions=None, width=1, height=1):
+    return Object(
+        id=oid,
+        name=name,
+        description="",
+        position=pos,
+        passive_description=f"A {name.lower()}.",
+        blocks_movement=blocks,
+        width=width,
+        height=height,
+        actions=actions or {},
+    )
+
+
+def _act(name, handler, *, kind="interact", params=None, rng=1, halt=False):
+    return ObjectAction(
+        name=name,
+        range=rng,
+        result="ok",
+        passive_result="",
+        handler_id=handler,
+        handler_params=params or {},
+        kind=kind,
+        halt_movement=halt,
+    )
+
+
+def _session():
+    session = Session.from_default()
+    for obj in list(session.area.get_objects()):
+        session.area.remove_object(obj.id)
+    agent = session.get_active_agent()
+    agent.move_speed = 20
+    return session, session.area, agent
+
+
+def _use(session, area, agent, obj, name):
+    return run_interaction_handler(session, area, agent, obj, obj.actions[name])
+
+
+def test_push_moves_block_away_and_reset_puts_it_back():
+    session, area, agent = _session()
+    block = _obj("obj_block", "Block", (2, 1), actions={"push": _act("push", "puzzle_push")})
+    lever = _obj(
+        "obj_lever",
+        "Lever",
+        (0, 3),
+        actions={"pull": _act("pull", "puzzle_reset", params={"start-at": "0,0"})},
+    )
+    area.add_object(block)
+    area.add_object(lever)
+    agent.position = (1, 1)
+    assert _use(session, area, agent, block, "push") is None
+    assert block.position == (3, 1)
+    agent.position = (2, 2)  # below it now: diagonal, can't push
+    assert "next to" in _use(session, area, agent, block, "push")
+    agent.position = (3, 2)
+    assert _use(session, area, agent, block, "push") is None
+    assert block.position == (3, 0)
+    agent.position = (3, 1)
+    assert "in the way" in _use(session, area, agent, block, "push")  # edge of the map
+    agent.position = (4, 4)
+    assert _use(session, area, agent, lever, "pull") is None
+    assert block.position == (2, 1) and agent.position == (0, 0)
+
+
+def test_plate_holds_the_door_open_only_while_pressed():
+    session, area, agent = _session()
+    door = _obj("obj_door", "Stone Door", (4, 2))
+    plate = _obj(
+        "obj_plate",
+        "Plate",
+        (1, 2),
+        blocks=False,
+        actions={
+            "press": _act(
+                "press",
+                "puzzle_plate",
+                kind="trigger",
+                rng=0,
+                params={"door": "Stone Door", "open_text": "The door stands open."},
+            )
+        },
+    )
+    area.add_object(door)
+    area.add_object(plate)
+    agent.position = (0, 2)
+    do_move(agent, area=area, target="1,2", session=session, trigger_fired=set())
+    assert door.blocks_movement is False and door.passive_description == "The door stands open."
+    assert any("Stone Door opens" in ev.text for ev in area.recent_events)
+    agent.position = (0, 0)
+    from plugins.puzzles import update_plates
+
+    update_plates(session, area)
+    assert door.blocks_movement is True
+    # A pushed block on the plate holds it too.
+    area.add_object(_obj("obj_block", "Block", (1, 2)))
+    update_plates(session, area)
+    assert door.blocks_movement is False
+
+
+def test_ice_slides_until_blocked():
+    pytest.importorskip("campaign_rpg_engine.triggers").__dict__.get(
+        "last_step_from"
+    ) or pytest.skip("engine too old for ice")
+    session, area, agent = _session()
+    ice = _obj(
+        "obj_ice",
+        "Ice",
+        (1, 0),
+        blocks=False,
+        width=area.WIDTH - 1,
+        height=area.HEIGHT,
+        actions={"slip": _act("slip", "puzzle_ice", kind="trigger", rng=0, halt=True)},
+    )
+    area.add_object(ice)
+    rock = _obj("obj_rock", "Rock", (3, 0))
+    area.add_object(rock)
+    agent.position = (0, 0)
+    do_move(agent, area=area, target="1,0", session=session, trigger_fired=set())
+    assert agent.position == (2, 0)  # slid until the rock
+    agent.position = (0, 1)
+    do_move(agent, area=area, target="1,1", session=session, trigger_fired=set())
+    assert agent.position == (area.max_x, 1)  # slid to the edge
