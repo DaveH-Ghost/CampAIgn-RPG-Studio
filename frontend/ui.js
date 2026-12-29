@@ -45,6 +45,7 @@ import { resolveAppearanceUrl } from "./appearance.js";
 import { isSceneEditMode } from "./decorations.js";
 import { CELL_SIZE } from "./gridViewport.js";
 import { bindBackdropDismiss } from "./modalDismiss.js";
+import { initMemoryView, openMemoryModal } from "./memoryView.js";
 import { initObjectActions, openManageObjectActionsModal } from "./objectActions.js";
 import { loadPlayerTurnVerbCatalog, playerTurnFieldDefs } from "./playerTurnPanel.js";
 import {
@@ -81,6 +82,14 @@ export function initUi({ getSnapshotFn, onStateChangedFn, onRunAgentTurnFn, getC
   modalError = document.getElementById("modal-error");
   toastEl = document.getElementById("toast");
 
+  initMemoryView({
+    getSnapshotFn: getSnapshot,
+    showToastFn: showToast,
+    modalTitleEl: modalTitle,
+    modalFormEl: modalForm,
+    modalErrorEl: modalError,
+    modalBackdropEl: modalBackdrop,
+  });
   initObjectActions({
     getSnapshotFn: getSnapshot,
     onStateChangedFn: onStateChanged,
@@ -365,6 +374,13 @@ async function showEntityMenu(x, y, kind, id) {
           void runToggleInactive(entity.id, !isInactive);
         },
         hidden: !canToggleInactive,
+      },
+      {
+        label: "Memory…",
+        action: () => {
+          void openMemoryModal(entity);
+        },
+        hidden: entity.memory_module !== "affinity_3",
       },
       {
         label: "Play as this agent",

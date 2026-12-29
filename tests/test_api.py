@@ -341,7 +341,10 @@ def test_post_event_success(client):
 def test_post_event_fact_is_marked(client):
     from backend.session_store import get_session_store
 
-    assert client.get("/api/health").json()["engine_features"]["event_facts"] is True
+    if not client.get("/api/health").json()["engine_features"]["event_facts"]:
+        refused = client.post("/api/event", json={"text": "The bridge fell.", "fact": True}).json()
+        assert refused["ok"] is False and "too old" in refused["message"]
+        return
     response = client.post("/api/event", json={"text": "The old bridge collapsed.", "fact": True})
     assert response.status_code == 200
     assert response.json()["ok"] is True

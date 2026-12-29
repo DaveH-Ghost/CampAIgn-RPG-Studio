@@ -5,12 +5,14 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from backend.agent_inactive_api import set_agent_inactive
+from backend.agent_memory_api import edit_agent_memory, get_agent_memory
 from backend.area_api import create_area as api_create_area
 from backend.area_api import delete_area as api_delete_area
 from backend.area_api import edit_area as api_edit_area
 from backend.entity_private_data_api import put_entity_private_data
 from backend.schemas import (
     AgentInactiveRequest,
+    AgentMemoryEditRequest,
     CreateAreaRequest,
     DeleteAreaRequest,
     EditAreaRequest,
@@ -39,6 +41,18 @@ def post_agent_inactive(body: AgentInactiveRequest) -> dict[str, object]:
         agent_id=body.agent_id.strip(),
         inactive=body.inactive,
     )
+
+
+@router.get("/api/agent-memory")
+def get_agent_memory_route(agent_id: str) -> dict[str, object]:
+    """GM memory window: a character's notebook, memories, people and desk (read only)."""
+    return get_agent_memory(get_session_store().session, agent_id=agent_id.strip())
+
+
+@router.post("/api/agent-memory")
+def post_agent_memory_route(body: AgentMemoryEditRequest) -> dict[str, object]:
+    """GM memory window: add, correct or remove a memory, or set a person's note."""
+    return edit_agent_memory(get_session_store().session, body)
 
 
 @router.post("/api/create-area")
