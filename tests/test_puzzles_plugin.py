@@ -114,13 +114,18 @@ def test_plate_holds_the_door_open_only_while_pressed():
     )
     area.add_object(door)
     area.add_object(plate)
-    agent.position = (0, 2)
+    # GM left the trigger defaults (range 1, halt): the plate fixes them itself.
+    plate.actions["press"].range, plate.actions["press"].halt_movement = 1, True
+    agent.position = (0, 0)
     do_move(agent, area=area, target="1,2", session=session, trigger_fired=set())
+    assert agent.position == (1, 2)  # walked onto the plate, not stopped a tile early
+    assert plate.actions["press"].range == 0 and plate.actions["press"].halt_movement is False
+    from plugins.puzzles import update_plates
+
+    update_plates(session, area)  # Studio runs this after every turn
     assert door.blocks_movement is False and door.passive_description == "The door stands open."
     assert any("Stone Door opens" in ev.text for ev in area.recent_events)
     agent.position = (0, 0)
-    from plugins.puzzles import update_plates
-
     update_plates(session, area)
     assert door.blocks_movement is True
     # A pushed block on the plate holds it too.
@@ -152,3 +157,29 @@ def test_ice_slides_until_blocked():
     agent.position = (0, 1)
     do_move(agent, area=area, target="1,1", session=session, trigger_fired=set())
     assert agent.position == (area.max_x, 1)  # slid to the edge
+
+
+def test_gm_edit_command_moves_onto_a_plate():
+    from backend.command_dispatch import dispatch_command
+    from campaign_rpg_engine.events.registry import register_event_listener
+    from plugins.puzzles import _update_for_agent
+
+    session, area, agent = _session()
+    register_event_listener("agent_edited", _update_for_agent, plugin_id="puzzles")
+    area.add_object(_obj("obj_door", "Stone Door", (4, 2)))
+    area.add_object(
+        _obj(
+            "obj_plate",
+            "Plate",
+            (1, 2),
+            blocks=False,
+            actions={
+                "press": _act(
+                    "press", "puzzle_plate", kind="trigger", rng=0, params={"door": "Stone Door"}
+                )
+            },
+        )
+    )
+    result = dispatch_command(session, f"edit-agent {agent.id} pos 1,2")
+    assert result.ok, result.message
+    assert area.get_object_by_id("obj_door").blocks_movement is False

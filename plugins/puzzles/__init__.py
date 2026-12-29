@@ -232,7 +232,13 @@ def puzzle_reset(session, area, agent, obj, action) -> str | None:
 
 
 def puzzle_plate(session, area, agent, obj, action) -> str | None:
-    del agent, obj, action
+    del agent, action
+    # A plate works only underfoot and never stops the walk (new triggers default
+    # to range 1 and "halt movement"; the halt check runs right after this).
+    for plate_action in obj.actions.values():
+        if plate_action.handler_id == PLATE:
+            plate_action.halt_movement = False
+            plate_action.range = 0
     if session is not None:
         update_plates(session, area)
     return None

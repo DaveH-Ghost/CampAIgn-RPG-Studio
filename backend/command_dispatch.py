@@ -58,6 +58,14 @@ def dispatch_command(session: Session, line: str) -> CommandResult:
         result = edit_agent_for_session(session, arg)
         if result.ok and result.agent is not None and result.old_name_lower:
             session._rename_agent_in_index(result.old_name_lower, result.agent)
+        if result.ok and result.agent is not None:
+            # Same event the engine's edit_agent sends, so plugins see GM edits
+            # (a character dragged onto a floor plate).
+            session._emit_event(
+                "agent_edited",
+                agent=result.agent,
+                area_id=session.agent_area.get(result.agent.id),
+            )
         return CommandResult(ok=result.ok, message=result.message)
     if cmd == "delete_agent":
         result = session.delete_agent(arg.strip())
