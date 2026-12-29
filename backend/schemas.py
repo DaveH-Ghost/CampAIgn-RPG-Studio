@@ -28,6 +28,8 @@ class ManualTurnRequest(BaseModel):
 class EventRequest(BaseModel):
     text: str = Field(min_length=1)
     agent_ids: list[str] | None = None
+    fact: bool = False
+    """GM says this certainly happened (memory trusts it). Needs a newer engine."""
 
 
 class CreateAreaRequest(BaseModel):

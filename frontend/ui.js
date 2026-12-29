@@ -1545,8 +1545,20 @@ function buildAgentMultiselectOptions(snapshot) {
   });
 }
 
-function openEmitEventModal() {
+async function openEmitEventModal() {
   const agentOptions = buildAgentMultiselectOptions(getSnapshot());
+  // Older engines can't mark facts: leave the box out rather than fail on emit.
+  const canMarkFact = (await getEngineFeatures()).event_facts === true;
+  const factField = canMarkFact
+    ? [
+        {
+          name: "fact",
+          label: "This is a fact (characters remember it as certainly true)",
+          type: "checkbox",
+          value: false,
+        },
+      ]
+    : [];
   openModal(
     "Emit area event",
     [
@@ -1565,9 +1577,10 @@ function openEmitEventModal() {
         value: [],
         options: agentOptions,
       },
+      ...factField,
     ],
     async (data) => {
-      const result = await postEvent(data.text, data.agent_ids);
+      const result = await postEvent(data.text, data.agent_ids, data.fact === true);
       if (!result.ok) throw new Error(result.message);
       showToast(result.message, false);
       await onStateChanged(result.snapshot);

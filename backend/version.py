@@ -27,6 +27,7 @@ def studio_version() -> str:
 def engine_features() -> dict[str, bool]:
     """Newer-engine features the installed CampAIgn-RPG-Engine has (for the GM page)."""
     import dataclasses
+    import inspect
 
     from campaign_rpg_engine.object_action import ObjectAction
     from campaign_rpg_engine.session import Session
@@ -34,6 +35,7 @@ def engine_features() -> dict[str, bool]:
     return {
         "action_facts": any(f.name == "fact" for f in dataclasses.fields(ObjectAction)),
         "inactive_agents": hasattr(Session, "set_agent_inactive"),
+        "event_facts": "fact" in inspect.signature(Session.emit_area_event).parameters,
     }
 
 

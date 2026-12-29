@@ -99,7 +99,15 @@ async def import_session_route(body: dict) -> dict[str, object]:
 @router.post("/api/event")
 def post_event(body: EventRequest) -> dict[str, object]:
     session = get_session_store().session
-    result = session.emit_area_event(body.text, agent_ids=body.agent_ids)
+    kwargs: dict[str, object] = {}
+    if body.fact:
+        if not engine_features()["event_facts"]:
+            return {
+                "ok": False,
+                "message": "This engine is too old to mark events as facts; update CampAIgn-RPG-Engine.",
+            }
+        kwargs["fact"] = True
+    result = session.emit_area_event(body.text, agent_ids=body.agent_ids, **kwargs)
     payload: dict[str, object] = {"ok": result.ok, "message": result.message}
     if result.ok:
         payload["snapshot"] = studio_snapshot(session, include_private=True)

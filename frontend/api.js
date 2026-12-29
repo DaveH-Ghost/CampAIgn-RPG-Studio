@@ -186,8 +186,9 @@ export async function postTurnUndo() {
   return data;
 }
 
-export async function postEvent(text, agentIds = null) {
+export async function postEvent(text, agentIds = null, fact = false) {
   const body = { text };
+  if (fact) body.fact = true;
   if (Array.isArray(agentIds) && agentIds.length > 0) {
     body.agent_ids = agentIds;
   }

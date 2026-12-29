@@ -338,6 +338,20 @@ def test_post_event_success(client):
     assert "Thunder rumbles overhead." not in data["snapshot"]["passive_vision"]
 
 
+def test_post_event_fact_is_marked(client):
+    from backend.session_store import get_session_store
+
+    assert client.get("/api/health").json()["engine_features"]["event_facts"] is True
+    response = client.post("/api/event", json={"text": "The old bridge collapsed.", "fact": True})
+    assert response.status_code == 200
+    assert response.json()["ok"] is True
+    record = get_session_store().session.area.recent_events[-1]
+    assert record.text == "The old bridge collapsed." and record.fact is True
+
+    client.post("/api/event", json={"text": "Thunder rumbles."})
+    assert get_session_store().session.area.recent_events[-1].fact is False
+
+
 def test_post_event_empty_rejected(client):
     response = client.post("/api/event", json={"text": ""})
     assert response.status_code == 422
