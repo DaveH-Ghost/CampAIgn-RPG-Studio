@@ -221,6 +221,7 @@ HTTP integration tests via FastAPI `TestClient` (mocked LLM — no API key requi
 | `LOCAL_LLM_MODEL` | For local | Model name on your local server (e.g. `qwen2.5:7b`) when `LLM_PROVIDER=local` |
 | `LLM_FORCE_JSON` | No | Structured output: `auto` (default: plain JSON mode for OpenRouter / Featherless, locked schema for local), `off`, `json`, `json_schema`, `json_schema_static` |
 | `LLM_REQUEST_TIMEOUT` | No | Seconds to wait for the AI before cancelling a turn; default `90` (`300` for local), `0` = no limit |
+| `LLM_MAX_REPLY_TOKENS` | No | Longest AI reply in tokens; default `32000` (`64000` with high reasoning), far above real replies, so only a runaway reply is cut off (that turn fails with `ERR:REPLY_TOO_LONG`, nothing applied); `0` = no cap |
 | `LLM_REASONING` | No | Reasoning (thinking) for OpenRouter: `default` (send nothing, provider decides), `off`, `low`, `medium`, `high`, `xhigh` |
 | `CAMPAIGN_STUDIO_HOST` | No | Bind address; default `127.0.0.1`. Use `0.0.0.0` for remote players |
 | `CAMPAIGN_STUDIO_PORT` | No | Bind port; default `8765` |
