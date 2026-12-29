@@ -172,7 +172,13 @@ function memoriesSection(view) {
   toggle.append(box, ` Show removed, replaced and summed-up memories (${hiddenCount})`);
   const empty = rows.length
     ? null
-    : el("p", { className: "modal-hint", text: "No memories filed yet." });
+    : el("p", {
+        className: "modal-hint",
+        text:
+          "No memories yet. Before the game starts, add starting memories (a backstory) with " +
+          "Add memory…, and person notes for people they already know. To reuse them, " +
+          "save the character as a template with its memory.",
+      });
   return section(
     `Memories (${all.filter((m) => m.status === "active").length})`,
     true,

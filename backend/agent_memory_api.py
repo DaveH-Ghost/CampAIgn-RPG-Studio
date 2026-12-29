@@ -55,6 +55,7 @@ def edit_agent_memory(session, body) -> dict[str, Any]:
     if err:
         return err
     op = body.op
+    turn = int(getattr(session, "session_turn", 0) or 0)
     try:
         if op == "add":
             about = _resolve_ids(session, body.about or [])
@@ -69,6 +70,7 @@ def edit_agent_memory(session, body) -> dict[str, Any]:
                 names=_names(session, [*about, *([told_by] if told_by else [])]),
                 told_by=told_by,
                 change=body.change,
+                turn=turn,
             )
             message = "Memory added."
         elif op == "edit":
@@ -77,17 +79,18 @@ def edit_agent_memory(session, body) -> dict[str, Any]:
                 text=body.text,
                 importance=body.importance,
                 change=body.change,
+                turn=turn,
             )
             message = "Memory corrected."
         elif op == "remove":
-            module.gm_remove_memory(body.memory_id or "")
+            module.gm_remove_memory(body.memory_id or "", turn=turn)
             message = "Memory removed (kept in the save, hidden from the character)."
         elif op == "note":
             person = _resolve_ids(session, [body.person_id or ""])
             if not person:
                 return {"ok": False, "message": "Pick a person."}
             name = _names(session, person).get(person[0], "")
-            module.gm_set_person_note(person[0], body.note or "", name=name)
+            module.gm_set_person_note(person[0], body.note or "", name=name, turn=turn)
             message = "Person note saved."
         else:
             return {"ok": False, "message": f"Unknown memory edit {op!r}."}
