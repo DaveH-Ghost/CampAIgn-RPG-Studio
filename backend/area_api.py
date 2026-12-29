@@ -18,7 +18,13 @@ def area_mutation_response(session: Session, result: WorldMutationResult) -> dic
 
 
 def create_area(
-    session: Session, *, area_id: str, description: str, width: int, height: int
+    session: Session,
+    *,
+    area_id: str,
+    description: str,
+    width: int,
+    height: int,
+    tags: list[str] | None = None,
 ) -> dict[str, object]:
 
     return area_mutation_response(
@@ -28,6 +34,7 @@ def create_area(
             description=description,
             width=width,
             height=height,
+            **({"tags": tags} if tags else {}),
         ),
     )
 
@@ -39,9 +46,10 @@ def edit_area(
     description: str | None,
     width: int | None,
     height: int | None,
+    tags: list[str] | None = None,
 ) -> dict[str, object]:
 
-    if description is None and width is None and height is None:
+    if description is None and width is None and height is None and tags is None:
         return {
             "ok": False,
             "message": "edit-area requires at least one field to change.",
@@ -54,6 +62,7 @@ def edit_area(
             description=description,
             width=width,
             height=height,
+            **({"tags": tags} if tags is not None else {}),
         ),
     )
 

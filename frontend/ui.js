@@ -936,6 +936,17 @@ async function commitEditAndPrivateData(editResult, entityId, nextPrivate, prevP
   };
 }
 
+function tagsField(value = "") {
+  return {
+    name: "tags",
+    label: "Tags (comma-separated)",
+    hint: "Words like table, room or kitchen. Memory uses them to keep track of visits (which table, which room).",
+    value,
+    placeholder: "table, window seat",
+    group: "simulation",
+  };
+}
+
 function objectMovementFields({ blocksMovement, movementExceptions }) {
   const blocking = blocksMovement !== false;
   return [
@@ -1014,6 +1025,7 @@ function openCreateObjectModal(x, y) {
           group: "placement",
         },
         ...objectMovementFields({ blocksMovement: true, movementExceptions: "" }),
+        tagsField(),
         objectHiddenField(false),
         {
           name: "appearance",
@@ -1040,6 +1052,7 @@ function openCreateObjectModal(x, y) {
           blocksMovement: data.blocksMovement,
           movementExceptions: data.movementExceptions,
           hidden: data.hidden,
+          tags: data.tags,
         });
         const result = await postCommand(line);
         if (!result.ok) throw new Error(result.message);
@@ -1232,6 +1245,7 @@ function openCreateAgentModal(x, y) {
         group: "simulation",
       },
       ...objectMovementFields({ blocksMovement: true, movementExceptions: "" }),
+      tagsField(),
       {
         name: "appearance",
         label: "Token image",
@@ -1286,6 +1300,7 @@ function openCreateAgentModal(x, y) {
         isPlayer: data.isPlayer,
         blocksMovement: data.blocksMovement,
         movementExceptions: data.blocksMovement ? data.movementExceptions : "",
+        tags: data.tags,
         x,
         y,
       });
@@ -1372,6 +1387,7 @@ function openEditObjectModal(entity, areaId) {
           blocksMovement: entity.blocks_movement !== false,
           movementExceptions: (entity.movement_exceptions || []).join(", "),
         }),
+        tagsField((entity.tags || []).join(", ")),
         objectHiddenField(!!entity.hidden),
         {
           name: "appearance",
@@ -1401,6 +1417,8 @@ function openEditObjectModal(entity, areaId) {
           blocksMovement: data.blocksMovement,
           movementExceptions: data.blocksMovement ? data.movementExceptions : "",
           hidden: data.hidden,
+          tags: data.tags,
+          originalTags: (entity.tags || []).join(", "),
         });
         const result = await postCommand(line);
         const privateData = await resolvePrivateDataWithPlugins("object", data.privateData, data);
@@ -1473,6 +1491,7 @@ function openEditAgentModal(entity, areaId) {
           blocksMovement: entity.blocks_movement === true,
           movementExceptions: (entity.movement_exceptions || []).join(", "),
         }),
+        tagsField((entity.tags || []).join(", ")),
         {
           name: "memoryModule",
           label: "Memory module (set at creation)",
@@ -1528,6 +1547,8 @@ function openEditAgentModal(entity, areaId) {
           isPlayer: data.isPlayer,
           blocksMovement: data.blocksMovement,
           movementExceptions: data.blocksMovement ? data.movementExceptions : "",
+          tags: data.tags,
+          originalTags: (entity.tags || []).join(", "),
           areaId: data.areaId,
           sourceAreaId: resolvedAreaId,
           x: data.x,
@@ -1727,6 +1748,7 @@ export function openCreateAreaModal() {
       },
       { name: "width", label: "Grid width", value: "5", type: "number", required: true },
       { name: "height", label: "Grid height", value: "5", type: "number", required: true },
+      tagsField(),
     ],
     async (data) => {
       const result = await postCreateArea({
@@ -1734,6 +1756,7 @@ export function openCreateAreaModal() {
         description: data.desc,
         width: data.width,
         height: data.height,
+        tags: data.tags,
       });
       if (!result.ok) throw new Error(result.message);
       showToast(result.message, false);
@@ -1772,6 +1795,7 @@ export function openEditAreaModal() {
         type: "number",
         required: true,
       },
+      tagsField((block.tags || []).join(", ")),
     ],
     async (data) => {
       const result = await postEditArea({
@@ -1779,6 +1803,8 @@ export function openEditAreaModal() {
         description: data.desc,
         width: data.width,
         height: data.height,
+        tags: data.tags,
+        originalTags: (block.tags || []).join(", "),
       });
       if (!result.ok) throw new Error(result.message);
       showToast(result.message, false);

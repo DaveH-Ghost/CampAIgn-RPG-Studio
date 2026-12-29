@@ -65,6 +65,7 @@ def post_create_area(body: CreateAreaRequest) -> dict[str, object]:
         description=body.description,
         width=body.width,
         height=body.height,
+        tags=body.tags,
     )
 
 
@@ -78,6 +79,7 @@ def post_edit_area(body: EditAreaRequest) -> dict[str, object]:
         description=body.description,
         width=body.width,
         height=body.height,
+        tags=body.tags,
     )
 
 

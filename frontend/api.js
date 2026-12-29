@@ -83,7 +83,13 @@ export async function postActiveArea(areaId) {
   return data;
 }
 
-export async function postCreateArea({ areaId, description, width, height }) {
+/** "a, b" -> ["a", "b"]; null when there are none. */
+function tagList(tags) {
+  const text = normalizeTags(tags);
+  return text ? text.split(", ") : null;
+}
+
+export async function postCreateArea({ areaId, description, width, height, tags }) {
   const res = await fetch("/api/create-area", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -92,6 +98,7 @@ export async function postCreateArea({ areaId, description, width, height }) {
       description: description ?? "",
       width: Number(width),
       height: Number(height),
+      tags: tagList(tags),
     }),
   });
   const data = await res.json();
@@ -101,7 +108,8 @@ export async function postCreateArea({ areaId, description, width, height }) {
   return data;
 }
 
-export async function postEditArea({ areaId, description, width, height }) {
+export async function postEditArea({ areaId, description, width, height, tags, originalTags }) {
+  const tagsChanged = tags !== undefined && normalizeTags(tags) !== normalizeTags(originalTags);
   const res = await fetch("/api/edit-area", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -110,6 +118,7 @@ export async function postEditArea({ areaId, description, width, height }) {
       description,
       width: width !== "" && width !== undefined ? Number(width) : undefined,
       height: height !== "" && height !== undefined ? Number(height) : undefined,
+      tags: tagsChanged ? tagList(tags) || [] : undefined,
     }),
   });
   const data = await res.json();
@@ -343,6 +352,7 @@ export function buildCreateObject({
   blocksMovement = true,
   movementExceptions = "",
   hidden = false,
+  tags = "",
 }) {
   let line =
     `create-object name ${cliQuote(name)} pdesc ${cliQuote(pdesc)} ` +
@@ -365,7 +375,31 @@ export function buildCreateObject({
   if (blocksMovement !== false && exceptions) {
     line += ` movement-exception ${cliQuote(exceptions)}`;
   }
+  line += tagsArg(tags);
   return line;
+}
+
+/** " tags \"a, b\"" when there are tags (left out when empty). */
+function tagsArg(tags) {
+  const text = normalizeTags(tags);
+  return text ? ` tags ${cliQuote(text)}` : "";
+}
+
+/** "Table, cup ,table" -> "table, cup" (same rules as the engine). */
+function normalizeTags(tags) {
+  const out = [];
+  for (const part of String(tags ?? "").split(",")) {
+    const tag = part.trim().toLowerCase();
+    if (tag && !out.includes(tag)) out.push(tag);
+  }
+  return out.join(", ");
+}
+
+/** Tags part for an edit command, only when they changed. */
+function tagsEditPart(tags, originalTags) {
+  if (tags === undefined) return null;
+  if (normalizeTags(tags) === normalizeTags(originalTags)) return null;
+  return `tags ${cliQuote(normalizeTags(tags))}`;
 }
 
 /** Extract object id from a successful create-object CLI response. */
@@ -476,6 +510,7 @@ export function buildCreateAgent({
   isPlayer,
   blocksMovement = true,
   movementExceptions = "",
+  tags = "",
   x,
   y,
 }) {
@@ -500,6 +535,7 @@ export function buildCreateAgent({
   if (exceptions) {
     line += ` movement-exception ${cliQuote(exceptions)}`;
   }
+  line += tagsArg(tags);
   const moduleId = String(memoryModule ?? "").trim() || "recent_turns";
   if (moduleId !== "recent_turns") {
     line += ` memory ${moduleId}`;
@@ -554,6 +590,8 @@ export function buildEditObject({
   blocksMovement,
   movementExceptions,
   hidden,
+  tags,
+  originalTags,
 }) {
   const parts = [`edit-object ${id}`];
   if (name) parts.push(`name ${cliQuote(name)}`);
@@ -570,6 +608,8 @@ export function buildEditObject({
   if (hidden !== undefined) {
     parts.push(`hidden ${hidden ? "true" : "false"}`);
   }
+  const objectTags = tagsEditPart(tags, originalTags);
+  if (objectTags) parts.push(objectTags);
   const targetArea = String(areaId ?? "").trim();
   const originArea = String(sourceAreaId ?? "").trim();
   if (targetArea && originArea && targetArea !== originArea) {
@@ -596,6 +636,8 @@ export function buildEditAgent({
   isPlayer,
   blocksMovement,
   movementExceptions,
+  tags,
+  originalTags,
   areaId,
   sourceAreaId,
   x,
@@ -624,6 +666,8 @@ export function buildEditAgent({
     const exceptions = String(movementExceptions ?? "").trim();
     parts.push(`movement-exception ${cliQuote(exceptions)}`);
   }
+  const agentTags = tagsEditPart(tags, originalTags);
+  if (agentTags) parts.push(agentTags);
   const targetArea = String(areaId ?? "").trim();
   const originArea = String(sourceAreaId ?? "").trim();
   if (targetArea && originArea && targetArea !== originArea) {

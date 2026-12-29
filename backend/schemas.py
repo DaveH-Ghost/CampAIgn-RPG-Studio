@@ -39,6 +39,7 @@ class CreateAreaRequest(BaseModel):
     description: str = ""
     width: int = Field(default=5, ge=1)
     height: int = Field(default=5, ge=1)
+    tags: list[str] | None = None
 
 
 class EditAreaRequest(BaseModel):
@@ -46,6 +47,7 @@ class EditAreaRequest(BaseModel):
     description: str | None = None
     width: int | None = Field(default=None, ge=1)
     height: int | None = Field(default=None, ge=1)
+    tags: list[str] | None = None
 
 
 class DeleteAreaRequest(BaseModel):

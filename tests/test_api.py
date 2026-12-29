@@ -1138,6 +1138,37 @@ def test_post_create_area_route(client):
     assert data["snapshot"]["active_area_id"] == "attic"
 
 
+def test_area_and_entity_tags_round_trip(client):
+    """Tags on areas, objects and agents reach the snapshot (for memory lookups)."""
+    data = client.post(
+        "/api/create-area",
+        json={"area_id": "cafe", "width": 5, "height": 5, "tags": ["Room", "cafe"]},
+    ).json()
+    assert data["snapshot"]["areas"]["cafe"]["tags"] == ["room", "cafe"]
+    data = client.post("/api/edit-area", json={"area_id": "cafe", "tags": []}).json()
+    assert data["ok"] is True
+    assert data["snapshot"]["areas"]["cafe"]["tags"] == []
+
+    result = client.post(
+        "/api/command",
+        json={"line": 'create-object name "Table 1" pdesc "" desc "" at 1,1 tags "table"'},
+    ).json()
+    assert result["ok"] is True, result
+    table = next(
+        o for o in result["snapshot"]["areas"]["cafe"]["objects"] if o["name"] == "Table 1"
+    )
+    assert table["tags"] == ["table"]
+    result = client.post(
+        "/api/command",
+        json={
+            "line": 'create-agent name "Mika" pdesc "" desc "" personality "" at 2,2 tags "maid"'
+        },
+    ).json()
+    assert result["ok"] is True, result
+    mika = next(a for a in result["snapshot"]["agents"] if a["name"] == "Mika")
+    assert mika["tags"] == ["maid"]
+
+
 def test_post_edit_area_route(client):
     client.post(
         "/api/create-area",
