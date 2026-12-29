@@ -425,6 +425,9 @@ const MEMORY_OPTION_FLAGS = {
   memorySummaryInterval: "memory-summary-interval",
   memorySummaryMax: "memory-summary-max",
   memorySummaryTail: "memory-summary-tail",
+  memoryDeskBudget: "memory-desk-budget",
+  memoryWriterInterval: "memory-writer-interval",
+  memoryWriterTrigger: "memory-writer-trigger",
 };
 
 function hasMemoryCliOptions(memoryOptions) {

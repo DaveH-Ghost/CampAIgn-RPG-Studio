@@ -79,6 +79,45 @@ def _summary_options(
     ]
 
 
+def _affinity_3_entry() -> dict[str, Any]:
+    """Affinity 3 (only on engines that have it)."""
+    from campaign_rpg_engine.memory_modules.affinity_3 import module as a3
+
+    return {
+        "id": "affinity_3",
+        "label": a3.AFFINITY3_DISPLAY_NAME,
+        "description": (
+            "For important characters in long games: keeps everything in a notebook, "
+            "files the moments that matter as memories in the background, and puts only "
+            "what fits the moment on the desk (the memory part of the prompt), within "
+            "the desk size"
+        ),
+        "options": [
+            _option(
+                "memory-desk-budget",
+                "Desk size (tokens)",
+                default=a3.DEFAULT_DESK_BUDGET,
+                minimum=a3.MIN_DESK_BUDGET,
+                maximum=a3.MAX_DESK_BUDGET,
+            ),
+            _option(
+                "memory-writer-interval",
+                "File memories every N own turns",
+                default=a3.DEFAULT_WRITER_INTERVAL,
+                minimum=a3.MIN_WRITER_INTERVAL,
+                maximum=a3.MAX_WRITER_INTERVAL,
+            ),
+            _option(
+                "memory-writer-trigger",
+                "Or sooner, after this many unfiled tokens",
+                default=a3.DEFAULT_WRITER_TRIGGER_TOKENS,
+                minimum=a3.MIN_WRITER_TRIGGER_TOKENS,
+                maximum=a3.MAX_WRITER_TRIGGER_TOKENS,
+            ),
+        ],
+    }
+
+
 def get_memory_modules_catalog() -> dict[str, Any]:
     """Structured catalog for create-agent memory module UI (built-ins only)."""
     modules: list[dict[str, Any]] = []
@@ -170,6 +209,9 @@ def get_memory_modules_catalog() -> dict[str, Any]:
                     ],
                 }
             )
+
+        elif module_id == "affinity_3":
+            modules.append(_affinity_3_entry())
 
     for module in modules:
         module["hidden"] = module["id"] in HIDDEN_MEMORY_MODULE_IDS
