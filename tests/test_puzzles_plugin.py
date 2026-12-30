@@ -185,7 +185,17 @@ def test_gm_edit_command_moves_onto_a_plate():
     assert area.get_object_by_id("obj_door").blocks_movement is False
 
 
-def test_live_map_in_room_description_follows_pushes():
+def _map_lines(session, area, agent) -> list[str]:
+    """The live map, as the character's Current situation block shows it."""
+    from campaign_rpg_engine.situation import render_current_situation
+
+    text = render_current_situation(agent, area, session)
+    lines = text.splitlines()
+    return lines[lines.index(next(x for x in lines if x.startswith("Map (x"))) :] if text else []
+
+
+def test_live_map_is_a_situation_line_and_the_description_never_changes():
+    pytest.importorskip("campaign_rpg_engine.situation")  # newer engine only
     session, area, agent = _session()
     area.area_description = "A test room.\n[live map]"
     area.add_object(
@@ -199,20 +209,48 @@ def test_live_map_in_room_description_follows_pushes():
     block = area.get_object_by_id("obj_block")
     assert _use(session, area, agent, block, "push") is None  # block to (3, 1)
 
-    desc = area.area_description
-    assert desc.startswith("A test room.\nMap (x 0-")
-    lines = desc.splitlines()
+    # The description keeps the GM's text without the mark, and stays the same
+    # (so the prompt cache above memory holds); the map is a situation line.
+    assert area.area_description == "A test room."
+    lines = _map_lines(session, area, agent)
     b = area.bounds
-    rows = lines[2 : 2 + b.max_y - b.min_y + 1]
+    rows = lines[1 : 1 + b.max_y - b.min_y + 1]
     me = agent.name[0].upper()
     assert rows[1].split()[:5] == [".", me, ".", "B", "D"]  # B is taken: Big Door gets D
     assert "B = Block" in lines[-1] and "D = Big Door" in lines[-1]
     assert f"{me} = {agent.name}" in lines[-1]
-    assert "Trap" not in desc  # hidden things stay off the map
+    assert "Trap" not in "\n".join(lines)  # hidden things stay off the map
+
+    agent.position = (3, 2)
+    assert _use(session, area, agent, block, "push") is None  # block north to (3, 0)
+    assert area.area_description == "A test room."  # moves never touch it
+    assert _map_lines(session, area, agent)[1].split()[3] == "B"
 
     # The GM edits the description: the new text is used from then on.
     area.area_description = "Renamed room. [live map]"
-    agent.position = (3, 2)
-    assert _use(session, area, agent, block, "push") is None  # block north to (3, 0)
-    assert area.area_description.startswith("Renamed room. Map")
-    assert area.area_description.splitlines()[1].split()[3] == "B"
+    assert _map_lines(session, area, agent)[1].split()[3] == "B"
+    assert area.area_description == "Renamed room."
+
+
+def test_a_room_without_the_mark_gets_no_map():
+    pytest.importorskip("campaign_rpg_engine.situation")  # newer engine only
+    session, area, agent = _session()
+    area.area_description = "A plain room."
+    assert _map_lines(session, area, agent) == []
+    assert area.area_description == "A plain room."
+
+
+def test_on_engine_2_0_2_the_map_is_drawn_into_the_description(monkeypatch):
+    """No current-situation lines there: the old way (the mark becomes the grid)."""
+    import sys
+
+    plugin = next(m for m in list(sys.modules.values()) if getattr(m, "MAP_PROVIDER", None))
+    monkeypatch.setattr(plugin, "register_situation_provider", None)
+    session, area, agent = _session()
+    area.area_description = "A test room.\n[live map]"
+    area.add_object(
+        _obj("obj_block", "Block", (2, 1), actions={"push": _act("push", "puzzle_push")})
+    )
+    agent.position = (1, 1)
+    assert _use(session, area, agent, area.get_object_by_id("obj_block"), "push") is None
+    assert area.area_description.startswith("A test room.\nMap (x 0-")

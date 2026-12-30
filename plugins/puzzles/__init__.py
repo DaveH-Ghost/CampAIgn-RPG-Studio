@@ -148,8 +148,18 @@ def update_plates(session, area) -> None:
 # ----------------------------------------------------------------------
 # Live text map: put [live map] in a room's description
 # ----------------------------------------------------------------------
+# The map changes on every move. On engines with current-situation lines it is
+# shown there, low in the prompt, and the room's description keeps the GM's text
+# without the mark, so it never changes and the prompt cache above memory holds.
+# Older engines (2.0.2) get the map drawn into the description instead.
 
 MAP_MARK = "[live map]"
+MAP_PROVIDER = "puzzle_map"
+
+try:
+    from campaign_rpg_engine.situation import register_situation_provider
+except ImportError:  # engine 2.0.2: no current-situation lines
+    register_situation_provider = None
 
 
 def _symbols(names: list[str], used: set[str]) -> dict[str, str]:
@@ -208,9 +218,32 @@ def update_map(session, area) -> None:
     else:
         maps.pop(area_id, None)
         return
-    rendered = template.replace(MAP_MARK, render_map(area))
-    area.area_description = rendered
+    if register_situation_provider is not None:
+        rendered = _without_mark(template)  # the map itself goes in the situation line
+    else:
+        rendered = template.replace(MAP_MARK, render_map(area))
+    if area.area_description != rendered:
+        area.area_description = rendered
     maps[area_id] = {"template": template, "rendered": rendered}
+
+
+def _without_mark(template: str) -> str:
+    """The GM's description with the mark taken out (and no blank line left behind)."""
+    lines = [line.replace(MAP_MARK, "").rstrip() for line in template.split("\n")]
+    kept = [line for line, raw in zip(lines, template.split("\n")) if line or MAP_MARK not in raw]
+    return "\n".join(kept).rstrip()
+
+
+def map_situation(session, agent, area) -> str | None:
+    """Current-situation line: the live map of the agent's room, if it asks for one."""
+    if session is None or area is None:
+        return None
+    area_id = _area_id(session, area)
+    maps = _state(session).get("maps", {})
+    if area_id not in maps and MAP_MARK not in (area.area_description or ""):
+        return None
+    update_map(session, area)  # takes in a GM edit; changes nothing otherwise
+    return render_map(area)
 
 
 def update_room(session, area) -> None:
@@ -416,8 +449,9 @@ PANEL = {
                 "back to the start). Floor plate: a non-blocking object with a trigger action, "
                 "range 0, handler puzzle_plate, naming the door. Ice: a non-blocking object with "
                 "a trigger action, range 0, stop movement, handler puzzle_ice. Doors to the next "
-                "room: move_area. Live map: put [live map] in a room's description and it is "
-                "replaced by a small grid of the room, redrawn whenever anything moves or is added."
+                "room: move_area. Live map: put [live map] in a room's description and characters "
+                "there see a small grid of the room under Current situation, always up to date "
+                "(on Engine 2.0.2 the grid replaces the mark in the description)."
             ),
         }
     ],
@@ -425,6 +459,8 @@ PANEL = {
 
 
 def register(ctx) -> None:
+    if register_situation_provider is not None:
+        register_situation_provider(MAP_PROVIDER, map_situation)
     ctx.register_handler(
         PUSH,
         puzzle_push,
