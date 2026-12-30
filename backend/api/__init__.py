@@ -21,12 +21,14 @@ from backend.api import (
     templates,
     turn,
     world,
+    world_clock,
 )
 
 ROUTERS = (
     session.router,
     turn.router,
     initiative.router,
+    world_clock.router,
     prompt.router,
     world.router,
     templates.router,

@@ -78,6 +78,10 @@ Notes:
 
 On the GM **Main** tab, use **Configure…** on the initiative bar to enable turn order, add any session agents, and reorder. **Run turn ▶** runs the LLM only for the current NPC; players act from `/play/generic` when it is their turn.
 
+### World clock
+
+The initiative bar also shows the game time. **Clock…** turns the clock on, sets the day and time, sets **minutes per round**, and skips ahead ("the next morning"). It's always a 24-hour day. A round ends when someone who already acted this round acts again, and each round moves the clock forward. With the clock on, every character sees the time of its turn in its prompt, and players see it at the top of `/play/generic`. Off by default. Needs CampAIgn-RPG-Engine with the world clock (next release).
+
 
 
 ### Windows Smart App Control

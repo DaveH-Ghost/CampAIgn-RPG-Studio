@@ -81,6 +81,7 @@ import {
   showToast,
 } from "./ui.js";
 import { initVisionUnits, syncVisionUnitsFromSnapshot } from "./visionUnits.js";
+import { initWorldClock, renderWorldClock } from "./worldClock.js";
 
 const subtitleEl = document.getElementById("app-subtitle");
 const statusEl = document.getElementById("status");
@@ -512,6 +513,7 @@ function renderState(data) {
   syncQuestionsCard();
   syncInitiativeSnapshot(lastSnapshot);
   renderInitiativeBar(lastSnapshot);
+  renderWorldClock(lastSnapshot);
   syncRunTurnInitiativeGate();
   void refreshRunTurnTokenHint();
 }
@@ -1065,6 +1067,12 @@ async function refreshBanner() {
 }
 
 renderTurnLog(turnLogEl, turnLogEmptyEl);
+initWorldClock({
+  onSnapshotUpdate: (snapshot) => {
+    renderState(snapshot);
+    updateStatusLine(snapshot);
+  },
+});
 initInitiativeBar({
   onSnapshotUpdate: (snapshot) => {
     renderState(snapshot);

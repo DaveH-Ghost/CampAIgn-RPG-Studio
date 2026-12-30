@@ -108,7 +108,9 @@ function syncActingState(view) {
     if (waiting) {
       statusEl.textContent = `Waiting for ${view.initiative_current.agent_name}…`;
     } else if (view) {
-      statusEl.textContent = `Turn ${view.session_turn ?? "?"} · ${view.area_id ?? ""}`;
+      statusEl.textContent = view.world_clock
+        ? `${view.world_clock} · ${view.area_id ?? ""}`
+        : `Turn ${view.session_turn ?? "?"} · ${view.area_id ?? ""}`;
     }
   }
 }

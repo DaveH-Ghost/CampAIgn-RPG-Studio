@@ -231,7 +231,9 @@
       <div id="initiative-bar" class="initiative-bar" aria-label="Initiative order">
         <span id="initiative-summary" class="initiative-summary">Initiative off</span>
         <div id="initiative-track" class="initiative-track hidden"></div>
+        <span id="world-clock-summary" class="world-clock-summary" title="World clock">Clock off</span>
         <div class="initiative-bar-actions">
+          <button type="button" id="world-clock-config" class="initiative-btn">Clock…</button>
           <button type="button" id="initiative-config" class="initiative-btn">Configure…</button>
           <button type="button" id="initiative-next" class="initiative-btn initiative-btn--primary hidden">Next ▶</button>
         </div>
@@ -640,6 +642,33 @@
       <div class="initiative-modal-actions">
         <button type="button" id="initiative-modal-cancel" class="modal-cancel">Cancel</button>
         <button type="button" id="initiative-modal-save" class="initiative-btn initiative-btn--primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="world-clock-modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal world-clock-modal" role="dialog" aria-modal="true" aria-labelledby="world-clock-modal-title">
+      <h2 id="world-clock-modal-title" class="modal-heading">World clock</h2>
+      <label class="initiative-modal-enable">
+        <input type="checkbox" id="world-clock-enable" />
+        Clock on (characters see the time)
+      </label>
+      <p class="initiative-modal-hint">A 24-hour day. A round ends when someone who already acted this round acts again; each round moves the clock forward.</p>
+      <div class="world-clock-grid">
+        <label>Day <input type="number" id="world-clock-day" class="session-meta-input" min="1" step="1" /></label>
+        <label>Time <input type="time" id="world-clock-time" class="session-meta-input" /></label>
+        <label>Minutes per round <input type="number" id="world-clock-per-round" class="session-meta-input" min="0.1" max="1440" step="any" /></label>
+      </div>
+      <div class="world-clock-skip">
+        <span>Skip ahead</span>
+        <label><input type="number" id="world-clock-skip-hours" class="session-meta-input" min="0" step="1" value="0" /> h</label>
+        <label><input type="number" id="world-clock-skip-minutes" class="session-meta-input" min="0" step="1" value="0" /> min</label>
+        <button type="button" id="world-clock-skip" class="initiative-btn">Skip</button>
+      </div>
+      <p id="world-clock-modal-error" class="modal-error" aria-live="polite"></p>
+      <div class="initiative-modal-actions">
+        <button type="button" id="world-clock-modal-cancel" class="modal-cancel">Close</button>
+        <button type="button" id="world-clock-modal-save" class="initiative-btn initiative-btn--primary">Save</button>
       </div>
     </div>
   </div>

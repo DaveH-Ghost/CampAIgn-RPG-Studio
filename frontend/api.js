@@ -1431,3 +1431,28 @@ export async function postInitiativeNext() {
   }
   return data;
 }
+
+async function worldClockRequest(url, method, body) {
+  const res = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body == null ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join("; ") : data.detail;
+    throw new Error(detail || data.message || `HTTP ${res.status}`);
+  }
+  if (data.ok === false) throw new Error(data.message || "World clock change failed.");
+  return data;
+}
+
+/** Set any of: enabled, day, hour, minute, seconds_per_round. */
+export async function putWorldClock(fields) {
+  return worldClockRequest("/api/world-clock", "PUT", fields);
+}
+
+export async function postWorldClockSkip(seconds) {
+  return worldClockRequest("/api/world-clock/skip", "POST", { seconds });
+}
+

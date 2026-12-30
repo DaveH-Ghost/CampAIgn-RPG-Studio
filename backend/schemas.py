@@ -232,5 +232,17 @@ class InitiativePutRequest(BaseModel):
     index: int | None = Field(default=None, ge=0)
 
 
+class WorldClockPutRequest(BaseModel):
+    enabled: bool | None = None
+    day: int | None = Field(default=None, ge=1)
+    hour: int | None = Field(default=None, ge=0, le=23)
+    minute: int | None = Field(default=None, ge=0, le=59)
+    seconds_per_round: int | None = Field(default=None, ge=1, le=86400)
+
+
+class WorldClockSkipRequest(BaseModel):
+    seconds: int = Field(ge=0, le=365 * 86400)
+
+
 class InitiativeOrderRequest(BaseModel):
     order: list[str]

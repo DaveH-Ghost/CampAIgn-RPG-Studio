@@ -207,7 +207,16 @@ def build_player_view(session: Session, agent_id: str) -> dict[str, Any]:
         **_skills_status_for_view(session, agent),
         **_resources_status_for_view(session, agent),
         **player_initiative_fields(session, agent.id),
+        "world_clock": _world_clock_text(session, agent.id),
     }
+
+
+def _world_clock_text(session: Session, agent_id: str) -> str | None:
+    """The time of this player's turn (same line the AI sees), or None when the clock is off."""
+    clock = getattr(session, "world_clock", None)
+    if clock is None or not clock.enabled:
+        return None
+    return clock.text_for_turn(agent_id)
 
 
 def _combat_status_for_view(session: Session, agent) -> dict[str, Any]:
