@@ -98,13 +98,13 @@ BYSTANDER_NOTE = "is not part of this fight and can only talk, emote and look"
 
 
 def bystander_turn_filter(session, agent, turn):
-    """A bystander's turn keeps say / emote / look; moving and acting are dropped."""
+    """A bystander's turn keeps say / shout / emote / look / listen; moving and acting are dropped."""
     if not is_bystander(session, agent.id):
         return turn, None
     update: dict[str, Any] = {}
     if (getattr(turn, "move", None) or "").strip():
         update["move"] = None
-    if getattr(turn, "action", "none") not in ("none", "emote"):
+    if getattr(turn, "action", "none") not in ("none", "emote", "listen"):
         update.update({"action": "none", "target": None, "verb": None})
     if not update:
         return turn, None

@@ -130,6 +130,9 @@ export function buildPlayTurn({
   move = null,
   look = null,
   say = null,
+  to = null,
+  shout = null,
+  tone = null,
   action = "none",
   target = null,
   verb = null,
@@ -138,6 +141,10 @@ export function buildPlayTurn({
   if (move) payload.move = String(move).trim();
   if (look) payload.look = String(look).trim();
   if (say) payload.say = String(say).trim();
+  if (say && Array.isArray(to) && to.length) payload.to = to.map((id) => String(id).trim());
+  if (shout) payload.shout = String(shout).trim();
+  if ((say || shout) && Array.isArray(tone) && tone.length) payload.tone = tone.slice(0, 2);
+  if (action === "listen") payload.target = String(target || "").trim();
   if (action === "interact") {
     payload.target = String(target || "").trim();
     payload.verb = String(verb || "").trim();

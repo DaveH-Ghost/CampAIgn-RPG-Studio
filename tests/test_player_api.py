@@ -149,7 +149,7 @@ def test_player_history_groups_compound_turn(client):
                 "verb": "waved",
                 "move": "2,1",
                 "look": "obj_ball_01",
-                "say": "hello",
+                "shout": "hello",
             }
         },
     )
@@ -164,7 +164,7 @@ def test_player_history_groups_compound_turn(client):
     assert len(entry.get("kinds") or []) >= 2
     text = entry["text"]
     assert "\n" in text
-    assert "hello" in text.lower() or "said" in text.lower()
+    assert "hello" in text.lower() or "shouted" in text.lower()
     assert "emote" in text.lower() or "waved" in text.lower()
     assert "looked" in text.lower() or "ball" in text.lower()
 
@@ -202,7 +202,7 @@ def test_player_history_groups_witnessed_compound_turn(client):
             action="interact",
             target=ball.id,
             verb="kick",
-            say="A ceramic ball... curious.",
+            shout="A ceramic ball... curious.",
         ),
         agent_id=npc.id,
     )
@@ -221,7 +221,7 @@ def test_player_history_groups_witnessed_compound_turn(client):
     assert entry.get("kind") == "compound"
     text = entry["text"].lower()
     assert "\n" in entry["text"]
-    assert "curious" in text or "says" in text or "said" in text
+    assert "curious" in text or "shouts" in text
     assert "kick" in text
 
 

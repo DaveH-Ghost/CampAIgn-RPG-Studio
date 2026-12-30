@@ -344,6 +344,87 @@ body.play-client {
   color: #505058;
 }
 
+.play-speech-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.15rem;
+  font-size: 0.8rem;
+  color: #b0b0bc;
+}
+
+.play-speech-bar.hidden,
+.play-speech-to.hidden {
+  display: none;
+}
+
+.play-speech-shout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+}
+
+.play-speech-to {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.play-speech-to-label {
+  color: #7a7a88;
+}
+
+.play-speech-person {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid #484858;
+  background: #22222c;
+  color: #c8c8d4;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.play-speech-person[aria-pressed="true"] {
+  background: #2a3850;
+  border-color: #6a7a98;
+  color: #e8e8ec;
+}
+
+.play-speech-none {
+  color: #6a6a78;
+  font-style: italic;
+}
+
+.play-speech-tone {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.play-speech-tone summary {
+  cursor: pointer;
+  color: #9a9aa8;
+}
+
+.play-speech-tone[open] {
+  display: inline-flex;
+}
+
+.play-speech-tone select {
+  margin-left: 0.25rem;
+  padding: 0.15rem 0.3rem;
+  border-radius: 4px;
+  border: 1px solid #484858;
+  background: #2a2a34;
+  color: #e8e8ec;
+  font: inherit;
+  font-size: 0.78rem;
+}
+
 .play-composer-note {
   margin: 0;
   padding: 0 0.15rem;

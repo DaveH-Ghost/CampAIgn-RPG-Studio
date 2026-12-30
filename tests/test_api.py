@@ -473,12 +473,12 @@ def test_index_page(client):
     assert 'id="player-turn-panel"' in response.text
 
 
-def _fake_compound_response(_prompt):
+def _fake_compound_response(_prompt, **_kwargs):
     return LLMResponse(
         parsed=AgentCompoundTurn(
             reasoning="stay and speak",
             action="none",
-            say="Hello from the test.",
+            shout="Hello from the test.",
         ),
         raw_response="{}",
         prompt_tokens=512,

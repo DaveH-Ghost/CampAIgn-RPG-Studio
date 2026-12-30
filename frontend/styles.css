@@ -678,6 +678,12 @@ button:hover {
   width: 100%;
 }
 
+.player-turn-block.player-turn-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+}
+
 .player-turn-label {
   font-size: 0.78rem;
   font-weight: 500;

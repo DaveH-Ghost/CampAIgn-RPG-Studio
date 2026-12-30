@@ -39,6 +39,7 @@ import {
   postSpawnAreaTemplate,
   postSpawnEntityFromTemplate,
   postSpawnEntityTemplate,
+  speechTurnError,
   uploadDecorationAsset,
 } from "./api.js";
 import { resolveAppearanceUrl } from "./appearance.js";
@@ -1629,6 +1630,11 @@ export async function openPlayerTurnModal(agentName, onSubmit, coordinateMode = 
       if (data.action === "verb" && !String(data.turn_verb ?? data.verb ?? "").trim()) {
         throw new Error("Verb turns require a registered turn verb.");
       }
+      if (data.action === "listen" && !data.target?.trim()) {
+        throw new Error("Listen turns require a target (who to listen to).");
+      }
+      const speechError = speechTurnError(data);
+      if (speechError) throw new Error(speechError);
       await onSubmit(buildCompoundTurnPayload(data));
     },
     { submitLabel: "Run turn" },

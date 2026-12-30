@@ -250,6 +250,13 @@ def run_llm_turn(
     return payload
 
 
+def _ask_model(prompt: str, retry_bad_reply: bool):
+    """One model call for a turn (kept here so tests can fake ``get_compound_turn``)."""
+    if retry_bad_reply:
+        return get_compound_turn(prompt)
+    return get_compound_turn(prompt, retry_bad_reply=False)
+
+
 def _run_llm_turn(
     session: Session,
     *,
@@ -282,8 +289,12 @@ def _run_llm_turn(
 
         prompt = None
         try:
+            # One extra ask when the reply's speech can't work (say with nobody in
+            # "to", or say with shout); see Session.request_compound_turn.
             prompt = session.build_prompt(agent_id)
-            response = get_compound_turn(prompt)
+            prompt, response = session.request_compound_turn(
+                agent_id, ask=_ask_model, prompt=prompt
+            )
             compound_turn = response.parsed
         except PromptTooLargeError as exc:
             budget = prompt_token_budget_status(prompt or "")

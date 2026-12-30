@@ -170,6 +170,8 @@
 
                 <option value="verb">verb</option>
 
+                <option value="listen">listen</option>
+
               </select>
 
             </label>
@@ -184,6 +186,37 @@
 
           </label>
 
+          <div class="player-turn-row">
+
+            <label class="player-turn-block player-turn-check" for="player-turn-shout">
+
+              <input id="player-turn-shout" name="shout" type="checkbox" />
+
+              <span class="player-turn-label">Shout (everyone in the area hears)</span>
+
+            </label>
+
+            <label id="player-turn-to-block" class="player-turn-block" for="player-turn-to">
+
+              <span class="player-turn-label">To (ids or names, comma-separated)</span>
+
+              <input id="player-turn-to" name="to" class="session-meta-input player-turn-control" type="text" placeholder="Pip, Ottilie" autocomplete="off" />
+
+            </label>
+
+            <label class="player-turn-block" for="player-turn-tone" title="Up to 2 of: friendly, teasing, sarcastic, angry, worried, sad, happy, excited, flirty, apologetic, grateful, curious, nervous, serious, insulting, praising">
+
+              <span class="player-turn-label">Tone (up to 2)</span>
+
+              <input id="player-turn-tone" name="tone" class="session-meta-input player-turn-control" type="text" placeholder="teasing, friendly" autocomplete="off" list="player-turn-tone-words" />
+
+              <datalist id="player-turn-tone-words"><option value="friendly"></option><option value="teasing"></option><option value="sarcastic"></option><option value="angry"></option><option value="worried"></option><option value="sad"></option><option value="happy"></option><option value="excited"></option><option value="flirty"></option><option value="apologetic"></option><option value="grateful"></option><option value="curious"></option><option value="nervous"></option><option value="serious"></option><option value="insulting"></option><option value="praising"></option></datalist>
+
+            </label>
+
+
+          </div>
+
           <div id="player-turn-action-extra" class="player-turn-row player-turn-action-extra hidden" data-show-when-action>
 
             <label class="player-turn-block" for="player-turn-target">
@@ -194,7 +227,7 @@
 
             </label>
 
-            <label class="player-turn-block" for="player-turn-verb">
+            <label id="player-turn-verb-block" class="player-turn-block" for="player-turn-verb">
 
               <span class="player-turn-label" id="player-turn-verb-label">Verb</span>
 

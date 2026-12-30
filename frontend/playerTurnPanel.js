@@ -3,7 +3,13 @@
  * Verb/target filtering uses GET /api/player-turn-assist (1.4.2).
  */
 
-import { buildCompoundTurnPayload, fetchPlayerTurnAssist, fetchTurnVerbs } from "./api.js";
+import {
+  buildCompoundTurnPayload,
+  fetchPlayerTurnAssist,
+  fetchTurnVerbs,
+  speechTurnError,
+  TONE_WORDS,
+} from "./api.js";
 import { asArray, normalizeSnapshot } from "./snapshot.js";
 
 /** @type {{ id: string, description?: string }[]} */
@@ -50,6 +56,25 @@ export function playerTurnFieldDefs(coordinateMode = "full") {
       rows: 2,
     },
     {
+      name: "shout",
+      label: "Shout (everyone in the area hears)",
+      type: "checkbox",
+      value: false,
+    },
+    {
+      name: "to",
+      label: "To (agent ids or names, comma-separated; needed for say)",
+      value: "",
+      placeholder: "Pip, Ottilie",
+      showWhen: { field: "shout", values: ["false"] },
+    },
+    {
+      name: "tone",
+      label: `Tone (up to 2: ${TONE_WORDS.join(", ")})`,
+      value: "",
+      placeholder: "teasing, friendly",
+    },
+    {
       name: "action",
       label: "Turn action",
       type: "select",
@@ -59,13 +84,14 @@ export function playerTurnFieldDefs(coordinateMode = "full") {
         { value: "interact", label: "interact" },
         { value: "emote", label: "emote" },
         { value: "verb", label: "verb" },
+        { value: "listen", label: "listen" },
       ],
     },
     {
       name: "target",
-      label: "Target (required for interact; optional for emote / verb)",
+      label: "Target (required for interact / listen; optional for emote / verb)",
       value: "",
-      showWhen: { field: "action", values: ["interact", "emote", "verb"] },
+      showWhen: { field: "action", values: ["interact", "emote", "verb", "listen"] },
     },
     {
       name: "verb",
@@ -128,6 +154,11 @@ function validatePlayerTurnData(data) {
   if (action === "verb" && !String(data.verb ?? "").trim()) {
     return "Verb turns require a registered turn verb.";
   }
+  if (action === "listen" && !String(data.target ?? "").trim()) {
+    return "Listen turns require a target (who to listen to).";
+  }
+  const speechError = speechTurnError(data);
+  if (speechError) return speechError;
   if (!String(data.reasoning ?? "").trim()) {
     return "Reasoning is required.";
   }
@@ -181,11 +212,14 @@ function prefillAssistVerbTurn(panelEl) {
 
 function syncActionFieldVisibility(panelEl) {
   const action = panelEl.querySelector('[name="action"]')?.value ?? "none";
-  const show = action === "interact" || action === "emote" || action === "verb";
+  const show =
+    action === "interact" || action === "emote" || action === "verb" || action === "listen";
   const extra = panelEl.querySelector("#player-turn-action-extra");
   if (extra) {
     extra.classList.toggle("hidden", !show);
   }
+  const verbBlock = panelEl.querySelector("#player-turn-verb-block");
+  verbBlock?.classList.toggle("hidden", action === "listen");
 
   const verbInput = panelEl.querySelector("#player-turn-verb");
   const verbSelect = panelEl.querySelector("#player-turn-verb-select");
@@ -208,7 +242,11 @@ function syncActionFieldVisibility(panelEl) {
     verbLabel.textContent = isVerbAction ? "Turn verb" : "Verb";
   }
   if (targetLabel) {
-    targetLabel.textContent = isVerbAction ? "Target (item id, optional)" : "Target";
+    targetLabel.textContent = isVerbAction
+      ? "Target (item id, optional)"
+      : action === "listen"
+        ? "Listen to (agent id or name)"
+        : "Target";
   }
 
   if (isVerbAction) {
@@ -286,6 +324,14 @@ export function initPlayerTurnPanel({
   actionSelect?.addEventListener("change", () => {
     syncActionFieldVisibility(panelEl);
   });
+
+  const shoutBox = panelEl.querySelector('[name="shout"]');
+  const syncShout = () => {
+    // Shout reaches everyone, so the To field would only contradict it.
+    panelEl.querySelector("#player-turn-to-block")?.classList.toggle("hidden", !!shoutBox?.checked);
+  };
+  shoutBox?.addEventListener("change", syncShout);
+  syncShout();
 
   const targetInput = panelEl.querySelector('[name="target"]');
   targetInput?.addEventListener("input", () => {

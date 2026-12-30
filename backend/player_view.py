@@ -138,7 +138,9 @@ def build_player_view(session: Session, agent_id: str) -> dict[str, Any]:
     try:
         session.active_agent_id = agent.id
         full = studio_snapshot(session, include_private=False)
-        passive = build_passive_vision(agent, area)
+        passive = build_passive_vision(
+            agent, area, listen_hints=session.speech.listen_hints_for(agent, area)
+        )
         assist = _assist_for_agent(session, agent.id)
     finally:
         session.active_agent_id = prev_active
@@ -208,6 +210,30 @@ def build_player_view(session: Session, agent_id: str) -> dict[str, Any]:
         **_resources_status_for_view(session, agent),
         **player_initiative_fields(session, agent.id),
         "world_clock": _world_clock_text(session, agent.id),
+        "speech": _speech_for_view(session, agent, area),
+    }
+
+
+def _speech_for_view(session: Session, agent, area) -> dict[str, Any]:
+    """What the say / shout / listen controls need (people here, who is talking)."""
+    from campaign_rpg_engine.speech import TONE_WORDS
+
+    speech = session.speech
+    people = [{"id": other.id, "name": other.name} for other in area.agents if other.id != agent.id]
+    here = {person["id"] for person in people}
+    # Default "To": whoever they spoke to last turn, if still here.
+    own = speech.talking.get(agent.id)
+    last_to = [pid for pid in (own.to_ids if own else ()) if pid in here]
+    hints = speech.listen_hints_for(agent, area)
+    listenable = [
+        {"id": pid, "name": session.get_agent(pid).name, "talking": hint}
+        for pid, hint in hints.items()
+    ]
+    return {
+        "people": people,
+        "last_to": last_to,
+        "listenable": listenable,
+        "tone_words": list(TONE_WORDS),
     }
 
 

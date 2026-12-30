@@ -525,6 +525,66 @@ export function buildCreateAgent({
   return line;
 }
 
+/** Tone words a line may carry (engine ``speech.TONE_WORDS``). */
+export const TONE_WORDS = [
+  "friendly",
+  "teasing",
+  "sarcastic",
+  "angry",
+  "worried",
+  "sad",
+  "happy",
+  "excited",
+  "flirty",
+  "apologetic",
+  "grateful",
+  "curious",
+  "nervous",
+  "serious",
+  "insulting",
+  "praising",
+];
+
+function splitList(value) {
+  if (Array.isArray(value)) return value.map((v) => String(v).trim()).filter(Boolean);
+  return String(value ?? "")
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+function isShout(data) {
+  return data.shout === true || data.shout === "true";
+}
+
+/** Error text for a say with nobody in To (shout needs none), else null. */
+export function speechTurnError(data) {
+  if (!String(data.say ?? "").trim() || isShout(data)) return null;
+  if (!splitList(data.to).length) {
+    return "Say needs To (who you're talking to), or tick Shout to speak to everyone here.";
+  }
+  return null;
+}
+
+/** Add say/to or shout, plus tone, from form data (``say`` holds the words). */
+export function addSpeechToPayload(payload, data) {
+  const words = String(data.say ?? "").trim();
+  if (!words) return payload;
+  if (isShout(data)) {
+    payload.shout = words;
+  } else {
+    payload.say = words;
+    const to = splitList(data.to);
+    if (to.length) payload.to = to;
+  }
+  const tone = splitList(data.tone)
+    .map((t) => t.toLowerCase())
+    .filter((t) => TONE_WORDS.includes(t))
+    .slice(0, 2);
+  if (tone.length) payload.tone = tone;
+  return payload;
+}
+
 export function buildCompoundTurnPayload(data) {
   const action = data.action || "none";
   const payload = {
@@ -533,7 +593,8 @@ export function buildCompoundTurnPayload(data) {
   };
   if (data.move?.trim()) payload.move = data.move.trim();
   if (data.look?.trim()) payload.look = data.look.trim();
-  if (data.say?.trim()) payload.say = data.say.trim();
+  addSpeechToPayload(payload, data);
+  if (action === "listen") payload.target = String(data.target ?? "").trim();
   if (action === "interact") {
     payload.target = data.target.trim();
     payload.verb = data.verb.trim();

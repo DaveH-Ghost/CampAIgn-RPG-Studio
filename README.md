@@ -82,6 +82,10 @@ On the GM **Main** tab, use **Configure…** on the initiative bar to enable tur
 
 The initiative bar also shows the game time. **Clock…** turns the clock on, sets the day and time, sets **minutes per round**, and skips ahead ("the next morning"). It's always a 24-hour day. A round ends when someone who already acted this round acts again, and each round moves the clock forward. With the clock on, every character sees the time of its turn in its prompt, and players see it at the top of `/play/generic`. Off by default. Needs CampAIgn-RPG-Engine with the world clock (next release).
 
+### Say, shout and listen
+
+A say is heard only by the people it's said to (and anyone listening); a **shout** is heard by everyone in the area. In `/play/generic`, pick who you're talking to with the **To:** buttons under the say box, or tick **Shout**; **Tone** adds up to two tone words, which everyone who hears the line sees. People nearby see "Hero is talking to Pip." without the words, and can right-click a talker and choose **Listen to …** to hear them until their next turn. The GM's manual turn form has the same fields. Needs CampAIgn-RPG-Engine with say/shout/listen (next release).
+
 
 
 ### Windows Smart App Control

@@ -78,8 +78,21 @@
           </div>
           <button type="submit" id="play-composer-send" class="play-composer-send">Send</button>
         </form>
+        <div id="play-speech-bar" class="play-speech-bar" aria-label="Who hears you">
+          <label class="play-speech-shout" title="Everyone in the area hears a shout">
+            <input type="checkbox" id="play-speech-shout" />
+            Shout
+          </label>
+          <div id="play-speech-to" class="play-speech-to" role="group" aria-label="Say to"></div>
+          <details id="play-speech-tone" class="play-speech-tone">
+            <summary>Tone</summary>
+            <select id="play-speech-tone-1" aria-label="Tone"></select>
+            <select id="play-speech-tone-2" aria-label="Second tone"></select>
+          </details>
+        </div>
         <p class="play-composer-note">
           Emote uses your action slot (same slot as interact / inventory verbs). Say can combine with either.
+          Say is heard by the people you pick (and anyone listening); Shout by everyone here.
         </p>
       </div>
     </main>

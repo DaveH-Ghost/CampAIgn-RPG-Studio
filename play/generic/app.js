@@ -51,6 +51,11 @@ const composerSend = document.getElementById("play-composer-send");
 const pendingChipsEl = document.getElementById("play-pending-chips");
 const pendingEmptyEl = document.getElementById("play-pending-empty");
 const pendingClearBtn = document.getElementById("play-pending-clear");
+const speechBar = document.getElementById("play-speech-bar");
+const speechShout = document.getElementById("play-speech-shout");
+const speechTo = document.getElementById("play-speech-to");
+const speechTone1 = document.getElementById("play-speech-tone-1");
+const speechTone2 = document.getElementById("play-speech-tone-2");
 
 let seatToken = loadSeatToken();
 /** @type {object | null} */
@@ -63,6 +68,10 @@ let viewStream = null;
 let pending = { move: null, look: null, action: null };
 /** Which claim on the action slot is newer: queued interact/verb, or typed emote. */
 let actionSlotOwner = /** @type {"queue" | "emote" | null} */ (null);
+/** Who a say goes to (agent ids); starts as whoever you spoke to last turn. */
+let sayTo = new Set();
+/** True once the player picked people themselves (keeps the pick across views). */
+let sayToPicked = false;
 
 function syncComposerMode() {
   const mode =
@@ -71,6 +80,91 @@ function syncComposerMode() {
       : "say";
   if (composerMode && composerMode.value !== mode) composerMode.value = mode;
   composerFields?.setAttribute("data-mode", mode);
+  speechBar?.classList.toggle("hidden", mode === "emote");
+  syncSpeechSend();
+}
+
+function fillSelect(select, words, blankLabel) {
+  if (!select || select.options.length) return;
+  if (blankLabel) {
+    const blank = document.createElement("option");
+    blank.value = "";
+    blank.textContent = blankLabel;
+    select.appendChild(blank);
+  }
+  for (const word of words) {
+    const option = document.createElement("option");
+    option.value = word;
+    option.textContent = word;
+    select.appendChild(option);
+  }
+}
+
+/** People here as toggle buttons; Shout hides them (everyone hears a shout). */
+function renderSpeechBar(view) {
+  const speech = view?.speech;
+  if (!speech || !speechTo) return;
+  fillSelect(speechTone1, asArray(speech.tone_words), "tone");
+  fillSelect(speechTone2, asArray(speech.tone_words), "tone");
+  const people = asArray(speech.people);
+  const here = new Set(people.map((p) => p.id));
+  sayTo = new Set([...sayTo].filter((id) => here.has(id)));
+  if (!sayToPicked && !sayTo.size) {
+    for (const id of asArray(speech.last_to)) if (here.has(id)) sayTo.add(id);
+  }
+  speechTo.textContent = "";
+  const label = document.createElement("span");
+  label.className = "play-speech-to-label";
+  label.textContent = "To:";
+  speechTo.appendChild(label);
+  if (!people.length) {
+    const none = document.createElement("span");
+    none.className = "play-speech-none";
+    none.textContent = "nobody here";
+    speechTo.appendChild(none);
+  }
+  for (const person of people) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "play-speech-person";
+    btn.textContent = person.name;
+    btn.setAttribute("aria-pressed", sayTo.has(person.id) ? "true" : "false");
+    btn.addEventListener("click", () => {
+      if (sayTo.has(person.id)) sayTo.delete(person.id);
+      else sayTo.add(person.id);
+      sayToPicked = true;
+      btn.setAttribute("aria-pressed", sayTo.has(person.id) ? "true" : "false");
+      syncSpeechSend();
+    });
+    speechTo.appendChild(btn);
+  }
+  syncShout();
+}
+
+function syncShout() {
+  speechTo?.classList.toggle("hidden", Boolean(speechShout?.checked));
+  syncSpeechSend();
+}
+
+/** A say needs someone to talk to: Send waits until someone is picked (or Shout). */
+function speechBlocked() {
+  return Boolean(visibleSayText()) && !speechShout?.checked && sayTo.size === 0;
+}
+
+function syncSpeechSend() {
+  if (!composerSend || composerSend.classList.contains("is-waiting-turn")) return;
+  const active = Boolean(seatToken) && !turnBusy && lastView?.can_act !== false;
+  if (!active) return;
+  const blocked = speechBlocked();
+  composerSend.disabled = blocked;
+  composerSend.title = blocked ? "Pick who you're talking to, or tick Shout." : "";
+}
+
+function resetSpeechExtras() {
+  if (speechShout) speechShout.checked = false;
+  if (speechTone1) speechTone1.value = "";
+  if (speechTone2) speechTone2.value = "";
+  syncShout();
 }
 
 function setComposerEnabled(enabled) {
@@ -104,6 +198,7 @@ function syncActingState(view) {
     composerSend.title = waitingTurn ? "It is not your turn." : "";
   }
   if (pendingClearBtn) pendingClearBtn.disabled = !active;
+  syncSpeechSend();
   if (statusEl) {
     if (waiting) {
       statusEl.textContent = `Waiting for ${view.initiative_current.agent_name}…`;
@@ -714,6 +809,7 @@ function renderView(view, opts = {}) {
     renderQuestions(view);
     renderGrid(view);
     renderSidebar(view, opts);
+    renderSpeechBar(view);
     syncActingState(view);
   } catch (err) {
     console.error(err);
@@ -741,6 +837,7 @@ async function submitTurn(compoundTurn) {
       throw new Error(result.message || "Turn failed.");
     }
     clearPending({ keepText: false });
+    resetSpeechExtras();
     if (result.view) renderView(result.view, { forceScroll: true });
     const lines = asArray(result.steps)
       .map((step) => String(step?.result || "").trim())
@@ -806,7 +903,15 @@ function buildQueuedCompoundTurn() {
   const opts = { reasoning: "Player turn." };
   if (pending.move) opts.move = pending.move.value;
   if (pending.look) opts.look = pending.look.value;
-  if (say) opts.say = say;
+  if (say && speechShout?.checked) {
+    opts.shout = say;
+  } else if (say) {
+    opts.say = say;
+    opts.to = [...sayTo];
+  }
+  if (say) {
+    opts.tone = [speechTone1?.value, speechTone2?.value].filter(Boolean);
+  }
 
   if (useEmote) {
     opts.action = "emote";
@@ -823,6 +928,7 @@ function buildQueuedCompoundTurn() {
     Boolean(opts.move) ||
     Boolean(opts.look) ||
     Boolean(opts.say) ||
+    Boolean(opts.shout) ||
     opts.action !== "none";
   return { opts, hasContent };
 }
@@ -831,6 +937,10 @@ async function submitComposer() {
   if (!seatToken || turnBusy) return;
   if (lastView?.can_act === false) {
     showToast(lastView.wait_reason || "It is not your turn.", true);
+    return;
+  }
+  if (speechBlocked()) {
+    showToast("Pick who you're talking to (To), or tick Shout to speak to everyone here.", true);
     return;
   }
   const { opts, hasContent } = buildQueuedCompoundTurn();
@@ -907,6 +1017,14 @@ function showAgentMenu(x, y, agent) {
       label: `Look at ${agent.name}`,
       action: () => queueLook(agent.id, agent.name),
     });
+    const talking = asArray(lastView?.speech?.listenable).find((row) => row.id === agent.id);
+    if (talking) {
+      items.push({
+        label: `Listen to ${agent.name} (${talking.talking})`,
+        action: () =>
+          queueAction({ kind: "listen", verb: "", target: agent.id, label: `listen · ${agent.name}` }),
+      });
+    }
     const rows = asArray(lastView?.assist).filter((row) => row.id === agent.id);
     if (rows.length) items.push({ sep: true });
     for (const row of rows) {
@@ -1141,6 +1259,8 @@ try {
   gridWorldEl?.addEventListener("contextmenu", onGridContextMenu);
   composerMode?.addEventListener("change", syncComposerMode);
   composerEmote?.addEventListener("input", onEmoteEdited);
+  composerSay?.addEventListener("input", syncSpeechSend);
+  speechShout?.addEventListener("change", syncShout);
   pendingClearBtn?.addEventListener("click", () => clearPending({ keepText: true }));
   composerForm?.addEventListener("submit", (e) => {
     e.preventDefault();
