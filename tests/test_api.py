@@ -1138,6 +1138,15 @@ def test_post_create_area_route(client):
     assert data["snapshot"]["active_area_id"] == "attic"
 
 
+def _engine_has_tags() -> bool:
+    import inspect
+
+    from campaign_rpg_engine.session import Session
+
+    return "tags" in inspect.signature(Session.create_area).parameters
+
+
+@pytest.mark.skipif(not _engine_has_tags(), reason="engine without tags (2.0.2)")
 def test_area_and_entity_tags_round_trip(client):
     """Tags on areas, objects and agents reach the snapshot (for memory lookups)."""
     data = client.post(
