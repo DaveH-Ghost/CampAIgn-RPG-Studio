@@ -655,8 +655,7 @@ def test_get_memory_modules(client):
     assert data["default_id"] == "recent_turns"
     ids = {mod["id"] for mod in data["modules"]}
     expected = {"recent_turns", "salient_turns", "rolling_summary", "affinity", "affinity_2"}
-    # Affinity 3 is listed only on engines that have it.
-    assert ids - expected <= {"affinity_3"} and expected <= ids
+    assert ids == expected
     salient = next(m for m in data["modules"] if m["id"] == "salient_turns")
     assert salient["options"][0]["flag"] == "memory-budget"
     recent = next(m for m in data["modules"] if m["id"] == "recent_turns")
@@ -689,7 +688,7 @@ def test_memory_modules_hide_older_modules_from_create_dropdown(client):
     hidden = {mod["id"] for mod in data["modules"] if mod["hidden"]}
     shown = {mod["id"] for mod in data["modules"] if not mod["hidden"]}
     assert hidden == {"salient_turns", "rolling_summary", "affinity"}
-    assert shown - {"affinity_3"} == {"recent_turns", "affinity_2"}
+    assert shown == {"recent_turns", "affinity_2"}
     assert data["default_id"] in shown
 
 
@@ -1022,39 +1021,6 @@ def test_command_dispatch_create_object(client):
     assert data["ok"] is True
     assert "snapshot" in data
     assert any(o["name"] == "CLI Crate" for o in data["snapshot"]["areas"]["room"]["objects"])
-
-
-def _engine_has_affinity_3() -> bool:
-    from campaign_rpg_engine import loaded_module_ids
-
-    return "affinity_3" in loaded_module_ids()
-
-
-@pytest.mark.skipif(not _engine_has_affinity_3(), reason="engine without Affinity 3")
-def test_affinity_3_in_catalog_and_create_agent(client):
-    data = client.get("/api/memory-modules").json()
-    entry = next(m for m in data["modules"] if m["id"] == "affinity_3")
-    assert entry["hidden"] is False
-    options = {opt["flag"]: opt for opt in entry["options"]}
-    assert set(options) == {
-        "memory-desk-budget",
-        "memory-writer-interval",
-        "memory-writer-trigger",
-    }
-    assert options["memory-desk-budget"]["default"] == 2500
-    response = client.post(
-        "/api/command",
-        json={
-            "line": 'create-agent name "Sage" personality "x" memory affinity_3 '
-            "memory-desk-budget 4000 memory-writer-interval 6 at 2,2"
-        },
-    )
-    assert response.json()["ok"] is True, response.json()
-    from backend.session_store import get_session_store
-
-    sage = get_session_store().session.get_agent("Sage")
-    assert sage.memory.module.desk_budget == 4000
-    assert sage.memory.module.writer_interval == 6
 
 
 def test_post_command_invalid(client):

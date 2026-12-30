@@ -18,7 +18,7 @@ def emit_fact(session, text: str, *, about: Iterable[str] = ()):
     Emit an area event marked as an engine fact: something that certainly happened
     ("Goblin 3 is downed by Bran"), about the given agent ids.
 
-    Memory modules that know the mark (Affinity 3) can trust it; others see a normal
+    Memory modules that know the mark can trust it; others see a normal
     area event. On an engine too old for the mark, the plain event is sent.
     """
     # Only agents that still exist: an unknown id would make the engine refuse the event.

@@ -187,7 +187,7 @@ For new extensions, prefer the [**Plugins**](plugins/README.md) tab and `plugins
 
 
 
-Custom plugins sample: [`plugins/`](plugins/) (Plugins tab). Built-in memory modules are selected when creating an agent (no custom memory upload). With an engine that has **Affinity 3**, right-click such a character → **Memory…** to see and fix what it remembers, and to give it starting memories.
+Custom plugins sample: [`plugins/`](plugins/) (Plugins tab). Built-in memory modules are selected when creating an agent (no custom memory upload).
 
 
 

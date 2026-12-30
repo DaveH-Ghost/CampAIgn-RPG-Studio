@@ -1,7 +1,5 @@
 """Request bodies for campaign-rpg-studio API routes."""
 
-from typing import Literal
-
 from pydantic import BaseModel, Field
 
 
@@ -102,22 +100,6 @@ class UndoSettingsRequest(BaseModel):
 class EntityPrivateDataRequest(BaseModel):
     entity_id: str = Field(min_length=1)
     private_data: str = ""
-
-
-class AgentMemoryEditRequest(BaseModel):
-    """One GM edit in the memory window (Affinity 3)."""
-
-    agent_id: str = Field(min_length=1)
-    op: Literal["add", "edit", "remove", "note"]
-    memory_id: str | None = None
-    text: str | None = None
-    kind: str | None = None
-    importance: int | None = Field(default=None, ge=1, le=10)
-    about: list[str] | None = None
-    told_by: str | None = None
-    change: int | None = Field(default=None, ge=-2, le=2)
-    person_id: str | None = None
-    note: str | None = None
 
 
 class AgentInactiveRequest(BaseModel):

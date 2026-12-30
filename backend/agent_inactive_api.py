@@ -1,4 +1,4 @@
-"""GM toggle: make an agent inactive (asleep) or active again (Affinity 3 step 0d)."""
+"""GM toggle: make an agent inactive (asleep) or active again."""
 
 from __future__ import annotations
 

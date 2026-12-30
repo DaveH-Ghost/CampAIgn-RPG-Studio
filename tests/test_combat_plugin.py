@@ -1098,7 +1098,7 @@ def _events(session):
 def _assert_fact(session, start: str, about: set[str] | None) -> None:
     """The area event starting with *start* is an engine fact about *about* (None: not a fact).
 
-    On an engine without the fact mark (before Affinity 3 groundwork) only the text is checked.
+    On an engine without the fact mark only the text is checked.
     """
     events = session.areas[session.active_area_id].recent_events
     record = next((e for e in reversed(events) if e.text.startswith(start)), None)

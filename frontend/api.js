@@ -428,29 +428,6 @@ export async function postAgentInactive(agentId, inactive) {
   return data;
 }
 
-export async function getAgentMemory(agentId) {
-  const res = await fetch(`/api/agent-memory?agent_id=${encodeURIComponent(agentId)}`);
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || `GET /api/agent-memory failed: HTTP ${res.status}`);
-  }
-  return data;
-}
-
-export async function postAgentMemory(body) {
-  const res = await fetch("/api/agent-memory", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join("; ") : "";
-    throw new Error(data.message || detail || `POST /api/agent-memory failed: HTTP ${res.status}`);
-  }
-  return data;
-}
-
 export async function postEntityPrivateData(entityId, privateData) {
   const res = await fetch("/api/entity-private-data", {
     method: "PUT",
@@ -482,9 +459,6 @@ const MEMORY_OPTION_FLAGS = {
   memorySummaryInterval: "memory-summary-interval",
   memorySummaryMax: "memory-summary-max",
   memorySummaryTail: "memory-summary-tail",
-  memoryDeskBudget: "memory-desk-budget",
-  memoryWriterInterval: "memory-writer-interval",
-  memoryWriterTrigger: "memory-writer-trigger",
 };
 
 function hasMemoryCliOptions(memoryOptions) {
