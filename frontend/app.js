@@ -48,6 +48,7 @@ import {
 } from "./panels.js";
 import {
   buildPlayerTurnPayloadFromPanel,
+  notePlayerTurnSent,
   initPlayerTurnPanel,
   loadPlayerTurnVerbCatalog,
   setPlayerTurnPanelBusy,
@@ -783,6 +784,7 @@ async function runManualTurnForAgent(agentId, compoundTurn, turnMeta = {}) {
   try {
     const result = await postManualTurn({ agentId, compoundTurn });
     await executeTurnResult(result, { agentId, agentName: label });
+    if (result?.ok !== false) notePlayerTurnSent(agentId);
   } catch (err) {
     showToast(String(err.message || err), true);
     statusEl.textContent = "Error";

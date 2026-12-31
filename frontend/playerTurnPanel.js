@@ -308,6 +308,55 @@ let getCoordinateMode = () => "full";
 let onSubmit = async () => {};
 let showToast = () => {};
 
+// Each player character keeps its own speech draft (Dave): switching characters
+// saves one and loads the other, so one character's Say/To never carries over.
+const DRAFT_FIELDS = ["say", "to", "tone", "shout"];
+const drafts = new Map();
+let draftAgentId = null;
+
+function syncEveryoneBox() {
+  // Everyone reaches the whole area, so the To field would only contradict it.
+  const box = panelEl?.querySelector('[name="shout"]');
+  panelEl?.querySelector("#player-turn-to-block")?.classList.toggle("hidden", !!box?.checked);
+}
+
+function readDraft() {
+  const draft = {};
+  for (const name of DRAFT_FIELDS) {
+    const el = panelEl.querySelector(`[name="${name}"]`);
+    if (el) draft[name] = el.type === "checkbox" ? el.checked : el.value;
+  }
+  return draft;
+}
+
+function writeDraft(draft = {}) {
+  for (const name of DRAFT_FIELDS) {
+    const el = panelEl.querySelector(`[name="${name}"]`);
+    if (!el) continue;
+    if (el.type === "checkbox") el.checked = Boolean(draft[name]);
+    else el.value = draft[name] ?? "";
+  }
+  syncEveryoneBox();
+}
+
+function switchDraftTo(agentId) {
+  if (agentId === draftAgentId) return;
+  if (draftAgentId) drafts.set(draftAgentId, readDraft());
+  writeDraft(drafts.get(agentId));
+  draftAgentId = agentId;
+}
+
+/** A turn for *agentId* went through: clear its Say and tone, keep To (who
+ * they're talking to usually stays the same). */
+export function notePlayerTurnSent(agentId) {
+  if (!panelEl || !agentId) return;
+  if (agentId === draftAgentId) {
+    writeDraft({ ...readDraft(), say: "", tone: "" });
+  } else if (drafts.has(agentId)) {
+    drafts.set(agentId, { ...drafts.get(agentId), say: "", tone: "" });
+  }
+}
+
 export function initPlayerTurnPanel({
   panelFormEl,
   headingEl: heading,
@@ -334,13 +383,8 @@ export function initPlayerTurnPanel({
     syncActionFieldVisibility(panelEl);
   });
 
-  const shoutBox = panelEl.querySelector('[name="shout"]');
-  const syncShout = () => {
-    // Shout reaches everyone, so the To field would only contradict it.
-    panelEl.querySelector("#player-turn-to-block")?.classList.toggle("hidden", !!shoutBox?.checked);
-  };
-  shoutBox?.addEventListener("change", syncShout);
-  syncShout();
+  panelEl.querySelector('[name="shout"]')?.addEventListener("change", syncEveryoneBox);
+  syncEveryoneBox();
 
   const targetInput = panelEl.querySelector('[name="target"]');
   targetInput?.addEventListener("input", () => {
@@ -379,6 +423,7 @@ export async function syncPlayerTurnPanel(snapshot) {
   syncActionFieldVisibility(panelEl);
 
   if (active?.is_player) {
+    switchDraftTo(active.id);
     panelEl.classList.remove("hidden");
     if (headingEl) {
       headingEl.textContent = `Player turn — ${active.name}`;
