@@ -89,7 +89,7 @@ export function playerTurnFieldDefs(coordinateMode = "full") {
     },
     {
       name: "target",
-      label: "Target (required for interact / listen; optional for emote / verb)",
+      label: "Target (required for interact / listen; optional for emote / verb; emote: several, comma-separated)",
       value: "",
       showWhen: { field: "action", values: ["interact", "emote", "verb", "listen"] },
     },
