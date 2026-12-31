@@ -306,6 +306,19 @@ export async function putVisionUnits({ units, units_per_tile }) {
   return data;
 }
 
+export async function putReasoningField(enabled) {
+  const res = await fetch("/api/reasoning-field", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || `HTTP ${res.status}`);
+  }
+  return data;
+}
+
 export async function putCoordinateMode(mode) {
   const res = await fetch("/api/coordinate-mode", {
     method: "PUT",

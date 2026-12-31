@@ -16,6 +16,7 @@ import {
 } from "./api.js";
 import { hasAppearance, resolveAppearanceUrl } from "./appearance.js";
 import { initCoordinateMode, syncCoordinateModeFromSnapshot } from "./coordinateMode.js";
+import { initReasoningField, syncReasoningFieldFromSnapshot } from "./reasoningField.js";
 import { initDecorations, renderSceneDecorations } from "./decorations.js";
 import { CELL_SIZE, initGridViewport, maybeCenterGrid } from "./gridViewport.js";
 import {
@@ -505,6 +506,7 @@ function renderState(data) {
   renderSessionMeta(lastSnapshot);
   syncVisionUnitsFromSnapshot(lastSnapshot);
   syncCoordinateModeFromSnapshot(lastSnapshot);
+  syncReasoningFieldFromSnapshot(lastSnapshot);
   renderSidebarPanels(lastSnapshot);
   if (activeAreaSelect) renderActiveAreaSelect(activeAreaSelect, lastSnapshot);
   if (activeAgentSelect) renderActiveAgentSelect(activeAgentSelect, lastSnapshot);
@@ -908,6 +910,11 @@ initVisionUnits({
 });
 initCoordinateMode({
   modeSelectEl: coordinateModeSelect,
+  showToastFn: showToast,
+  onUpdatedFn: refreshAfterMutation,
+});
+initReasoningField({
+  selectEl: document.getElementById("reasoning-field-select"),
   showToastFn: showToast,
   onUpdatedFn: refreshAfterMutation,
 });

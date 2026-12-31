@@ -20,6 +20,7 @@ from backend.schemas import (
     CoordinateModeRequest,
     CreateDecorationRequest,
     DeleteDecorationRequest,
+    ReasoningFieldRequest,
     ReorderDecorationRequest,
     UpdateDecorationRequest,
     VisionUnitsRequest,
@@ -67,6 +68,18 @@ def put_coordinate_mode_route(body: CoordinateModeRequest) -> dict[str, object]:
         get_session_store().session,
         mode=body.mode,
     )
+
+
+@router.put("/api/reasoning-field")
+def put_reasoning_field_route(body: ReasoningFieldRequest) -> dict[str, object]:
+    """Turn the reply's "reasoning" key (private thoughts) on or off for this game."""
+    session = get_session_store().session
+    session.reasoning_field = body.enabled
+    return {
+        "ok": True,
+        "reasoning_field": session.reasoning_field,
+        "snapshot": studio_snapshot(session, include_private=True),
+    }
 
 
 @router.post("/api/command")

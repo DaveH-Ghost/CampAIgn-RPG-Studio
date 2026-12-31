@@ -77,6 +77,10 @@ class CoordinateModeRequest(BaseModel):
     mode: str = Field(min_length=1)
 
 
+class ReasoningFieldRequest(BaseModel):
+    enabled: bool
+
+
 class LlmSettingsRequest(BaseModel):
     provider: str | None = None
     api_key: str | None = None

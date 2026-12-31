@@ -6,6 +6,7 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 ## Unreleased
 
+- **AI reasoning field switch.** Session panel, under Prompt coordinates: **AI reasoning field** On / Off. Off leaves the `"reasoning"` key (the character's private thoughts) out of AI replies, for fewer tokens; it's saved with the game. New `PUT /api/reasoning-field` (`{"enabled": bool}`). This is separate from Settings → Reasoning (the provider's hidden thinking).
 - **Vision follows the coordinate mode.** The player client's Vision panel and the GM's Passive vision panel now show the same text the character's prompt does: in relative mode, directions and distances ("Pip, South-West of you, 10 ft away") instead of grid numbers. Uses the engine's new `Session.passive_vision_for`.
 - **Say hint updated** under the player client's say box, to match attention: people in the conversation or listening also hear a say.
 - **Puzzles: full coordinates recommended.** The Puzzles plugin's description (Plugins tab and `docs/handlers.md`) now recommends setting **Prompt coordinates** to **Full** for puzzle scenes: pushing blocks and standing on plates means planning exact tiles, which is easier with grid numbers than with "North of you, 10 ft".

@@ -216,6 +216,16 @@ def test_put_vision_units_can_clear_units(client):
     assert data["vision_units_per_tile"] is None
 
 
+def test_put_reasoning_field_turns_the_reply_key_off_and_on(client):
+    assert client.get("/api/state").json()["reasoning_field"] is True
+    data = client.put("/api/reasoning-field", json={"enabled": False}).json()
+    assert data["ok"] is True
+    assert data["reasoning_field"] is False
+    assert data["snapshot"]["reasoning_field"] is False
+    data = client.put("/api/reasoning-field", json={"enabled": True}).json()
+    assert data["snapshot"]["reasoning_field"] is True
+
+
 def test_put_coordinate_mode_relative_sets_dnd_defaults(client):
     response = client.put("/api/coordinate-mode", json={"mode": "relative"})
     assert response.status_code == 200
