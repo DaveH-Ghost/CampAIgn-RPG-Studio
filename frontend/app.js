@@ -7,6 +7,7 @@ import {
   getHealth,
   getPrompt,
   getState,
+  postAuto,
   getTurnUndoStatus,
   importSession,
   postManualTurn,
@@ -544,11 +545,36 @@ async function fetchState({ quiet = false } = {}) {
   }
 }
 
+/** Auto button and its note (backend/auto_run.py). Stop always works. */
+function syncAutoUi(auto) {
+  const btn = document.getElementById("auto-toggle");
+  const note = document.getElementById("auto-note");
+  const on = Boolean(auto?.on);
+  if (btn) {
+    btn.textContent = on ? (auto.playing ? "Stop ■ (playing…)" : "Stop ■") : "Auto";
+    btn.classList.toggle("auto-btn--on", on);
+  }
+  if (note) note.textContent = auto?.note || "";
+}
+
+async function onAutoToggle() {
+  const on = !document.getElementById("auto-toggle")?.classList.contains("auto-btn--on");
+  try {
+    const result = await postAuto(on);
+    syncAutoUi(result);
+    if (result?.message) showToast(result.message);
+  } catch (err) {
+    showToast(String(err?.message || err), true);
+  }
+}
+
 /** Pull remote session changes (e.g. /play client turns) without stomping an in-flight GM turn. */
 async function refreshRemoteState() {
-  if (turnInFlight) return;
   try {
-    const data = await getState();
+    const peek = await getState();
+    syncAutoUi(normalizeSnapshot(peek).auto ?? peek.auto);
+    if (turnInFlight) return;
+    const data = peek;
     const snap = normalizeSnapshot(data);
     if (
       lastSnapshot &&
@@ -593,6 +619,7 @@ function startSessionStream() {
 }
 
 function updateStatusLine(data) {
+  if (data?.auto) syncAutoUi(data.auto);
   const snap = normalizeSnapshot(data);
   const init = snap.initiative;
   const area = snap.active_area_id ?? "area";
@@ -1007,6 +1034,7 @@ initPromptLayout({
 
 document.getElementById("refresh").addEventListener("click", fetchState);
 runTurnBtn.addEventListener("click", runTurn);
+document.getElementById("auto-toggle")?.addEventListener("click", () => void onAutoToggle());
 if (undoTurnBtn) {
   undoTurnBtn.addEventListener("click", undoTurn);
 }

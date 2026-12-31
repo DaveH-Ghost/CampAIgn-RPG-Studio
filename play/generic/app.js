@@ -11,6 +11,7 @@ import {
   fetchPlayerView,
   loadSeatToken,
   postPlayerAnswer,
+  postPlayerAutoStop,
   postPlayerTurn,
 } from "/play/generic/assets/api.js?v=2.1.0";
 import { renderSceneDecorations } from "/play/generic/assets/decorations.js?v=2.1.0";
@@ -815,9 +816,38 @@ function renderBusyBar(view) {
   bar.classList.toggle("hidden", !text);
 }
 
+/** Auto (GM toggle): show it while on, with a Stop anyone can press. */
+function renderAutoBar(view) {
+  const bar = document.getElementById("play-auto-bar");
+  const text = document.getElementById("play-auto-text");
+  if (!bar || !text) return;
+  const auto = view?.auto;
+  const on = Boolean(auto?.on);
+  text.textContent = on
+    ? auto.playing
+      ? "Auto is playing the round…"
+      : auto.note || "Auto is on."
+    : auto?.note || "";
+  bar.classList.toggle("hidden", !on && !auto?.note);
+  const stop = document.getElementById("play-auto-stop");
+  if (stop) stop.classList.toggle("hidden", !on);
+}
+
+async function onAutoStop() {
+  if (!seatToken) return;
+  try {
+    await postPlayerAutoStop(seatToken);
+    showToast("Auto stopped.");
+    void refreshView({ quiet: true });
+  } catch (err) {
+    showToast(String(err?.message || err), true);
+  }
+}
+
 function renderView(view, opts = {}) {
   try {
     lastView = view;
+    renderAutoBar(view);
     renderBusyBar(view);
     renderQuestions(view);
     renderGrid(view);
@@ -1287,6 +1317,7 @@ try {
   });
   gridWorldEl?.addEventListener("contextmenu", onGridContextMenu);
   composerMode?.addEventListener("change", syncComposerMode);
+  document.getElementById("play-auto-stop")?.addEventListener("click", () => void onAutoStop());
   composerEmote?.addEventListener("input", onEmoteEdited);
   composerSay?.addEventListener("input", syncSpeechSend);
   speechShout?.addEventListener("change", syncShout);

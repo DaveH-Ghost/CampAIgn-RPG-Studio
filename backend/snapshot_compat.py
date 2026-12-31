@@ -140,4 +140,7 @@ def studio_snapshot(session: Any, *, include_private: bool = True) -> dict[str, 
         status = _token_status(session, agent)
         if status:
             row["status"] = status
+    from backend.auto_run import auto_status
+
+    data["auto"] = auto_status()
     return data

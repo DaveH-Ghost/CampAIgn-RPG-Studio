@@ -140,6 +140,18 @@ def get_player_assist(
     }
 
 
+@router.post("/api/player/auto/stop")
+def post_player_auto_stop(
+    seat: Annotated[tuple[str, str, float | None], Depends(_require_seat)],
+) -> dict[str, object]:
+    """Any seated player can force-stop Auto (e.g. if it loops)."""
+    from backend.auto_run import stop_auto
+
+    _token, agent_id, _expires = seat
+    agent = get_session_store().session.get_agent(agent_id)
+    return stop_auto(agent.name if agent else "a player")
+
+
 @router.post("/api/player/turn")
 def post_player_turn(
     body: PlayerTurnRequest,
@@ -154,11 +166,17 @@ def post_player_turn(
             detail["error_code"] = gate.error_code
             detail["concurrency_limit_exceeded"] = True
         raise HTTPException(status_code=403, detail=detail)
+    from backend.auto_run import auto_playing, resume_auto
+
+    if auto_playing():
+        return {"ok": False, "message": "Auto is playing the round. Wait, or press Stop."}
     result = run_manual_turn(
         session,
         dict(body.compound_turn),
         agent_id=agent_id,
     )
+    if result.get("ok"):
+        resume_auto()
     if not result.get("ok"):
         payload: dict[str, object] = {
             "ok": False,

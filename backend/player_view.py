@@ -214,6 +214,7 @@ def build_player_view(session: Session, agent_id: str) -> dict[str, Any]:
         # Timed actions (engine busy.py): the same line the AI sees, or None.
         "busy": _busy_line(session, agent, area),
         "asleep": bool(agent.asleep),
+        "auto": full.get("auto"),
     }
 
 

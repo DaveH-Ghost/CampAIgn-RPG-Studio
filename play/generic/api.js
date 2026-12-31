@@ -118,6 +118,11 @@ export async function postPlayerAnswer(token, pluginId, questionId, option) {
   });
 }
 
+/** Force-stop Auto (backend/auto_run.py). */
+export async function postPlayerAutoStop(token) {
+  return playerFetch(token, "/api/player/auto/stop", { method: "POST" });
+}
+
 export async function postPlayerTurn(token, compoundTurn) {
   return playerFetch(token, "/api/player/turn", {
     method: "POST",

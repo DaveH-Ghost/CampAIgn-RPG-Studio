@@ -13,6 +13,12 @@ export {
   putUndoSettings,
 } from "./api/settings.js";
 
+/** Auto: keep playing the round (backend/auto_run.py). */
+export async function postAuto(on) {
+  const response = await fetch(on ? "/api/auto/start" : "/api/auto/stop", { method: "POST" });
+  return response.json();
+}
+
 export async function getState() {
   const res = await fetch("/api/state");
   if (!res.ok) {

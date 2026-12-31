@@ -269,6 +269,24 @@ button:hover {
   visibility: visible;
 }
 
+.auto-btn {
+  border-color: #3d5a7a;
+  background: #24364a;
+  color: #cfe3f5;
+}
+
+.auto-btn.auto-btn--on {
+  border-color: #b04a4a;
+  background: #5a2424;
+  color: #ffd9d9;
+}
+
+.auto-note {
+  font-size: 0.75rem;
+  color: #c9b97a;
+  max-width: 16rem;
+}
+
 .run-turn-btn {
   border-color: #3d6a54;
   background: #2d4a3e;
