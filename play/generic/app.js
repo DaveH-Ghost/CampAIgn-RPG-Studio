@@ -101,7 +101,7 @@ function fillSelect(select, words, blankLabel) {
   }
 }
 
-/** People here as toggle buttons; Shout hides them (everyone hears a shout). */
+/** People here as toggle buttons; the Everyone box hides them (the whole area hears). */
 function renderSpeechBar(view) {
   const speech = view?.speech;
   if (!speech || !speechTo) return;
@@ -147,7 +147,7 @@ function syncShout() {
   syncSpeechSend();
 }
 
-/** A say needs someone to talk to: Send waits until someone is picked (or Shout). */
+/** A say needs someone to talk to: Send waits until someone is picked (or Everyone). */
 function speechBlocked() {
   return Boolean(visibleSayText()) && !speechShout?.checked && sayTo.size === 0;
 }
@@ -158,7 +158,7 @@ function syncSpeechSend() {
   if (!active) return;
   const blocked = speechBlocked();
   composerSend.disabled = blocked;
-  composerSend.title = blocked ? "Pick who you're talking to, or tick Shout." : "";
+  composerSend.title = blocked ? "Pick who you're talking to, or tick Everyone." : "";
 }
 
 function resetSpeechExtras() {
@@ -906,7 +906,9 @@ function buildQueuedCompoundTurn() {
   if (pending.move) opts.move = pending.move.value;
   if (pending.look) opts.look = pending.look.value;
   if (say && speechShout?.checked) {
-    opts.shout = say;
+    // The Everyone box: the whole area hears it.
+    opts.say = say;
+    opts.to = ["everyone"];
   } else if (say) {
     opts.say = say;
     opts.to = [...sayTo];
@@ -944,7 +946,7 @@ async function submitComposer() {
     return;
   }
   if (speechBlocked()) {
-    showToast("Pick who you're talking to (To), or tick Shout to speak to everyone here.", true);
+    showToast("Pick who you're talking to (To), or tick Everyone for the whole area.", true);
     return;
   }
   const { opts, hasContent } = buildQueuedCompoundTurn();

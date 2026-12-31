@@ -2040,7 +2040,7 @@ def test_bystanders_talk_but_cannot_attack_or_be_attacked(client):
     turn = _fighter_turn(
         client, shout="Help me!", move="3,3", action="verb", verb="unarmed", target=fighter.id
     )
-    assert 'You shouted: "Help me!"' in turn["message"], turn
+    assert 'You said to everyone: "Help me!"' in turn["message"], turn
     assert "not part of this fight" in turn["message"]
     assert session.get_agent(captive.id).position == (0, 1)
     hp = json.loads(session.get_agent(fighter.id).private_data)["combat_plugin"]["hp"]

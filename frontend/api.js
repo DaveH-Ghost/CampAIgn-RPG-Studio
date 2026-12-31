@@ -570,23 +570,24 @@ function isShout(data) {
   return data.shout === true || data.shout === "true";
 }
 
-/** Error text for a say with nobody in To (shout needs none), else null. */
+/** Error text for a say with nobody in To ("everyone" needs none), else null. */
 export function speechTurnError(data) {
   if (!String(data.say ?? "").trim() || isShout(data)) return null;
   if (!splitList(data.to).length) {
-    return "Say needs To (who you're talking to), or tick Shout to speak to everyone here.";
+    return "Say needs To (who you're talking to), or tick Everyone for the whole area.";
   }
   return null;
 }
 
-/** Add say/to or shout, plus tone, from form data (``say`` holds the words). */
+/** Add say/to, plus tone, from form data (``say`` holds the words). The Everyone
+ * box (form field ``shout``) sends to ["everyone"]: the whole area hears. */
 export function addSpeechToPayload(payload, data) {
   const words = String(data.say ?? "").trim();
   if (!words) return payload;
+  payload.say = words;
   if (isShout(data)) {
-    payload.shout = words;
+    payload.to = ["everyone"];
   } else {
-    payload.say = words;
     const to = splitList(data.to);
     if (to.length) payload.to = to;
   }

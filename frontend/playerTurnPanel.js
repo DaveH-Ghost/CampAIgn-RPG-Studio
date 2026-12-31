@@ -57,7 +57,7 @@ export function playerTurnFieldDefs(coordinateMode = "full") {
     },
     {
       name: "shout",
-      label: "Shout (everyone in the area hears)",
+      label: "Everyone (the whole area hears)",
       type: "checkbox",
       value: false,
     },

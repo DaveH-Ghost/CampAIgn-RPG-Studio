@@ -6,6 +6,7 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 ## Unreleased
 
+- **Shout box is now Everyone.** The engine replaced `shout` with "everyone" in `to`. The GM turn panel's and player client's Shout box is now **Everyone (the whole area hears)** and sends a say with `"to": ["everyone"]`; hearers read "Juno says to everyone: ...". Hints and messages say Everyone instead of Shout.
 - **Used-up items say so.** When a carried item's action uses it up (`inventory_consume`, a sequence, a use-up), the result ends with "(Mug of Beer is used up.)". In a tavern test a drink's taste line alone read like a sip, so the character went to drink again with nothing left and lost the turn.
 - **Emote "Everyone sees" box.** Emotes are now seen only by their target and the people in conversation with the character (engine change). An **Everyone sees** box next to the player client's emote field, and in the GM turn panel when the action is emote, sends `"target": "everyone"` so the whole area sees it. The player client's hint says so.
 - **AI reasoning field switch.** Session panel, under Prompt coordinates: **AI reasoning field** On / Off. Off leaves the `"reasoning"` key (the character's private thoughts) out of AI replies, for fewer tokens; it's saved with the game. New `PUT /api/reasoning-field` (`{"enabled": bool}`). This is separate from Settings → Reasoning (the provider's hidden thinking).
