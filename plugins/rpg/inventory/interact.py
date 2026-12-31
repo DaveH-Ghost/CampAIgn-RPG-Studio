@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from typing import Any
 
 from campaign_rpg_engine import Object, ObjectAction, run_interaction_handler
@@ -104,6 +105,22 @@ def _handler_consumes_item(action: ObjectAction) -> bool:
 
 
 def use_inventory_item(session, agent, area, item_id: str, action_name: str) -> ActionOutcome | str:
+    """Run a carried item's action. When the action used the item up (any handler:
+    consume, a sequence, use-up), the result says so, so the character knows it's
+    gone (Dave, Dec 31: a drink's taste line alone read like a sip)."""
+    item_id = (item_id or "").strip()
+    items, index = state.find_item(session, agent.id, item_id) if item_id else ([], None)
+    name = str(items[index].get("name") or "It") if index is not None else ""
+    outcome = _use_inventory_item(session, agent, area, item_id, action_name)
+    if index is None or not isinstance(outcome, ActionOutcome):
+        return outcome
+    if state.find_item(session, agent.id, item_id)[1] is not None:
+        return outcome
+    note = f"({name} is used up.)"
+    return replace(outcome, result=f"{outcome.result} {note}" if outcome.result else note)
+
+
+def _use_inventory_item(session, agent, area, item_id: str, action_name: str) -> ActionOutcome | str:
     if not state.plugin_enabled(session):
         return "RPG plugin is not enabled."
 

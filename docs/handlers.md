@@ -85,7 +85,7 @@ Inventory, Skills, Combat, and Resources together. Carry items, roll skill check
   - `use_up` (select: no / yes) Used up afterwards (potions)
 - **`inventory_add_from_template`**: Give the agent an item from a saved template
   - `template_id` (template_id, required) Object template
-- **`inventory_consume`**: Use up a carried item (drink, eat); carried items only
+- **`inventory_consume`**: Use up a carried item (drink, eat); carried items only. The result ends with "(Item is used up.)", so the character knows it's gone
 - **`inventory_pick_up`**: Pick this object up and carry it
 - **`inventory_require`**: Stop here unless the character carries an item (a key for a lock)
   - `item` (text, required) Must be carrying (item name, e.g. Cage key)

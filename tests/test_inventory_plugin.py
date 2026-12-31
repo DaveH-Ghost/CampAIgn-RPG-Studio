@@ -591,6 +591,8 @@ def test_drink_via_turn_verb_after_pickup(client):
     assert drink.status_code == 200
     assert drink.json()["ok"] is True
     assert "coffee" in drink.json()["message"].lower()
+    # The result says the item is gone (a taste line alone reads like a sip).
+    assert "is used up.)" in drink.json()["message"]
     assert inv["by_agent"][agent.id] == []
 
 
