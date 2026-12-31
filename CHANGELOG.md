@@ -6,6 +6,7 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 ## Unreleased
 
+- **Carried items and give/show accept names.** A verb target naming a carried item ("Glass of Red Wine") becomes its item id, and give/show take "<person> <item>" with names ("Holt Glass of Red Wine"); case is ignored and the first match wins. Uses the engine's new `register_target_resolver`; ids work as before.
 - **Each player character keeps its own speech draft in the GM turn panel.** Say, To, tone and Everyone used to be shared, so one character's draft carried over to the next. Switching the active character now saves one draft and loads the other's; after a turn goes through, that character's Say and tone clear and its To stays (you usually keep talking to the same people).
 - **Shout box is now Everyone.** The engine replaced `shout` with "everyone" in `to`. The GM turn panel's and player client's Shout box is now **Everyone (the whole area hears)** and sends a say with `"to": ["everyone"]`; hearers read "Juno says to everyone: ...". Hints and messages say Everyone instead of Shout.
 - **Used-up items say so.** When a carried item's action uses it up (`inventory_consume`, a sequence, a use-up), the result ends with "(Mug of Beer is used up.)". In a tavern test a drink's taste line alone read like a sip, so the character went to drink again with nothing left and lost the turn.

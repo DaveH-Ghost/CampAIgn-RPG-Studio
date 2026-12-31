@@ -371,6 +371,12 @@ def _player_turn_assist(session):
 
 
 def register(ctx):
+    from campaign_rpg_engine.target_names import register_target_resolver
+
+    from .target_names import resolve_inventory_target
+
+    # Carried items and "<person> <item>" may be written as names (Dave, Jan 1).
+    register_target_resolver(resolve_inventory_target)
     interact.apply_perception_patch()
     interact._REGISTERED_INVENTORY_VERBS.clear()
 

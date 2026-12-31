@@ -38,7 +38,13 @@ def parse_agent_item_target(raw: str) -> tuple[str, str] | str:
 
 
 def validate_agent_item_turn_target(turn) -> str | None:
-    parsed = parse_agent_item_target(turn.target or "")
+    # Checked before names are swapped for ids (target_names.py), so a target
+    # of names ("Holt Glass of Red Wine") passes here; the turn itself reports
+    # anything that still doesn't match.
+    cleaned = (turn.target or "").strip()
+    if len(cleaned.split()) >= 2 and not cleaned.split()[0].startswith("agent_"):
+        return None
+    parsed = parse_agent_item_target(cleaned)
     if isinstance(parsed, str):
         return parsed
     return None

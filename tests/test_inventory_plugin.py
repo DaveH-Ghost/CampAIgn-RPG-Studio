@@ -828,3 +828,57 @@ def test_fact_outcome_is_plain_on_an_engine_without_facts(monkeypatch):
     assert outcome.result == "You take it."
     assert outcome.passive_result == "Ann takes it."
     assert getattr(outcome, "fact", False) is False
+
+
+def test_give_and_carried_items_accept_names(client):
+    # Dave, Jan 1: "<person> <item>" with names works like ids; first match wins.
+    _enable_inventory(client)
+    carrier, mug = _setup_pickup_ball()
+    recipient = create_agent(
+        name="Shop Keeper",
+        position=(1, 0),
+        personality="Friendly.",
+        is_player=False,
+    )
+    _pick_up_item(client, carrier, mug)
+
+    give = client.post(
+        "/api/turn/manual",
+        json={
+            "compound_turn": {
+                "reasoning": "Hand over the mug.",
+                "action": "verb",
+                "verb": "give",
+                "target": f"shop keeper {mug.name.upper()}",
+            },
+        },
+    )
+    body = give.json()
+    assert body["ok"] is True, body
+    inv = get_session().get_extension("inventory")
+    assert mug.id in {item["item_id"] for item in inv["by_agent"][recipient.id]}
+
+
+def test_carried_item_names_resolve_to_ids():
+    from types import SimpleNamespace
+
+    from studio_plugin_rpg.inventory.target_names import resolve_inventory_target
+
+    session = SimpleNamespace()
+    import studio_plugin_rpg.inventory.state as st
+
+    items = [
+        {"item_id": "obj_a", "name": "Glass of Wine"},
+        {"item_id": "obj_b", "name": "Glass of Wine"},
+    ]
+    orig = (st.plugin_enabled, st.agent_items)
+    st.plugin_enabled = lambda s: True
+    st.agent_items = lambda s, aid: items
+    try:
+        agent = SimpleNamespace(id="agent_x")
+        turn = SimpleNamespace(action="verb", verb="drink", target="glass of wine")
+        assert resolve_inventory_target(session, agent, SimpleNamespace(agents=[]), turn) == "obj_a"
+        turn.target = "Nothing"
+        assert resolve_inventory_target(session, agent, SimpleNamespace(agents=[]), turn) is None
+    finally:
+        st.plugin_enabled, st.agent_items = orig
