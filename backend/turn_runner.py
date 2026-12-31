@@ -326,6 +326,9 @@ def _run_llm_turn(
             }
             if exc.raw_response:
                 payload["llm_response"] = exc.raw_response
+            from campaign_rpg_engine.llm.client import last_llm_provider
+
+            payload["provider"] = last_llm_provider()
             if prompt:
                 payload["prompt_tokens_estimate"] = estimate_prompt_tokens(prompt)
             return payload
@@ -356,6 +359,9 @@ def _run_llm_turn(
 
         _after_successful_turn(session, acting_id)
         store.push_undo(checkpoint)
+        from backend.provider_choice import note_turn_tokens
+
+        note_turn_tokens(response.prompt_tokens, response.completion_tokens)
         return {
             "ok": True,
             "message": _with_notes(result.message, filter_notes),
@@ -367,6 +373,7 @@ def _run_llm_turn(
             "total_tokens": response.total_tokens,
             "prompt_tokens_estimate": estimate_prompt_tokens(prompt),
             "llm_response": response.raw_response,
+            "provider": response.provider,
             **_undo_fields(),
         }
     finally:

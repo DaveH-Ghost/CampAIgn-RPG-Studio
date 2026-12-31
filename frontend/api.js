@@ -6,6 +6,8 @@ export {
   getEngineFeatures,
   getHealth,
   getLlmSettings,
+  getProviderMenu,
+  putProviderChoice,
   putLlmSettings,
   getHostingSettings,
   putHostingSettings,

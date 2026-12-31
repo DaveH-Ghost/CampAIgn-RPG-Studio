@@ -114,3 +114,26 @@ export async function putUndoSettings({ undo_steps }) {
   }
   return data;
 }
+
+/** OpenRouter providers for the model, cheapest first at cachePercent. */
+export async function getProviderMenu(cachePercent) {
+  const query = cachePercent === undefined ? "" : `?cache_percent=${Number(cachePercent)}`;
+  const res = await fetch(`/api/settings/provider${query}`);
+  if (!res.ok) {
+    throw new Error(`GET /api/settings/provider failed: HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+/** Pick a provider for the model ("" = let OpenRouter choose). */
+export async function putProviderChoice({ tag, cache_percent }) {
+  const res = await fetch("/api/settings/provider", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tag: tag || "", cache_percent }),
+  });
+  if (!res.ok) {
+    throw new Error(`PUT /api/settings/provider failed: HTTP ${res.status}`);
+  }
+  return res.json();
+}

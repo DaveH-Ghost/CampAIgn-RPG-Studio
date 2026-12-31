@@ -72,6 +72,9 @@ def create_app() -> FastAPI:
     app.add_middleware(FrontendCacheHeadersMiddleware)
 
     register_routers(app)
+    from backend.provider_choice import apply_saved_choice
+
+    apply_saved_choice()
 
     _NO_STORE = {
         "Cache-Control": "no-store, no-cache, must-revalidate",

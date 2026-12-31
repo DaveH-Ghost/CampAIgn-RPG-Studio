@@ -849,6 +849,30 @@
         <button type="button" id="settings-llm-save" class="settings-action-btn">Apply LLM settings</button>
       </section>
 
+      <section class="settings-section" id="settings-provider-section">
+        <h3 class="settings-subheading">Provider (OpenRouter)</h3>
+        <p id="settings-provider-status" class="settings-key-status"></p>
+        <label class="settings-field">
+          <span>Cache %</span>
+          <input type="number" id="settings-cache-percent" min="0" max="100" step="5" value="80" />
+        </label>
+        <p class="settings-hint">
+          How much of each prompt you expect to be read from cache. It only re-sorts the
+          list by cost; nothing changes until you pick a provider.
+        </p>
+        <label class="settings-field">
+          <span>Provider</span>
+          <select id="settings-provider-choice"></select>
+        </label>
+        <p id="settings-provider-detail" class="settings-hint"></p>
+        <p class="settings-hint">
+          A pick only puts that provider first; if it fails, OpenRouter falls back to the
+          others, so nothing is filtered. Saved per model. The first turn after a switch
+          pays full price while the new provider's cache warms up.
+        </p>
+        <button type="button" id="settings-provider-save" class="settings-action-btn">Use this provider</button>
+      </section>
+
       <section class="settings-section">
         <h3 class="settings-subheading">Hosting / player links</h3>
         <p id="settings-listen-status" class="settings-key-status"></p>

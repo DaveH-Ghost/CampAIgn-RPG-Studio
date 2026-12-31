@@ -20,6 +20,7 @@ venv/
 htmlcov/
 
 # Studio runtime
+provider_choices.json
 .wheel-smoke-venv/
 
 # Scene decoration uploads (local only — keep README)

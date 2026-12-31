@@ -115,6 +115,9 @@ def put_llm_settings(
             os.environ[model_env] = cleaned_model
         elif model_env in os.environ:
             del os.environ[model_env]
+        from backend.provider_choice import apply_saved_choice
+
+        apply_saved_choice()  # the provider picked for this model, if any
 
     if max_input_tokens is not None:
         if int(max_input_tokens) < 1:

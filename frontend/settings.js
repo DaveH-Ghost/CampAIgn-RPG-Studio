@@ -3,9 +3,11 @@
 import {
   getHostingSettings,
   getLlmSettings,
+  getProviderMenu,
   getUndoSettings,
   putHostingSettings,
   putLlmSettings,
+  putProviderChoice,
   putUndoSettings,
 } from "./api.js";
 import { bindBackdropDismiss } from "./modalDismiss.js";
@@ -154,6 +156,98 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
     if (apiKeyInput) apiKeyInput.value = "";
   }
 
+  const providerSection = document.getElementById("settings-provider-section");
+  const providerStatus = document.getElementById("settings-provider-status");
+  const providerSelectChoice = document.getElementById("settings-provider-choice");
+  const providerDetail = document.getElementById("settings-provider-detail");
+  const cachePercentInput = document.getElementById("settings-cache-percent");
+  const providerSaveBtn = document.getElementById("settings-provider-save");
+  let providerRows = [];
+
+  function money(value) {
+    return value === null || value === undefined ? "?" : `$${Number(value).toFixed(3)}`;
+  }
+
+  function describeProvider(tag) {
+    const row = providerRows.find((r) => r.tag === tag);
+    if (!row) {
+      providerDetail.textContent =
+        "OpenRouter picks, and keeps the game on the same provider while its cache is warm.";
+      return;
+    }
+    const parts = [
+      `Per million tokens: input ${money(row.input)}, cached ${row.caches ? money(row.cache_read) : "no caching"}, output ${money(row.output)}.`,
+      `Quantization: ${row.quantization}.`,
+    ];
+    if (typeof row.uptime_1d === "number") parts.push(`Uptime today: ${row.uptime_1d.toFixed(1)}%.`);
+    providerDetail.textContent = parts.join(" ");
+  }
+
+  function fillProviderMenu(menu) {
+    providerRows = menu.providers || [];
+    const keep = providerSelectChoice.value;
+    providerSelectChoice.replaceChildren();
+    const auto = document.createElement("option");
+    auto.value = "";
+    auto.textContent = "Let OpenRouter choose (default)";
+    providerSelectChoice.append(auto);
+    for (const row of providerRows) {
+      const opt = document.createElement("option");
+      opt.value = row.tag;
+      const cost = row.cost_per_1000_turns === null ? "?" : `$${row.cost_per_1000_turns.toFixed(3)}`;
+      const quant = row.quantization && row.quantization !== "unknown" ? `, ${row.quantization}` : "";
+      opt.textContent = `${row.provider_name} (${row.tag}${quant}): ${cost} per 1000 turns`;
+      providerSelectChoice.append(opt);
+    }
+    const wanted = keep && providerRows.some((r) => r.tag === keep) ? keep : menu.choice || "";
+    providerSelectChoice.value = providerRows.some((r) => r.tag === wanted) ? wanted : "";
+    const tokens = menu.tokens || {};
+    const size = `${tokens.prompt} prompt + ${tokens.completion} reply tokens per turn (${tokens.measured ? "this game's average" : "a guess until turns are played"})`;
+    const now = menu.using_now ? `Last turn answered by ${menu.using_now}.` : "No turn answered yet.";
+    providerStatus.textContent = `${menu.model}. ${now} Costs assume ${size}.`;
+    describeProvider(providerSelectChoice.value);
+  }
+
+  async function loadProviderMenu(cachePercent) {
+    if (!providerSection) return;
+    try {
+      const menu = await getProviderMenu(cachePercent);
+      if (menu.ok === false) {
+        providerStatus.textContent = menu.message || "Provider list unavailable.";
+        providerSelectChoice.replaceChildren();
+        providerSaveBtn.disabled = true;
+        return;
+      }
+      providerSaveBtn.disabled = false;
+      if (cachePercent === undefined) cachePercentInput.value = String(menu.cache_percent);
+      fillProviderMenu(menu);
+    } catch (err) {
+      providerStatus.textContent = String(err.message || err);
+    }
+  }
+
+  cachePercentInput?.addEventListener("change", () => {
+    void loadProviderMenu(Number(cachePercentInput.value || 0));
+  });
+  providerSelectChoice?.addEventListener("change", () => describeProvider(providerSelectChoice.value));
+  providerSaveBtn?.addEventListener("click", async () => {
+    setError("");
+    try {
+      const data = await putProviderChoice({
+        tag: providerSelectChoice.value,
+        cache_percent: Number(cachePercentInput.value || 0),
+      });
+      if (data.ok === false) {
+        setError(data.message || "Failed to set the provider.");
+        return;
+      }
+      showToastFn(data.message || "Provider set.");
+      await loadProviderMenu(Number(cachePercentInput.value || 0));
+    } catch (err) {
+      setError(String(err.message || err));
+    }
+  });
+
   async function openSettings() {
     setError("");
     try {
@@ -167,6 +261,8 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
       applyUndoToForm(undo);
       if (apiKeyInput) apiKeyInput.value = "";
       backdrop.classList.remove("hidden");
+      if (providerSection) providerSection.hidden = llm.provider !== "openrouter";
+      if (llm.provider === "openrouter") void loadProviderMenu();
     } catch (err) {
       showToastFn(String(err.message || err), true);
     }
@@ -209,6 +305,8 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
       }
       applyLlmToForm(data);
       if (apiKeyInput) apiKeyInput.value = "";
+      if (providerSection) providerSection.hidden = data.provider !== "openrouter";
+      if (data.provider === "openrouter") void loadProviderMenu(Number(cachePercentInput?.value || 80));
       showToastFn("LLM settings applied (this session only).");
       if (typeof onSettingsAppliedFn === "function") {
         await onSettingsAppliedFn(data);
