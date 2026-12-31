@@ -52,14 +52,14 @@ Puzzle rooms: blocks that can be pushed, a reset lever, floor plates that hold a
 
 Inventory, Skills, Combat, and Resources together. Carry items, roll skill checks, run turn-based fights with HP/AC and equip, and track named current/max pools (mana, hunger, …). One enable switch turns on the full RPG stack and adds its sections to the prompt. Only listed while the plugin is enabled on the Plugins tab.
 
-- **`apply_condition`**: Root or stun whoever uses or triggers this (bear trap, sticky web, cursed idol)
-  - `condition` (select: rooted / stunned) Condition
+- **`apply_condition`**: Root, bind or stun whoever uses or triggers this (bear trap, sticky web, cursed idol)
+  - `condition` (select: rooted / bound / stunned) Condition
   - `turns` (number) Turns (0 = until removed)
-  - `untie` (select: no / yes) Rooted: others next to them can untie them
-- **`apply_condition_to_target`**: Carried item used on someone else: root or stun them (rope → tie up)
-  - `condition` (select: rooted / stunned) Condition
+  - `untie` (select: no / yes) Rooted or bound: others next to them can untie them
+- **`apply_condition_to_target`**: Carried item used on someone elseroot, bind or stun them (rope → tie up)
+  - `condition` (select: rooted / bound / stunned) Condition
   - `turns` (number) Turns (0 = until removed)
-  - `untie` (select: no / yes) Rooted: others next to them can untie them
+  - `untie` (select: no / yes) Rooted or bound: others next to them can untie them
   - `requires_skill` (text) Requires skill (blank = anyone), e.g. rope use 1
 - **`combat_attack`**: Weapon attack: rolls to hit and for damage (RPG combat)
   - `miss_result` (textarea) Miss result (first person)
@@ -123,6 +123,6 @@ Inventory, Skills, Combat, and Resources together. Carry items, roll skill check
 - **`skill_require`**: Stop here unless the character has a skill level (e.g. barista 3)
   - `skill` (text, required) Needs skill level (e.g. barista 3; several: barista 3, cooking 1)
   - `fail_result` (textarea) Refusal text (blank = You need barista 3 for that (you have 1).)
-- **`untie_agent`**: Free a rooted character: untie a captive, cut a web, open a trap
+- **`untie_agent`**: Free a rooted or bound character: untie a captive, cut a web, lift a fallen tree
   - `agent` (text) Who gets untied (agent id)
   - `remove_object` (select: yes / no) Remove this object afterwards (cut ropes)

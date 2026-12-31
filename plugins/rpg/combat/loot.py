@@ -87,6 +87,8 @@ def state_word(agent) -> str:
         rooted = conditions.get_condition(agent, conditions.ROOTED)
         if rooted is not None and rooted.get("untie"):
             return "tied up"
+        if conditions.is_bound(agent):
+            return "bound"
         if conditions.is_stunned(agent):
             return "stunned"
     return ""
@@ -305,7 +307,7 @@ def prompt_lines(session, agent) -> list[str]:
     out = ["", "People around you (gear they have equipped is visible to all):", *lines]
     if usable:
         out.append(
-            f'Search someone downed, dead, tied up or stunned (next to them): "action": "verb", '
+            f'Search someone downed, dead, tied up, bound or stunned (next to them): "action": "verb", '
             f'"verb": "{SEARCH_VERB}", "target": "<agent_id>". '
             f'Take one item: "verb": "{LOOT_VERB}", "target": "<agent_id> <item_id>" '
             f'(before a search you can take their equipped gear, or "<agent_id> {SOMETHING}" '

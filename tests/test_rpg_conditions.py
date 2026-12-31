@@ -1,4 +1,4 @@
-"""RPG conditions: Rooted and Stunned with turn counts; untie; apply handlers."""
+"""RPG conditions: Rooted, Bound and Stunned with turn counts; untie; apply handlers."""
 
 import json
 from pathlib import Path
@@ -354,4 +354,52 @@ def test_join_client_offers_untie_on_the_captive(client):
     body = _manual(client, hero, action="verb", verb="untie", target=captive.id)
     assert body["ok"] is True, body
     assert "You untie Mira" in body["message"]
+    assert _conds(captive) == {}
+
+
+def test_bound_can_talk_and_emote_but_not_move_or_act(client):
+    """Bound (Dave, Jan 1 2027): between rooted and stunned; can only talk."""
+    patient = _player("Mira", (2, 2))
+    _set(patient, bound={"turns": 0})
+    _player("Surgeon", (1, 2))  # someone to hear her
+    lever = create_object(name="Lever", position=(2, 3))
+    add_object_action(
+        lever.id, ObjectAction(name="pull", range=1, result="Pulled.", passive_result="")
+    )
+    body = _manual(
+        client,
+        patient,
+        move="0,0",
+        say="Easy there!",
+        to=["everyone"],
+        action="interact",
+        target=lever.id,
+        verb="pull",
+    )
+    assert body["ok"] is True, body
+    assert "bound and can only talk" in body["message"]
+    assert "Pulled." not in body["message"]
+    assert "Easy there!" in body["message"]
+    assert get_session().get_agent(patient.id).position == (2, 2)
+    emote = _manual(client, patient, action="emote", target="everyone", verb="winces")
+    assert emote["ok"] is True and "bound and can only talk" not in emote["message"], emote
+
+
+def test_lifting_the_tree_frees_a_bound_person(client):
+    captive = _player("Mira", (2, 2))
+    _set(captive, bound={"turns": 0})
+    hero = _player("Hero", (1, 1))
+    tree = create_object(name="Tree", position=(2, 1))
+    add_object_action(
+        tree.id,
+        ObjectAction(
+            name="lift",
+            range=1,
+            result="Lifted.",
+            passive_result="",
+            handler_id="untie_agent",
+            handler_params={"agent": "", "remove_object": "yes"},
+        ),
+    )
+    _manual(client, hero, action="interact", target=tree.id, verb="lift")
     assert _conds(captive) == {}

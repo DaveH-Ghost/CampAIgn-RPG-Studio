@@ -1,7 +1,10 @@
-"""RPG conditions: Rooted and Stunned, each with a turn count.
+"""RPG conditions: Rooted, Bound and Stunned, each with a turn count.
 
 - Rooted: held in place (ropes, webs, grasping roots, a bear trap). The agent
   cannot move but can still talk, emote and act within reach.
+- Bound: the agent cannot move or act; it can still talk, emote, look and
+  listen. The scene says why (tied hand and foot, under a fallen tree, a patient
+  held on the operating table).
 - Stunned: the agent loses its whole turn (no LLM call) with a short message.
 
 Turns count the affected agent's own turns: "rooted 2" lasts this agent's next
@@ -11,6 +14,7 @@ dialog, or free the agent with untie).
 State lives in agent private_data under ``rpg_conditions``::
 
     {"rpg_conditions": {"rooted": {"turns": 0, "untie": true},
+                        "bound": {"turns": 0},
                         "stunned": {"turns": 1}}}
 
 Ways to apply a condition:
@@ -22,8 +26,9 @@ Ways to apply a condition:
   becomes a turn verb aimed at another agent.
 
 Ways to remove one: it runs out, untick it, the ``untie`` turn verb (any agent
-next to someone who is rooted with "others can untie" set, never yourself), or
-the ``untie_agent`` handler on map objects such as ropes.
+next to someone who is rooted or bound with "others can untie" set, never
+yourself), or the ``untie_agent`` handler on map objects such as ropes or a
+fallen tree's "lift".
 """
 
 from __future__ import annotations
@@ -38,8 +43,10 @@ from campaign_rpg_engine.action_outcome import ActionOutcome
 PRIVATE_KEY = "rpg_conditions"
 SECTION_ID = "condition"
 ROOTED = "rooted"
+BOUND = "bound"
 STUNNED = "stunned"
-CONDITIONS = (ROOTED, STUNNED)
+CONDITIONS = (ROOTED, BOUND, STUNNED)
+HELD = (ROOTED, BOUND)  # held in place; untie / untie_agent free these
 
 UNTIE_HANDLER_ID = "untie_agent"
 APPLY_HANDLER_ID = "apply_condition"
@@ -99,6 +106,15 @@ def is_rooted(agent) -> bool:
     return get_condition(agent, ROOTED) is not None
 
 
+def is_bound(agent) -> bool:
+    return get_condition(agent, BOUND) is not None
+
+
+def is_held(agent) -> bool:
+    """Rooted or bound: cannot move."""
+    return is_rooted(agent) or is_bound(agent)
+
+
 def is_stunned(agent) -> bool:
     return get_condition(agent, STUNNED) is not None
 
@@ -140,12 +156,12 @@ def apply_condition(
     if current is not None:
         cur = int(current["turns"])
         if cur == 0 or (turns != 0 and turns <= cur):
-            if name == ROOTED and untie and not current.get("untie"):
+            if name in HELD and untie and not current.get("untie"):
                 current["untie"] = True
                 return _write(session, agent, conditions)
             return None
     entry: dict[str, Any] = {"turns": turns}
-    if name == ROOTED and untie:
+    if name in HELD and untie:
         entry["untie"] = True
     if during_own_turn and turns:
         entry["skip_tick"] = True
@@ -223,8 +239,20 @@ def _reach_problem(session, agent, turn) -> str | None:
 
 
 def rooted_turn_filter(session, agent, turn):
-    """Drop movement for a rooted agent, including walking into range for an action."""
+    """Drop movement for a rooted agent, including walking into range for an action.
+    A bound agent can only talk (say, emote, look, listen)."""
     _ensure_item_verbs_for(session, agent)
+    if is_bound(agent):
+        notes = []
+        update = {}
+        if (getattr(turn, "move", None) or "").strip():
+            update["move"] = None
+        if turn.action not in (None, "none", "emote"):
+            update.update({"action": "none", "target": None, "verb": None})
+        if not update:
+            return turn, None
+        notes.append(f"{agent.name} is bound and can only talk.")
+        return turn.model_copy(update=update), " ".join(notes)
     if not is_rooted(agent):
         return turn, None
     notes: list[str] = []
@@ -281,8 +309,14 @@ def status_tags(agent) -> list[str]:
 
 def condition_prompt_lines(session, agent) -> list[str]:
     lines: list[str] = []
+    bound_entry = get_condition(agent, BOUND)
+    if bound_entry is not None:
+        lines.append(
+            f"- Condition: you are bound ({_turns_text(int(bound_entry['turns']))}). "
+            "You cannot move or use anything; you can still talk, emote, look and listen."
+        )
     rooted = get_condition(agent, ROOTED)
-    if rooted is not None:
+    if rooted is not None and bound_entry is None:
         lines.append(
             f"- Condition: you are rooted ({_turns_text(int(rooted['turns']))}). "
             "You cannot move; you can still talk and act within reach."
@@ -297,9 +331,12 @@ def condition_prompt_lines(session, agent) -> list[str]:
             conds = get_conditions(other)
             if not conds:
                 continue
-            rooted_other = conds.get(ROOTED)
+            bound_other = conds.get(BOUND)
+            rooted_other = bound_other or conds.get(ROOTED)
             states = []
-            if rooted_other is not None:
+            if bound_other is not None:
+                states.append("bound")
+            elif rooted_other is not None:
                 states.append("tied up" if rooted_other.get("untie") else "held in place")
             if STUNNED in conds:
                 states.append("stunned")
@@ -336,7 +373,7 @@ def player_turn_assist(session) -> list[dict[str, Any]]:
     """
     agent_id = getattr(session, "active_agent_id", None)
     agent = session.get_agent(agent_id) if agent_id else None
-    if agent is None or is_rooted(agent):
+    if agent is None or is_held(agent):
         return []
     area = session.get_area_for_agent(agent)
     if area is None:
@@ -345,7 +382,7 @@ def player_turn_assist(session) -> list[dict[str, Any]]:
     for other in area.agents:
         if other.id == agent.id:
             continue
-        rooted = get_condition(other, ROOTED)
+        rooted = get_condition(other, BOUND) or get_condition(other, ROOTED)
         if rooted is not None and rooted.get("untie"):
             rows.append({"id": other.id, "label": f"Untie {other.name}", "verbs": [UNTIE_VERB]})
     return rows
@@ -362,6 +399,7 @@ def build_condition_section(session, entity) -> dict[str, Any]:
     del session
     conditions = get_conditions(entity)
     rooted = conditions.get(ROOTED)
+    held = conditions.get(BOUND) or rooted
     return {
         "title": "Conditions",
         "hint": "Blank = not affected. A number = that many of this character's turns. 0 = until removed.",
@@ -377,6 +415,16 @@ def build_condition_section(session, entity) -> dict[str, Any]:
                 "hint": "Held in place: tied up, webbed, trapped. Can still talk and act within reach.",
             },
             {
+                "name": "bound",
+                "label": "Bound (turns)",
+                "type": "number",
+                "min": 0,
+                "half": True,
+                "value": _turns_field_value(conditions.get(BOUND)),
+                "placeholder": "blank = no",
+                "hint": "Can't move or use things; can still talk. Under a tree, tied hand and foot, on the operating table.",
+            },
+            {
                 "name": "stunned",
                 "label": "Stunned (turns)",
                 "type": "number",
@@ -388,9 +436,9 @@ def build_condition_section(session, entity) -> dict[str, Any]:
             },
             {
                 "name": "rooted_untie",
-                "label": "Others next to them can untie them",
+                "label": "Others next to them can untie them (rooted or bound)",
                 "type": "checkbox",
-                "value": bool(rooted and rooted.get("untie")),
+                "value": bool(held and held.get("untie")),
             },
         ],
     }
@@ -421,7 +469,7 @@ def apply_condition_values(
         if turns is None:
             continue
         entry: dict[str, Any] = {"turns": turns}
-        if name == ROOTED and _truthy(values.get("rooted_untie")):
+        if name in HELD and _truthy(values.get("rooted_untie")):
             entry["untie"] = True
         block[name] = entry
     del existing
@@ -440,6 +488,7 @@ def _int(raw: Any, default: int = 0) -> int:
 
 _CONDITION_OPTIONS = [
     {"value": ROOTED, "label": "Rooted (cannot move)"},
+    {"value": BOUND, "label": "Bound (can only talk)"},
     {"value": STUNNED, "label": "Stunned (loses turns)"},
 ]
 _YES_NO = [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}]
@@ -460,7 +509,7 @@ APPLY_PARAM_FIELDS = [
     },
     {
         "name": "untie",
-        "label": "Rooted: others next to them can untie them",
+        "label": "Rooted or bound: others next to them can untie them",
         "type": "select",
         "options": _YES_NO,
         "default": "no",
@@ -509,7 +558,7 @@ UNTIE_PARAM_FIELDS = [
 
 def validate_apply_params(params: dict[str, str]) -> str | None:
     if (params.get("condition") or ROOTED).strip() not in CONDITIONS:
-        return "condition must be rooted or stunned."
+        return "condition must be rooted, bound or stunned."
     raw = str(params.get("turns", "1")).strip() or "0"
     if not raw.lstrip("-").isdigit() or int(raw) < 0:
         return "turns must be a whole number, 0 or more (0 = until removed)."
@@ -555,21 +604,22 @@ def untie_agent(session, area, agent, obj, action) -> str | None:
         captive = session.get_agent(wanted)
         if captive is None:
             return f"There is no {wanted} to untie."
-        targets = [captive] if is_rooted(captive) else []
+        targets = [captive] if is_held(captive) else []
     else:
         targets = [
             other
             for other in area.agents
-            if is_rooted(other) and _object_distance(obj, other.position) <= 1
+            if is_held(other) and _object_distance(obj, other.position) <= 1
         ]
     if any(t.id == agent.id for t in targets):
         return "You cannot untie yourself; someone else has to free you."
     if not targets:
         return "Nobody here is held in place."
     for captive in targets:
-        err = clear_condition(session, captive, ROOTED)
-        if err:
-            return err
+        for name in HELD:
+            err = clear_condition(session, captive, name)
+            if err:
+                return err
     if (params.get("remove_object") or "yes").strip().lower() in ("yes", "true"):
         area.remove_object(obj.id)
     return None
@@ -595,7 +645,7 @@ def _validate_agent_target(verb: str):
 def _range_unless_rooted(reach: int):
     def path_range(session, agent, area, turn):
         del session, area, turn
-        return -1 if is_rooted(agent) else reach
+        return -1 if is_held(agent) else reach
 
     return path_range
 
@@ -616,16 +666,17 @@ def untie_verb(session, agent, area, turn):
     _area, target = _in_same_area(session, agent, target_id)
     if target is None:
         return f"{target_id} is not here."
-    rooted = get_condition(target, ROOTED)
+    rooted = get_condition(target, BOUND) or get_condition(target, ROOTED)
     if rooted is None:
         return f"{target.name} is not tied up."
     if not rooted.get("untie"):
         return f"{target.name} is held by something you cannot untie."
     if chebyshev_distance(agent.position, target.position) > 1:
         return f"You need to be next to {target.name} to untie them."
-    err = clear_condition(session, target, ROOTED)
-    if err:
-        return err
+    for name in HELD:
+        err = clear_condition(session, target, name)
+        if err:
+            return err
     return ActionOutcome(
         result=f"You untie {target.name}. They are free to move.",
         passive_result=f"{agent.name} unties {target.name}.",
@@ -662,7 +713,7 @@ def ensure_item_verbs_for_items(items) -> None:
 
 
 def _target_is_helpless(session, target) -> bool:
-    if is_stunned(target) or is_rooted(target):
+    if is_stunned(target) or is_held(target):
         return True
     sheet = sys.modules.get("studio_plugin_rpg.combat.sheet")
     if sheet is not None:
@@ -773,7 +824,7 @@ def register(ctx) -> None:
     ctx.register_handler(
         UNTIE_HANDLER_ID,
         untie_agent,
-        description="Free a rooted character: untie a captive, cut a web, open a trap",
+        description="Free a rooted or bound character: untie a captive, cut a web, lift a fallen tree",
         validate_params=validate_untie_params,
         param_fields=UNTIE_PARAM_FIELDS,
         summary_template="untie_agent {agent}",
@@ -781,7 +832,7 @@ def register(ctx) -> None:
     ctx.register_handler(
         APPLY_HANDLER_ID,
         apply_condition_handler,
-        description="Root or stun whoever uses or triggers this (bear trap, sticky web, cursed idol)",
+        description="Root, bind or stun whoever uses or triggers this (bear trap, sticky web, cursed idol)",
         validate_params=validate_apply_params,
         param_fields=APPLY_PARAM_FIELDS,
         summary_template="apply {condition} {turns}",
@@ -789,7 +840,7 @@ def register(ctx) -> None:
     ctx.register_handler(
         APPLY_TO_TARGET_HANDLER_ID,
         apply_to_target_stub,
-        description="Carried item used on someone else: root or stun them (rope → tie up)",
+        description="Carried item used on someone elseroot, bind or stun them (rope → tie up)",
         validate_params=validate_apply_params,
         param_fields=APPLY_TO_TARGET_PARAM_FIELDS,
         summary_template="on target: {condition} {turns}",
