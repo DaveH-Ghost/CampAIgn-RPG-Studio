@@ -6,6 +6,7 @@ Studio is distributed via GitHub only (not PyPI). Version tags match `pyproject.
 
 ## Unreleased
 
+- **Emote "Everyone sees" box.** Emotes are now seen only by their target and the people in conversation with the character (engine change). An **Everyone sees** box next to the player client's emote field, and in the GM turn panel when the action is emote, sends `"target": "everyone"` so the whole area sees it. The player client's hint says so.
 - **AI reasoning field switch.** Session panel, under Prompt coordinates: **AI reasoning field** On / Off. Off leaves the `"reasoning"` key (the character's private thoughts) out of AI replies, for fewer tokens; it's saved with the game. New `PUT /api/reasoning-field` (`{"enabled": bool}`). This is separate from Settings → Reasoning (the provider's hidden thinking).
 - **Vision follows the coordinate mode.** The player client's Vision panel and the GM's Passive vision panel now show the same text the character's prompt does: in relative mode, directions and distances ("Pip, South-West of you, 10 ft away") instead of grid numbers. Uses the engine's new `Session.passive_vision_for`.
 - **Say hint updated** under the player client's say box, to match attention: people in the conversation or listening also hear a say.

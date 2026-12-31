@@ -137,6 +137,10 @@ function readPanelForm(panelEl) {
     const verbSelect = panelEl.querySelector("#player-turn-verb-select");
     data.verb = verbSelect?.value ?? "";
   }
+  // Ticked: the whole area sees the emote (target "everyone"); else only the
+  // target and people in conversation with this character.
+  if (action === "emote" && data.emote_everyone) data.target = "everyone";
+  delete data.emote_everyone;
   return data;
 }
 
@@ -220,6 +224,9 @@ function syncActionFieldVisibility(panelEl) {
   }
   const verbBlock = panelEl.querySelector("#player-turn-verb-block");
   verbBlock?.classList.toggle("hidden", action === "listen");
+  panelEl
+    .querySelector("#player-turn-emote-everyone-block")
+    ?.classList.toggle("hidden", action !== "emote");
 
   const verbInput = panelEl.querySelector("#player-turn-verb");
   const verbSelect = panelEl.querySelector("#player-turn-verb-select");
@@ -246,7 +253,9 @@ function syncActionFieldVisibility(panelEl) {
       ? "Target (item id, optional)"
       : action === "listen"
         ? "Listen to (agent id or name)"
-        : "Target";
+        : action === "emote"
+          ? "Target (who it's aimed at, optional)"
+          : "Target";
   }
 
   if (isVerbAction) {

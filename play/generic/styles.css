@@ -272,6 +272,7 @@ body.play-client {
 }
 
 .play-composer-fields[data-mode="say"] .play-composer-emote,
+.play-composer-fields[data-mode="say"] .play-composer-emote-everyone,
 .play-composer-fields[data-mode="emote"] .play-composer-say {
   display: none;
 }
@@ -619,4 +620,12 @@ body.play-client {
   .play-composer-send {
     flex: 0 0 auto;
   }
+}
+
+.play-composer-emote-everyone {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+  font-size: 0.85rem;
 }

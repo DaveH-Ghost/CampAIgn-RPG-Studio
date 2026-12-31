@@ -75,6 +75,13 @@
               placeholder="Emote (past tense, e.g. waved)"
               aria-label="Emote text"
             />
+            <label
+              class="play-composer-emote-everyone"
+              title="Unticked: only the people you're talking with see your emote."
+            >
+              <input type="checkbox" id="play-composer-emote-everyone" />
+              Everyone sees
+            </label>
           </div>
           <button type="submit" id="play-composer-send" class="play-composer-send">Send</button>
         </form>
@@ -92,7 +99,7 @@
         </div>
         <p class="play-composer-note">
           Emote uses your action slot (same slot as interact / inventory verbs). Say can combine with either.
-          Say goes to the people you pick, and anyone in the conversation or listening hears it; Shout reaches everyone here.
+          Say goes to the people you pick, and anyone in the conversation or listening hears it; Shout reaches everyone here. Emotes are seen by the people you're talking with; tick Everyone sees for the whole area.
         </p>
       </div>
     </main>

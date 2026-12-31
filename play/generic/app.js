@@ -47,6 +47,7 @@ const composerMode = document.getElementById("play-composer-mode");
 const composerFields = document.getElementById("play-composer-fields");
 const composerSay = document.getElementById("play-composer-say");
 const composerEmote = document.getElementById("play-composer-emote");
+const composerEmoteEveryone = document.getElementById("play-composer-emote-everyone");
 const composerSend = document.getElementById("play-composer-send");
 const pendingChipsEl = document.getElementById("play-pending-chips");
 const pendingEmptyEl = document.getElementById("play-pending-empty");
@@ -222,6 +223,7 @@ function clearPending({ keepText = true } = {}) {
   if (!keepText) {
     if (composerSay) composerSay.value = "";
     if (composerEmote) composerEmote.value = "";
+    if (composerEmoteEveryone) composerEmoteEveryone.checked = false;
   }
   renderPending();
 }
@@ -916,6 +918,8 @@ function buildQueuedCompoundTurn() {
   if (useEmote) {
     opts.action = "emote";
     opts.verb = emote;
+    // Unticked, only the people you're talking with see it.
+    if (composerEmoteEveryone?.checked) opts.target = "everyone";
   } else if (useQueuedAction && pending.action) {
     opts.action = pending.action.kind;
     opts.verb = pending.action.verb;
