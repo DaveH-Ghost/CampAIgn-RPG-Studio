@@ -840,7 +840,7 @@ def register(ctx) -> None:
     ctx.register_handler(
         APPLY_TO_TARGET_HANDLER_ID,
         apply_to_target_stub,
-        description="Carried item used on someone elseroot, bind or stun them (rope → tie up)",
+        description="Carried item used on someone else: root, bind or stun them (rope → tie up)",
         validate_params=validate_apply_params,
         param_fields=APPLY_TO_TARGET_PARAM_FIELDS,
         summary_template="on target: {condition} {turns}",

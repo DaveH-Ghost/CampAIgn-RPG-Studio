@@ -56,7 +56,7 @@ Inventory, Skills, Combat, and Resources together. Carry items, roll skill check
   - `condition` (select: rooted / bound / stunned) Condition
   - `turns` (number) Turns (0 = until removed)
   - `untie` (select: no / yes) Rooted or bound: others next to them can untie them
-- **`apply_condition_to_target`**: Carried item used on someone elseroot, bind or stun them (rope → tie up)
+- **`apply_condition_to_target`**: Carried item used on someone else: root, bind or stun them (rope → tie up)
   - `condition` (select: rooted / bound / stunned) Condition
   - `turns` (number) Turns (0 = until removed)
   - `untie` (select: no / yes) Rooted or bound: others next to them can untie them
