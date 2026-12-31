@@ -41,10 +41,8 @@ def api(monkeypatch, tmp_path):
     monkeypatch.setattr(
         provider_choice, "list_openrouter_endpoints", lambda model: [dict(r) for r in ROWS]
     )
-    provider_choice._recent_tokens.clear()
     yield TestClient(create_app())
     client.set_openrouter_provider_order(None)
-    provider_choice._recent_tokens.clear()
 
 
 def test_cache_percent_only_reorders(api):
@@ -70,11 +68,9 @@ def test_choice_is_saved_per_model_and_keeps_fallbacks(api, monkeypatch):
     assert client.build_provider_extra_body() is None
 
 
-def test_costs_use_this_games_turn_sizes(api):
-    provider_choice.note_turn_tokens(10000, 500)
-    menu = api.get("/api/settings/provider?cache_percent=0").json()
-    assert menu["tokens"] == {"prompt": 10000, "completion": 500, "measured": True}
+def test_prices_are_per_million_tokens(api):
+    menu = api.get("/api/settings/provider?cache_percent=50").json()
+    pricey = next(r for r in menu["providers"] if r["tag"] == "pricey")
+    assert pricey["blended_input"] == pytest.approx(0.55)
     nocache = next(r for r in menu["providers"] if r["tag"] == "nocache")
-    assert nocache["cost_per_1000_turns"] == pytest.approx(
-        (10000 * 0.3 + 500 * 2.0) / 1000, abs=1e-4
-    )
+    assert nocache["blended_input"] == pytest.approx(0.3)

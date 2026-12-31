@@ -176,7 +176,7 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
       return;
     }
     const parts = [
-      `Per million tokens: input ${money(row.input)}, cached ${row.caches ? money(row.cache_read) : "no caching"}, output ${money(row.output)}.`,
+      `${row.tag}. Per million tokens: input ${money(row.input)}, cached ${row.caches ? money(row.cache_read) : "no caching"}, output ${money(row.output)}.`,
       `Quantization: ${row.quantization}.`,
     ];
     if (typeof row.uptime_1d === "number") parts.push(`Uptime today: ${row.uptime_1d.toFixed(1)}%.`);
@@ -194,17 +194,14 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
     for (const row of providerRows) {
       const opt = document.createElement("option");
       opt.value = row.tag;
-      const cost = row.cost_per_1000_turns === null ? "?" : `$${row.cost_per_1000_turns.toFixed(3)}`;
-      const quant = row.quantization && row.quantization !== "unknown" ? `, ${row.quantization}` : "";
-      opt.textContent = `${row.provider_name} (${row.tag}${quant}): ${cost} per 1000 turns`;
+      const quant = row.quantization && row.quantization !== "unknown" ? ` · ${row.quantization}` : "";
+      opt.textContent = `${row.provider_name}${quant} · in ${money(row.blended_input)} · out ${money(row.output)}`;
       providerSelectChoice.append(opt);
     }
     const wanted = keep && providerRows.some((r) => r.tag === keep) ? keep : menu.choice || "";
     providerSelectChoice.value = providerRows.some((r) => r.tag === wanted) ? wanted : "";
-    const tokens = menu.tokens || {};
-    const size = `${tokens.prompt} prompt + ${tokens.completion} reply tokens per turn (${tokens.measured ? "this game's average" : "a guess until turns are played"})`;
     const now = menu.using_now ? `Last turn answered by ${menu.using_now}.` : "No turn answered yet.";
-    providerStatus.textContent = `${menu.model}. ${now} Costs assume ${size}.`;
+    providerStatus.textContent = `${menu.model}. ${now} Prices are USD per million tokens; "in" mixes the input and cached prices at ${menu.cache_percent}% cache.`;
     describeProvider(providerSelectChoice.value);
   }
 

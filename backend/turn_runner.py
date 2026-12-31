@@ -359,9 +359,6 @@ def _run_llm_turn(
 
         _after_successful_turn(session, acting_id)
         store.push_undo(checkpoint)
-        from backend.provider_choice import note_turn_tokens
-
-        note_turn_tokens(response.prompt_tokens, response.completion_tokens)
         return {
             "ok": True,
             "message": _with_notes(result.message, filter_notes),
