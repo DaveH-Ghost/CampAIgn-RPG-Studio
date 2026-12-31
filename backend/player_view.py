@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from typing import Any
 
-from campaign_rpg_engine import Session, build_passive_vision
+from campaign_rpg_engine import Session
 from campaign_rpg_engine.area_event import AREA_EVENT_ACTOR_ID
 from campaign_rpg_engine.grid import chebyshev_distance
 from campaign_rpg_engine.turn_record import TurnRecord
@@ -138,9 +138,8 @@ def build_player_view(session: Session, agent_id: str) -> dict[str, Any]:
     try:
         session.active_agent_id = agent.id
         full = studio_snapshot(session, include_private=False)
-        passive = build_passive_vision(
-            agent, area, listen_hints=session.speech.listen_hints_for(agent, area)
-        )
+        # The text this character's prompt shows (relative mode: no grid numbers).
+        passive = session.passive_vision_for(agent.id)
         assist = _assist_for_agent(session, agent.id)
     finally:
         session.active_agent_id = prev_active

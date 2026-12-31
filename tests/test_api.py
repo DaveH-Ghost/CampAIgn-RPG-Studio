@@ -295,7 +295,8 @@ def test_state_returns_multi_area_snapshot(client):
     assert data["active_agent_id"] == "agent_01"
     assert data["session_turn"] == 0
     assert "passive_vision" in data
-    assert "You are at (1, 1)" in data["passive_vision"]
+    # Relative mode (the default): bearings, the same text as the prompt.
+    assert "Ceramic Ball (obj_ball_01), South-East of you" in data["passive_vision"]
 
     assert len(data["agents"]) == 1
     assert data["agents"][0]["name"] == "Explorer"
