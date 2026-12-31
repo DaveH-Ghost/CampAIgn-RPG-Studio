@@ -429,8 +429,13 @@ export async function syncPlayerTurnPanel(snapshot) {
     const busyEl = document.getElementById("player-turn-busy");
     if (busyEl) {
       const busy = active.busy;
+      const words = String(busy?.action || "").replaceAll("_", " ");
+      let progress = `${busy?.done} of ${busy?.rounds} rounds`;
+      if (busy?.group) {
+        progress = busy.start_round == null ? "group: waiting for others" : `group, ${busy.rounds} rounds`;
+      }
       busyEl.textContent = busy
-        ? `Busy: ${String(busy.action || "").replaceAll("_", " ")} (${busy.done} of ${busy.rounds} rounds). ` +
+        ? `Busy: ${words} (${progress}). ` +
           "Saying, looking, emoting or listening keeps it going; moving or another action stops it."
         : "";
       busyEl.classList.toggle("hidden", !busy);

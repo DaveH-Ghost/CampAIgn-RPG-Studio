@@ -768,6 +768,8 @@ export function buildAddObjectAction(
     enabled,
     fact,
     rounds,
+    people,
+    maxPeople,
   },
 ) {
   const parts = [`edit-object ${objectId} add-action ${name} range ${range}`];
@@ -775,6 +777,15 @@ export function buildAddObjectAction(
   const roundCount = Number.parseInt(String(rounds ?? ""), 10);
   if (kind !== "trigger" && roundCount > 1) {
     parts.push(`rounds ${roundCount}`);
+  }
+  // Group actions: 2+ people wait for each other (engine group.py).
+  const peopleCount = Number.parseInt(String(people ?? ""), 10);
+  const mostPeople = Number.parseInt(String(maxPeople ?? ""), 10);
+  if (kind !== "trigger" && peopleCount > 1) {
+    parts.push(`people ${peopleCount}`);
+  }
+  if (kind !== "trigger" && mostPeople > 0) {
+    parts.push(`max-people ${mostPeople}`);
   }
   if (kind && kind !== "interact") {
     parts.push(`kind ${kind}`);

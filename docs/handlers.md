@@ -86,6 +86,15 @@ Inventory, Skills, Combat, and Resources together. Carry items, roll skill check
   - `cost_resource` (text) Costs resource (blank = free), e.g. mana
   - `cost_amount` (number) Cost amount
   - `use_up` (select: no / yes) Used up afterwards (potions)
+- **`group_check`**: Group action: everyone's rolls added up against a difficulty (lift a tree together); stops a sequence on a fail
+  - `stat` (select, required: STR / DEX / CON / INT / WIS / CHA) Stat
+  - `dc` (number, required) Difficulty for everyone's rolls added up (2 people: about 25 is a coin flip)
+  - `skill` (text) Skill (optional, e.g. athletics)
+  - `fail_result` (textarea) Fail text (blank = It isn't enough (total against difficulty).)
+  - `fail_passive` (textarea) Fail text others see (blank = {actor} try, but it isn't enough.)
+- **`group_contest`**: Group action: everyone rolls, highest wins (darts, arm wrestling)
+  - `stat` (select, required: STR / DEX / CON / INT / WIS / CHA) Stat
+  - `skill` (text) Skill (optional, e.g. athletics)
 - **`inventory_add_from_template`**: Give the agent an item from a saved template
   - `template_id` (template_id, required) Object template
 - **`inventory_consume`**: Use up a carried item (drink, eat); carried items only. The result ends with "(Item is used up.)", so the character knows it's gone

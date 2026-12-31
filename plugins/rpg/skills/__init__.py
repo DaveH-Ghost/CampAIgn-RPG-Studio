@@ -30,6 +30,7 @@ sheet = _import_plugin_module("sheet")
 handlers = _import_plugin_module("handlers")
 form_section = _import_plugin_module("form_section")
 require = _import_plugin_module("require")
+group_rolls = _import_plugin_module("group_rolls")
 
 PLUGIN_ID = state.RPG_PLUGIN_ID
 PLUGIN_LABEL = "Skills"
@@ -184,6 +185,25 @@ def register(ctx):
         validate_params=require.validate_params,
         param_fields=require.PARAM_FIELDS,
         summary_template=require.SUMMARY_TEMPLATE,
+    )
+    ctx.register_handler(
+        group_rolls.CHECK_ID,
+        group_rolls.group_check,
+        description=(
+            "Group action: everyone's rolls added up against a difficulty "
+            "(lift a tree together); stops a sequence on a fail"
+        ),
+        validate_params=group_rolls.validate_check_params,
+        param_fields=group_rolls.CHECK_FIELDS,
+        summary_template=group_rolls.CHECK_SUMMARY,
+    )
+    ctx.register_handler(
+        group_rolls.CONTEST_ID,
+        group_rolls.group_contest,
+        description="Group action: everyone rolls, highest wins (darts, arm wrestling)",
+        validate_params=group_rolls.validate_contest_params,
+        param_fields=group_rolls.CONTEST_FIELDS,
+        summary_template=group_rolls.CONTEST_SUMMARY,
     )
     ctx.register_interact_template_vars(list(handlers.INTERACT_TEMPLATE_VARS))
     ctx.register_prompt_slot(

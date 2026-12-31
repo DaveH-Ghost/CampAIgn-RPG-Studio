@@ -116,6 +116,10 @@ function formatActionSummary(action) {
   if (Number(action?.rounds) > 1) {
     suffix += ` · ${action.rounds} rounds`;
   }
+  if (Number(action?.people) > 1) {
+    const most = Number(action?.max_people) > 0 ? `–${action.max_people}` : "+";
+    suffix += ` · ${action.people}${most} people`;
+  }
   if (kind === "trigger") {
     const flags = [];
     if (action?.halt_movement) flags.push("halt");
@@ -287,6 +291,20 @@ async function openActionForm(existingName, existingAction) {
       name: "rounds",
       label: "Rounds it takes (1 = right away; more keeps the character busy until done)",
       value: String(existingAction?.rounds ?? 1),
+      type: "number",
+      interactOnly: true,
+    },
+    {
+      name: "people",
+      label: "People needed (1 = alone; 2+ waits for others to join, then the rounds start)",
+      value: String(existingAction?.people ?? 1),
+      type: "number",
+      interactOnly: true,
+    },
+    {
+      name: "max_people",
+      label: "Most people who can join (0 = no limit)",
+      value: String(existingAction?.max_people ?? 0),
       type: "number",
       interactOnly: true,
     },
@@ -493,6 +511,8 @@ async function openActionForm(existingName, existingAction) {
       name: modalForm.elements.name.value.trim(),
       range: modalForm.elements.range.value.trim(),
       rounds: modalForm.elements.rounds?.value?.trim() || "1",
+      people: modalForm.elements.people?.value?.trim() || "1",
+      maxPeople: modalForm.elements.max_people?.value?.trim() || "0",
       kind: modalForm.elements.kind.value,
       result: modalForm.elements.result?.value?.trim() || "(trigger)",
       passive: modalForm.elements.passive.value.trim(),
@@ -517,6 +537,8 @@ async function openActionForm(existingName, existingAction) {
           name: data.name,
           range: data.range,
           rounds: data.rounds,
+          people: data.people,
+          maxPeople: data.maxPeople,
           result: data.result,
           passive: data.passive,
           kind: data.kind,
