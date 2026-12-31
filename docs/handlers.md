@@ -32,6 +32,8 @@ Built into Studio (`reference_handlers/`), no plugin needed.
   - `template_id` (template_id, required) Object template
   - `dest-area` (area_id) Destination area (optional)
   - `dest-at` (text) Destination tile (optional)
+- **`stop_busy`**: End timed actions early: yours, or everyone's in the area (a fire bell)
+  - `who` (select: me / everyone) Who stops
 
 ## Plugin: Puzzles (`puzzles`)
 

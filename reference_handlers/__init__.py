@@ -27,6 +27,7 @@ from .handlers.spawn_from_template import (
     spawn_from_template,
     validate_spawn_from_template_params,
 )
+from .handlers.stop_busy import stop_busy, validate_stop_busy_params
 
 __all__ = [
     "delete_self",
@@ -38,9 +39,23 @@ __all__ = [
     "set_object_text",
     "sleep",
     "spawn_from_template",
+    "stop_busy",
     "register_reference_handlers",
 ]
 
+
+STOP_BUSY_PARAM_FIELDS = [
+    {
+        "name": "who",
+        "label": "Who stops",
+        "type": "select",
+        "default": "me",
+        "options": [
+            {"value": "me", "label": "Whoever uses it"},
+            {"value": "everyone", "label": "Everyone busy in the area"},
+        ],
+    },
+]
 
 SLEEP_PARAM_FIELDS = [
     {
@@ -178,6 +193,14 @@ def register_reference_handlers() -> None:
         validate_params=validate_sleep_params,
         param_fields=SLEEP_PARAM_FIELDS,
         summary_template="sleep → {sleep_rounds}{until}",
+    )
+    register_interaction_handler(
+        "stop_busy",
+        stop_busy,
+        description="End timed actions early: yours, or everyone's in the area (a fire bell)",
+        validate_params=validate_stop_busy_params,
+        param_fields=STOP_BUSY_PARAM_FIELDS,
+        summary_template="stop_busy {who}",
     )
     register_interaction_handler(
         "delete_self",

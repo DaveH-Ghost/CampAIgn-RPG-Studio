@@ -16,6 +16,7 @@ def _fresh_session_store():
     yield
     reset_session_store()
     registry._REGISTRY.pop("wake", None)
+    registry._REGISTRY.pop("stop", None)
 
 
 @pytest.fixture
@@ -90,3 +91,29 @@ def test_sleep_params_are_checked():
     assert validate_sleep_params({"until": "07:00"}) is None
     # 22:00 on day 1 -> 07:00 on day 2.
     assert next_time_of_day(22 * 3600, 7, 0) == 24 * 3600 + 7 * 3600
+
+
+def test_stop_busy_handler_stops_everyone(client):
+    from campaign_rpg_engine.turn_verbs import registry as verbs
+
+    hero = create_agent(name="Hero", position=(1, 1), personality="x", is_player=True)
+    pip = create_agent(name="Pip", position=(3, 1), personality="x", is_player=True)
+    machine = create_object(name="Espresso Machine", position=(2, 1), passive_description="m")
+    bell = create_object(name="Fire Bell", position=(1, 0), passive_description="b")
+    _command(
+        client,
+        f'edit-object {machine.id} add-action brew range 1 rounds 4 result "Coffee." passive "x"',
+    )
+    _command(
+        client,
+        f"edit-object {bell.id} add-action ring range 1 handler stop_busy who everyone "
+        'result "You ring the bell." passive "{actor} rings the fire bell!"',
+    )
+    _manual(client, hero.id, action="interact", target=machine.id, verb="brew")
+    _manual(client, pip.id, action="interact", target=machine.id, verb="brew")
+    rung = _manual(client, hero.id, action="interact", target=bell.id, verb="ring")
+    verbs._REGISTRY.pop("stop", None)
+    assert "You ring the bell." in rung["message"]
+    session = get_session()
+    assert session.get_agent(hero.id).busy is None
+    assert session.get_agent(pip.id).busy is None

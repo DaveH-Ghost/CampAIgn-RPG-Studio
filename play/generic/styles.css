@@ -675,3 +675,14 @@ body.play-client {
 .play-auto-stop.hidden {
   display: none;
 }
+
+.play-busy-stop {
+  margin-left: 0.4rem;
+  border: 1px solid #8a7a2d;
+  background: #3a3418;
+  color: #f0e2a8;
+  border-radius: 5px;
+  padding: 0.05rem 0.5rem;
+  cursor: pointer;
+  font-size: 0.75rem;
+}

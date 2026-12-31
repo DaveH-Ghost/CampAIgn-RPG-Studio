@@ -814,6 +814,17 @@ function renderBusyBar(view) {
   const text = view?.asleep ? "You're asleep. Someone can wake you." : view?.busy || "";
   bar.textContent = text;
   bar.classList.toggle("hidden", !text);
+  if (view?.busy && !view?.asleep) {
+    // Quit the timed action early (engine stop verb).
+    const stop = document.createElement("button");
+    stop.type = "button";
+    stop.className = "play-busy-stop";
+    stop.textContent = "Stop it";
+    stop.addEventListener("click", () =>
+      queueAction({ kind: "verb", verb: "stop", target: "", label: "stop what you're doing" }),
+    );
+    bar.append(" ", stop);
+  }
 }
 
 /** Auto (GM toggle): show it while on, with a Stop anyone can press. */
@@ -993,11 +1004,6 @@ async function submitComposer() {
   const { opts, hasContent } = buildQueuedCompoundTurn();
   if (!hasContent) {
     showToast("Queue a move/look/action or enter say/emote text.", true);
-    return;
-  }
-  // Moving or another real action stops what you're busy with (engine busy.py).
-  const stopsBusy = Boolean(opts.move) || opts.action === "interact" || opts.action === "verb";
-  if (lastView?.busy && stopsBusy && !window.confirm(`${lastView.busy}\n\nStop it and do this instead?`)) {
     return;
   }
   try {

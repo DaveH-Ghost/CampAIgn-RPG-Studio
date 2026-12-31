@@ -436,7 +436,7 @@ export async function syncPlayerTurnPanel(snapshot) {
       }
       busyEl.textContent = busy
         ? `Busy: ${words} (${progress}). ` +
-          "Saying, looking, emoting or listening keeps it going; moving or another action stops it."
+          "They stay put but can use things within reach; the stop verb quits early."
         : "";
       busyEl.classList.toggle("hidden", !busy);
     }
