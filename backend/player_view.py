@@ -23,6 +23,7 @@ _PUBLIC_AGENT_KEYS = (
     "area_id",
     "is_player",
     "status",
+    "asleep",
 )
 _PUBLIC_OBJECT_KEYS = (
     "id",
@@ -210,7 +211,16 @@ def build_player_view(session: Session, agent_id: str) -> dict[str, Any]:
         **player_initiative_fields(session, agent.id),
         "world_clock": _world_clock_text(session, agent.id),
         "speech": _speech_for_view(session, agent, area),
+        # Timed actions (engine busy.py): the same line the AI sees, or None.
+        "busy": _busy_line(session, agent, area),
+        "asleep": bool(agent.asleep),
     }
+
+
+def _busy_line(session: Session, agent, area) -> str | None:
+    from campaign_rpg_engine.busy import busy_situation_line
+
+    return busy_situation_line(session, agent, area)
 
 
 def _speech_for_view(session: Session, agent, area) -> dict[str, Any]:

@@ -426,6 +426,21 @@ body.play-client {
   font-size: 0.78rem;
 }
 
+.play-busy-bar {
+  margin: 0 0 0.35rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 6px;
+  background: #2c2a1f;
+  border: 1px solid #6b5d2a;
+  color: #e8d9a0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.play-busy-bar.hidden {
+  display: none;
+}
+
 .play-composer-note {
   margin: 0;
   padding: 0 0.15rem;

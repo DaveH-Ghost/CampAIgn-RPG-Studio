@@ -336,7 +336,8 @@ function hideMenu() {
 
 /** "downed, frail" → "Downed · Frail" for the top of a character's menu. */
 function statusMenuLine(entity) {
-  const words = Array.isArray(entity?.status) ? entity.status : [];
+  const words = Array.isArray(entity?.status) ? [...entity.status] : [];
+  if (entity?.asleep) words.push("asleep");
   return words.map((w) => String(w).charAt(0).toUpperCase() + String(w).slice(1)).join(" · ");
 }
 
@@ -805,9 +806,19 @@ function renderQuestions(view) {
   }
 }
 
+/** Timed actions: what you're busy with (or that you're asleep). */
+function renderBusyBar(view) {
+  const bar = document.getElementById("play-busy-bar");
+  if (!bar) return;
+  const text = view?.asleep ? "You're asleep. Someone can wake you." : view?.busy || "";
+  bar.textContent = text;
+  bar.classList.toggle("hidden", !text);
+}
+
 function renderView(view, opts = {}) {
   try {
     lastView = view;
+    renderBusyBar(view);
     renderQuestions(view);
     renderGrid(view);
     renderSidebar(view, opts);
@@ -954,6 +965,11 @@ async function submitComposer() {
     showToast("Queue a move/look/action or enter say/emote text.", true);
     return;
   }
+  // Moving or another real action stops what you're busy with (engine busy.py).
+  const stopsBusy = Boolean(opts.move) || opts.action === "interact" || opts.action === "verb";
+  if (lastView?.busy && stopsBusy && !window.confirm(`${lastView.busy}\n\nStop it and do this instead?`)) {
+    return;
+  }
   try {
     await submitTurn(buildPlayTurn(opts));
     composerSay?.focus();
@@ -1023,6 +1039,13 @@ function showAgentMenu(x, y, agent) {
       label: `Look at ${agent.name}`,
       action: () => queueLook(agent.id, agent.name),
     });
+    if (agent.asleep) {
+      items.push({
+        label: `Wake ${agent.name}`,
+        action: () =>
+          queueAction({ kind: "verb", verb: "wake", target: agent.id, label: `wake · ${agent.name}` }),
+      });
+    }
     const talking = asArray(lastView?.speech?.listenable).find((row) => row.id === agent.id);
     if (talking) {
       items.push({

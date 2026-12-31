@@ -471,7 +471,10 @@ def register(ctx):
     ctx.register_handler(
         handlers._HANDLER_CONSUME,
         handlers.inventory_consume,
-        description="Use up a carried item (drink, eat); carried items only",
+        description=(
+            "Use up a carried item (drink, eat); carried items only. The result ends with "
+            '"(Item is used up.)", so the character knows it\'s gone'
+        ),
     )
 
     ctx.register_turn_verb(

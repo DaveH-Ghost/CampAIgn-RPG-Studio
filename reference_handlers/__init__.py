@@ -22,6 +22,7 @@ from .handlers.set_object_blocking import (
     validate_set_object_blocking_params,
 )
 from .handlers.set_object_text import set_object_text, validate_set_object_text_params
+from .handlers.sleep import sleep, validate_sleep_params
 from .handlers.spawn_from_template import (
     spawn_from_template,
     validate_spawn_from_template_params,
@@ -35,10 +36,26 @@ __all__ = [
     "set_action_enabled",
     "set_object_blocking",
     "set_object_text",
+    "sleep",
     "spawn_from_template",
     "register_reference_handlers",
 ]
 
+
+SLEEP_PARAM_FIELDS = [
+    {
+        "name": "sleep_rounds",
+        "label": "Sleep for this many rounds (or use Until)",
+        "type": "text",
+        "placeholder": "e.g. 12",
+    },
+    {
+        "name": "until",
+        "label": "Or sleep until this clock time (needs the world clock on)",
+        "type": "text",
+        "placeholder": "07:00",
+    },
+]
 
 MOVE_AREA_PARAM_FIELDS = [
     {
@@ -154,6 +171,14 @@ SPAWN_FROM_TEMPLATE_PARAM_FIELDS = [
 
 def register_reference_handlers() -> None:
     """Register demo handlers idempotently (safe to call multiple times)."""
+    register_interaction_handler(
+        "sleep",
+        sleep,
+        description="Fall asleep for a while (bed, couch); others can wake you",
+        validate_params=validate_sleep_params,
+        param_fields=SLEEP_PARAM_FIELDS,
+        summary_template="sleep → {sleep_rounds}{until}",
+    )
     register_interaction_handler(
         "delete_self",
         delete_self,

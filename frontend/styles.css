@@ -3057,3 +3057,17 @@ textarea.player-turn-control {
 .questions-card-row > span {
   flex: 1 1 24rem;
 }
+
+.player-turn-busy {
+  margin: 0.2rem 0 0.4rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  background: #2c2a1f;
+  border: 1px solid #6b5d2a;
+  color: #e8d9a0;
+  font-size: 0.8rem;
+}
+
+.player-turn-busy.hidden {
+  display: none;
+}

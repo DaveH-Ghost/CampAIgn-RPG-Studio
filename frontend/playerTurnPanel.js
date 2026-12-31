@@ -425,6 +425,16 @@ export async function syncPlayerTurnPanel(snapshot) {
   if (active?.is_player) {
     switchDraftTo(active.id);
     panelEl.classList.remove("hidden");
+    // Timed actions (engine busy.py): what this character is in the middle of.
+    const busyEl = document.getElementById("player-turn-busy");
+    if (busyEl) {
+      const busy = active.busy;
+      busyEl.textContent = busy
+        ? `Busy: ${String(busy.action || "").replaceAll("_", " ")} (${busy.done} of ${busy.rounds} rounds). ` +
+          "Saying, looking, emoting or listening keeps it going; moving or another action stops it."
+        : "";
+      busyEl.classList.toggle("hidden", !busy);
+    }
     if (headingEl) {
       headingEl.textContent = `Player turn — ${active.name}`;
     }

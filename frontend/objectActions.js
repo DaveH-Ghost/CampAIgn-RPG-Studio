@@ -113,6 +113,9 @@ function formatActionSummary(action) {
   if (action?.fact === true) {
     suffix += " · fact";
   }
+  if (Number(action?.rounds) > 1) {
+    suffix += ` · ${action.rounds} rounds`;
+  }
   if (kind === "trigger") {
     const flags = [];
     if (action?.halt_movement) flags.push("halt");
@@ -279,6 +282,13 @@ async function openActionForm(existingName, existingAction) {
       value: String(existingAction?.range ?? (actionKind === "trigger" ? 0 : 1)),
       type: "number",
       required: true,
+    },
+    {
+      name: "rounds",
+      label: "Rounds it takes (1 = right away; more keeps the character busy until done)",
+      value: String(existingAction?.rounds ?? 1),
+      type: "number",
+      interactOnly: true,
     },
     {
       name: "result",
@@ -482,6 +492,7 @@ async function openActionForm(existingName, existingAction) {
     const data = {
       name: modalForm.elements.name.value.trim(),
       range: modalForm.elements.range.value.trim(),
+      rounds: modalForm.elements.rounds?.value?.trim() || "1",
       kind: modalForm.elements.kind.value,
       result: modalForm.elements.result?.value?.trim() || "(trigger)",
       passive: modalForm.elements.passive.value.trim(),
@@ -505,6 +516,7 @@ async function openActionForm(existingName, existingAction) {
         buildAddObjectAction(manageObject.id, {
           name: data.name,
           range: data.range,
+          rounds: data.rounds,
           result: data.result,
           passive: data.passive,
           kind: data.kind,

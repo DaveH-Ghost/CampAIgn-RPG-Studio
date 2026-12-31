@@ -25,6 +25,9 @@ Built into Studio (`reference_handlers/`), no plugin needed.
 - **`set_object_text`**: Change how this object looks (the chest is now open)
   - `set_pdesc` (textarea) New passive description
   - `set_desc` (textarea) New detailed description
+- **`sleep`**: Fall asleep for a while (bed, couch); others can wake you
+  - `sleep_rounds` (text) Sleep for this many rounds (or use Until)
+  - `until` (text) Or sleep until this clock time (needs the world clock on)
 - **`spawn_from_template`**: Make a new object appear from a saved template
   - `template_id` (template_id, required) Object template
   - `dest-area` (area_id) Destination area (optional)

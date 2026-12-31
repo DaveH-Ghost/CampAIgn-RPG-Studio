@@ -761,9 +761,15 @@ export function buildAddObjectAction(
     triggerExceptions,
     enabled,
     fact,
+    rounds,
   },
 ) {
   const parts = [`edit-object ${objectId} add-action ${name} range ${range}`];
+  // Timed actions: 2+ rounds keep the character busy (engine busy.py).
+  const roundCount = Number.parseInt(String(rounds ?? ""), 10);
+  if (kind !== "trigger" && roundCount > 1) {
+    parts.push(`rounds ${roundCount}`);
+  }
   if (kind && kind !== "interact") {
     parts.push(`kind ${kind}`);
   }
