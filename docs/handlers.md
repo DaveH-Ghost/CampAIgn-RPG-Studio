@@ -32,7 +32,7 @@ Built into Studio (`reference_handlers/`), no plugin needed.
 
 ## Plugin: Puzzles (`puzzles`)
 
-Puzzle rooms: blocks that can be pushed, a reset lever, floor plates that hold a door open while someone stands on them, and ice that slides you along. Only listed while the plugin is enabled on the Plugins tab.
+Puzzle rooms: blocks that can be pushed, a reset lever, floor plates that hold a door open while someone stands on them, and ice that slides you along. Recommended: set Prompt coordinates to Full, since puzzles mean planning exact tiles. Only listed while the plugin is enabled on the Plugins tab.
 
 - **`puzzle_ice`**: Ice: slides whoever steps on it until something blocks them (trigger, range 0)
 - **`puzzle_plate`**: Floor plate: holds a door open while someone or a block stands on it (trigger, range 0)

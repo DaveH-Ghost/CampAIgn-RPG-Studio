@@ -30,7 +30,8 @@ PLUGIN_LABEL = "Puzzles"
 PLUGIN_VERSION = "1"
 PLUGIN_DESCRIPTION = (
     "Puzzle rooms: blocks that can be pushed, a reset lever, floor plates that hold a "
-    "door open while someone stands on them, and ice that slides you along."
+    "door open while someone stands on them, and ice that slides you along. "
+    "Recommended: set Prompt coordinates to Full, since puzzles mean planning exact tiles."
 )
 
 PUSH, RESET, PLATE, ICE = "puzzle_push", "puzzle_reset", "puzzle_plate", "puzzle_ice"
