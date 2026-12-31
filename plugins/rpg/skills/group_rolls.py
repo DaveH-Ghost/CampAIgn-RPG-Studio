@@ -159,7 +159,7 @@ def group_contest(session, area, agent, obj, action) -> ActionOutcome | str | No
     winner = tied[0]
     order = sorted(members, key=lambda m: (m.id != winner.id, -scores[m.id]))
     board = ", ".join(f"{m.name} {scores[m.id]}" for m in order)
-    passive = f"{winner.name} wins {obj.name} ({board})."
+    passive = f"{winner.name} wins at the {obj.name} ({board})."
     if winner.id == agent.id:
         result = f"You win ({board})."
     else:
