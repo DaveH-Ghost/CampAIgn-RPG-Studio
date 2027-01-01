@@ -854,11 +854,11 @@
         <p id="settings-provider-status" class="settings-key-status"></p>
         <label class="settings-field">
           <span>Cache %</span>
-          <input type="number" id="settings-cache-percent" min="0" max="100" step="5" value="80" />
+          <input type="number" id="settings-cache-percent" min="0" max="100" step="5" value="40" />
         </label>
         <p class="settings-hint">
-          How much of each prompt you expect to be read from cache. It only re-sorts the
-          list by price; nothing changes until you pick a provider.
+          How much of each prompt you expect to be read from cache (story turns cache about
+          40%). It only re-sorts the list by price; nothing changes until you pick a provider.
         </p>
         <label class="settings-field">
           <span>Provider</span>
@@ -866,8 +866,9 @@
         </label>
         <p id="settings-provider-detail" class="settings-hint"></p>
         <p class="settings-hint">
-          A pick only puts that provider first; if it fails, OpenRouter falls back to the
-          others, so nothing is filtered. Saved per model. The first turn after a switch
+          A pick puts that provider first and the next two on the list right after it, since
+          the cheapest providers are often busy. If all three fail, OpenRouter falls back to
+          the others, so nothing is filtered. Saved per model. The first turn after a switch
           pays full price while the new provider's cache warms up.
         </p>
         <button type="button" id="settings-provider-save" class="settings-action-btn">Use this provider</button>

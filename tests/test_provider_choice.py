@@ -56,7 +56,7 @@ def test_cache_percent_only_reorders(api):
 def test_choice_is_saved_per_model_and_keeps_fallbacks(api, monkeypatch):
     assert api.put("/api/settings/provider", json={"tag": "pricey"}).json()["ok"]
     assert client.build_provider_extra_body() == {
-        "provider": {"order": ["pricey"], "allow_fallbacks": True}
+        "provider": {"order": ["pricey"], "allow_fallbacks": True}  # priciest: no backups
     }
     # Another model has no pick: OpenRouter chooses again.
     api.put("/api/settings/llm", json={"model": "other/model"})
@@ -74,3 +74,20 @@ def test_prices_are_per_million_tokens(api):
     assert pricey["blended_input"] == pytest.approx(0.55)
     nocache = next(r for r in menu["providers"] if r["tag"] == "nocache")
     assert nocache["blended_input"] == pytest.approx(0.3)
+
+
+def test_pick_adds_the_next_two_cheapest_as_backups(api, monkeypatch):
+    rows = [dict(ROWS[1], tag=f"p{n}", provider_name=f"P{n}", input=0.1 * n) for n in range(1, 6)]
+    monkeypatch.setattr(provider_choice, "list_openrouter_endpoints", lambda model: rows)
+    data = api.put("/api/settings/provider", json={"tag": "p2", "cache_percent": 40}).json()
+    assert data["backups"] == ["p3", "p4"]
+    assert client.get_openrouter_provider_order() == ["p2", "p3", "p4"]
+    assert api.get("/api/settings/provider").json()["backups"] == ["p3", "p4"]
+    api.put("/api/settings/provider", json={"tag": "p5"})
+    assert client.get_openrouter_provider_order() == ["p5"]  # the priciest has no backups
+    api.put("/api/settings/provider", json={"tag": ""})
+    assert client.get_openrouter_provider_order() == []
+
+
+def test_default_cache_percent_is_40(api):
+    assert api.get("/api/settings/provider").json()["cache_percent"] == 40

@@ -168,6 +168,9 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
     return value === null || value === undefined ? "?" : `$${Number(value).toFixed(3)}`;
   }
 
+  /** Matches BACKUP_COUNT in backend/provider_choice.py. */
+  const PROVIDER_BACKUPS = 2;
+
   function describeProvider(tag) {
     const row = providerRows.find((r) => r.tag === tag);
     if (!row) {
@@ -180,6 +183,9 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
       `Quantization: ${row.quantization}.`,
     ];
     if (typeof row.uptime_1d === "number") parts.push(`Uptime today: ${row.uptime_1d.toFixed(1)}%.`);
+    const at = providerRows.indexOf(row);
+    const next = providerRows.slice(at + 1, at + 1 + PROVIDER_BACKUPS).map((r) => r.provider_name || r.tag);
+    if (next.length) parts.push(`If it's busy, the game tries ${next.join(", then ")} next.`);
     providerDetail.textContent = parts.join(" ");
   }
 
