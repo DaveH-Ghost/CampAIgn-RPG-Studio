@@ -170,6 +170,20 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
 
   /** Matches BACKUP_COUNT in backend/provider_choice.py. */
   const PROVIDER_BACKUPS = 2;
+  let providerMenu = {};
+
+  /** Plain words for OpenRouter's quantization field. */
+  function describeQuantization(quant) {
+    if (!quant || quant === "unknown") return "Model version: not stated by the provider.";
+    if (/fp4|int4|mxfp4|nvfp4/i.test(quant)) return `Model version: ${quant} (compressed; cheaper, may be a little less accurate).`;
+    if (/fp8|int8/i.test(quant)) return `Model version: ${quant} (lightly compressed).`;
+    return `Model version: ${quant}.`;
+  }
+
+  function providerLabel(tag) {
+    const row = providerRows.find((r) => r.tag === tag);
+    return row ? row.provider_name || row.tag : tag;
+  }
 
   function describeProvider(tag) {
     const row = providerRows.find((r) => r.tag === tag);
@@ -178,18 +192,32 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
         "OpenRouter picks, and keeps the game on the same provider while its cache is warm.";
       return;
     }
+    const percent = providerMenu.cache_percent ?? 0;
+    const input = row.caches
+      ? `input ${money(row.input)} (${money(row.cache_read)} when cached, so about ${money(row.blended_input)} at ${percent}% cache)`
+      : `input ${money(row.input)} (no caching)`;
     const parts = [
-      `${row.tag}. Per million tokens: input ${money(row.input)}, cached ${row.caches ? money(row.cache_read) : "no caching"}, output ${money(row.output)}.`,
-      `Quantization: ${row.quantization}.`,
+      `${row.provider_name || row.tag}. Per million tokens: ${input}, output ${money(row.output)}.`,
+      describeQuantization(row.quantization),
     ];
     if (typeof row.uptime_1d === "number") parts.push(`Uptime today: ${row.uptime_1d.toFixed(1)}%.`);
+    const saved = tag === providerMenu.choice && (providerMenu.backups || []).length;
     const at = providerRows.indexOf(row);
-    const next = providerRows.slice(at + 1, at + 1 + PROVIDER_BACKUPS).map((r) => r.provider_name || r.tag);
-    if (next.length) parts.push(`If it's busy, the game tries ${next.join(", then ")} next.`);
+    const next = saved
+      ? providerMenu.backups.map(providerLabel)
+      : providerRows.slice(at + 1, at + 1 + PROVIDER_BACKUPS).map((r) => r.provider_name || r.tag);
+    if (next.length) {
+      parts.push(
+        saved
+          ? `Backups saved with this pick: ${next.join(", then ")}.`
+          : `If it's busy, the game tries ${next.join(", then ")} next (the next two on this list).`,
+      );
+    }
     providerDetail.textContent = parts.join(" ");
   }
 
   function fillProviderMenu(menu) {
+    providerMenu = menu;
     providerRows = menu.providers || [];
     const keep = providerSelectChoice.value;
     providerSelectChoice.replaceChildren();
@@ -201,13 +229,13 @@ export function initSettings({ showToastFn, onSettingsAppliedFn }) {
       const opt = document.createElement("option");
       opt.value = row.tag;
       const quant = row.quantization && row.quantization !== "unknown" ? ` · ${row.quantization}` : "";
-      opt.textContent = `${row.provider_name}${quant} · in ${money(row.blended_input)} · out ${money(row.output)}`;
+      opt.textContent = `${row.provider_name}${quant} · avg in ${money(row.blended_input)} · out ${money(row.output)}`;
       providerSelectChoice.append(opt);
     }
     const wanted = keep && providerRows.some((r) => r.tag === keep) ? keep : menu.choice || "";
     providerSelectChoice.value = providerRows.some((r) => r.tag === wanted) ? wanted : "";
     const now = menu.using_now ? `Last turn answered by ${menu.using_now}.` : "No turn answered yet.";
-    providerStatus.textContent = `${menu.model}. ${now} Prices are USD per million tokens; "in" mixes the input and cached prices at ${menu.cache_percent}% cache.`;
+    providerStatus.textContent = `${menu.model}. ${now} Prices are USD per million tokens, cheapest first; "avg in" is the input price averaged with the cached price at ${menu.cache_percent}% cache.`;
     describeProvider(providerSelectChoice.value);
   }
 

@@ -866,9 +866,10 @@
         </label>
         <p id="settings-provider-detail" class="settings-hint"></p>
         <p class="settings-hint">
-          A pick puts that provider first and the next two on the list right after it, since
-          the cheapest providers are often busy. If all three fail, OpenRouter falls back to
-          the others, so nothing is filtered. Saved per model. The first turn after a switch
+          A pick puts that provider first, with the next two on the list as backups, since the
+          cheapest providers are often busy. The backups are chosen automatically when you
+          press the button and stay until you pick again. If all three fail, OpenRouter falls
+          back to the others, so nothing is filtered. Saved per model. The first turn after a switch
           pays full price while the new provider's cache warms up.
         </p>
         <button type="button" id="settings-provider-save" class="settings-action-btn">Use this provider</button>
