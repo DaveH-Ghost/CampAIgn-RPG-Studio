@@ -46,6 +46,7 @@ import { resolveAppearanceUrl } from "./appearance.js";
 import { isSceneEditMode } from "./decorations.js";
 import { CELL_SIZE } from "./gridViewport.js";
 import { bindBackdropDismiss } from "./modalDismiss.js";
+import { openMemoryEditor } from "./memoryEditor.js";
 import { initObjectActions, openManageObjectActionsModal } from "./objectActions.js";
 import { loadPlayerTurnVerbCatalog, playerTurnFieldDefs } from "./playerTurnPanel.js";
 import {
@@ -376,6 +377,10 @@ async function showEntityMenu(x, y, kind, id) {
         action: () => openEditAgentModal(agentCtx.entity, agentCtx.areaId),
       },
       {
+        label: "Memory…",
+        action: () => void openMemoryEditor(entity),
+      },
+      {
         label: "Save as…",
         action: () => openSaveEntityModal("agent", entity),
       },
@@ -518,7 +523,7 @@ const MODAL_GROUPS = {
   descriptions: { title: "Descriptions", open: true },
   placement: { title: "Placement", open: false },
   simulation: { title: "Simulation", open: false },
-  memory: { title: "Memory options", open: false },
+  memory: { title: "Memory", open: false },
   plugins: { title: "Game stats (plugins)", open: false },
   advanced: { title: "Advanced", open: false },
 };
@@ -658,6 +663,26 @@ function appendModalField(form, field) {
     input.value = field.value ?? "";
     input.readOnly = true;
     input.className = "modal-readonly";
+    if (field.button) {
+      // A read-only value with a button beside it (e.g. memory module + Edit memory…).
+      const row = document.createElement("span");
+      row.className = "modal-readonly-row";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = field.button.label;
+      btn.addEventListener("click", field.button.onClick);
+      row.append(input, btn);
+      input.name = field.name;
+      wrap.appendChild(row);
+      if (field.hint) {
+        const hint = document.createElement("small");
+        hint.className = "modal-field-hint";
+        hint.textContent = field.hint;
+        wrap.appendChild(hint);
+      }
+      ensureModalGroup(form, resolveFieldGroup(field)).appendChild(wrap);
+      return;
+    }
   } else {
     input = document.createElement("input");
     input.type = field.type || "text";
@@ -1482,7 +1507,11 @@ function openEditAgentModal(entity, areaId) {
           label: "Memory module (set at creation)",
           type: "readonly",
           value: entity.memory_module ?? "recent_turns",
-          group: "simulation",
+          group: "memory",
+          button: {
+            label: "Edit memory…",
+            onClick: () => void openMemoryEditor(entity),
+          },
         },
         {
           name: "areaId",

@@ -5,6 +5,7 @@ from __future__ import annotations
 from campaign_rpg_engine import prompt_token_budget_status
 from fastapi import APIRouter
 
+from backend.memory_editor_api import gm_looking
 from backend.prompt_api import (
     get_prompt_block_catalog_route as api_get_prompt_block_catalog,
 )
@@ -35,7 +36,8 @@ def get_prompt(agent_id: str | None = None) -> dict[str, object]:
     session = get_session_store().session
     if agent_id is not None and session.get_agent(agent_id) is None:
         return {"ok": False, "message": f"Agent {agent_id!r} not found."}
-    prompt = session.build_prompt(agent_id)
+    with gm_looking(session):
+        prompt = session.build_prompt(agent_id)
     budget = prompt_token_budget_status(prompt)
     return {
         "ok": True,
@@ -54,7 +56,9 @@ def get_prompt(agent_id: str | None = None) -> dict[str, object]:
 
 @router.get("/api/prompt-blocks")
 def get_prompt_blocks_route(agent_id: str | None = None) -> dict[str, object]:
-    return api_get_prompt_blocks(get_session_store().session, agent_id=agent_id)
+    session = get_session_store().session
+    with gm_looking(session):
+        return api_get_prompt_blocks(session, agent_id=agent_id)
 
 
 @router.put("/api/prompt-blocks")
@@ -66,11 +70,9 @@ def put_prompt_blocks_route(body: PromptBlocksRequest) -> dict[str, object]:
 @router.post("/api/prompt-blocks/preview")
 def preview_prompt_blocks_route(body: PromptBlocksPreviewRequest) -> dict[str, object]:
     items = [block.model_dump() for block in body.blocks]
-    return api_preview_prompt_blocks(
-        get_session_store().session,
-        items,
-        agent_id=body.agent_id,
-    )
+    session = get_session_store().session
+    with gm_looking(session):
+        return api_preview_prompt_blocks(session, items, agent_id=body.agent_id)
 
 
 @router.post("/api/prompt-blocks/reset")
@@ -80,7 +82,9 @@ def reset_prompt_blocks_route() -> dict[str, object]:
 
 @router.get("/api/prompt-slots")
 def get_prompt_slots_route(agent_id: str | None = None) -> dict[str, object]:
-    return api_get_prompt_slots(get_session_store().session, agent_id)
+    session = get_session_store().session
+    with gm_looking(session):
+        return api_get_prompt_slots(session, agent_id)
 
 
 @router.get("/api/prompt-block-catalog")

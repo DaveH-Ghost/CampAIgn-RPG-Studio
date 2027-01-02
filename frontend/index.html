@@ -767,6 +767,22 @@
 
 
 
+  <div id="memory-editor-backdrop" class="modal-backdrop hidden" role="presentation">
+    <div
+      class="modal modal--wide memory-editor-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="memory-editor-title"
+    >
+      <div class="prompt-preview-header">
+        <h2 id="memory-editor-title" class="modal-heading">Memory</h2>
+        <button type="button" id="memory-editor-close" class="prompt-preview-close">Close</button>
+      </div>
+      <div id="memory-editor-body" class="memory-editor-body"></div>
+      <p id="memory-editor-error" class="modal-error" aria-live="polite"></p>
+    </div>
+  </div>
+
   <div id="settings-backdrop" class="modal-backdrop hidden">
 
     <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">

@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from backend.api import (
     initiative,
     lorebooks,
+    memory,
     misc,
     player,
     plugins,
@@ -31,6 +32,7 @@ ROUTERS = (
     world_clock.router,
     prompt.router,
     world.router,
+    memory.router,
     templates.router,
     lorebooks.router,
     plugins.router,

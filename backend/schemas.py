@@ -250,3 +250,30 @@ class WorldClockSkipRequest(BaseModel):
 
 class InitiativeOrderRequest(BaseModel):
     order: list[str]
+
+
+class MemoryAddRequest(BaseModel):
+    """A GM memory (Chronicle editor): free-text time, place, lines, importance."""
+
+    label: str = ""
+    area: str = ""
+    lines: list[str] = Field(default_factory=list)
+    with_names: list[str] = Field(default_factory=list)
+    importance: int = Field(default=5, ge=1, le=10)
+    on_desk: bool = False
+
+
+class MemoryEditRequest(BaseModel):
+    label: str | None = None
+    area: str | None = None
+    lines: list[str] | None = None
+    with_names: list[str] | None = None
+    importance: int | None = Field(default=None, ge=1, le=10)
+
+
+class MemoryCardRequest(BaseModel):
+    key: str = Field(min_length=1)
+    name: str | None = None
+    score: int | None = Field(default=None, ge=-10, le=10)
+    summary: str | None = None
+    names: list[str] | None = None

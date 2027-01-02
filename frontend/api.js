@@ -1556,3 +1556,53 @@ export async function postWorldClockSkip(seconds) {
   return worldClockRequest("/api/world-clock/skip", "POST", { seconds });
 }
 
+
+async function memoryRequest(method, url, body) {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = Array.isArray(data?.detail) ? data.detail.map((d) => d.msg).join("; ") : "";
+    return { ok: false, message: detail || `HTTP ${res.status}` };
+  }
+  return data;
+}
+
+/** Chronicle memory editor (Jan 2 2027): memories, cards and the desk for one agent. */
+export function getAgentMemory(agentId, { desk = false } = {}) {
+  const query = desk ? "?desk=true" : "";
+  return memoryRequest("GET", `/api/agents/${encodeURIComponent(agentId)}/memory${query}`);
+}
+
+export function addAgentMemory(agentId, fields) {
+  return memoryRequest("POST", `/api/agents/${encodeURIComponent(agentId)}/memory`, fields);
+}
+
+export function editAgentMemory(agentId, uid, fields) {
+  return memoryRequest(
+    "PUT",
+    `/api/agents/${encodeURIComponent(agentId)}/memory/${encodeURIComponent(uid)}`,
+    fields,
+  );
+}
+
+export function removeAgentMemory(agentId, uid) {
+  return memoryRequest(
+    "DELETE",
+    `/api/agents/${encodeURIComponent(agentId)}/memory/${encodeURIComponent(uid)}`,
+  );
+}
+
+export function putAgentMemoryCard(agentId, fields) {
+  return memoryRequest("PUT", `/api/agents/${encodeURIComponent(agentId)}/memory-cards`, fields);
+}
+
+export function removeAgentMemoryCard(agentId, key) {
+  return memoryRequest(
+    "DELETE",
+    `/api/agents/${encodeURIComponent(agentId)}/memory-cards?key=${encodeURIComponent(key)}`,
+  );
+}
