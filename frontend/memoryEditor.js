@@ -30,8 +30,21 @@ let bodyEl;
 let errorEl;
 let ready = false;
 
-/** @type {{ agentId: string, tab: string, search: string, data: any, form: any }} */
-const state = { agentId: "", tab: "memories", search: "", data: null, form: null };
+const PAGE = 50;
+
+/**
+ * @type {{ agentId: string, tab: string, search: string, order: string, limit: number,
+ *   data: any, form: any }}
+ */
+const state = {
+  agentId: "",
+  tab: "memories",
+  search: "",
+  order: "newest",
+  limit: PAGE,
+  data: null,
+  form: null,
+};
 
 function setup() {
   if (ready) return;
@@ -71,6 +84,8 @@ export async function openMemoryEditor(agent) {
   state.agentId = agent.id;
   state.tab = "memories";
   state.search = "";
+  state.order = "newest";
+  state.limit = PAGE;
   state.form = null;
   state.data = null;
   titleEl.textContent = `Memory — ${agent.name}`;
@@ -158,11 +173,41 @@ function renderMemories(data) {
   search.type = "search";
   search.placeholder = "Search memories…";
   search.value = state.search;
+  const order = el("select", "memory-order");
+  order.title = "Order";
+  const fillOrder = () => {
+    const searching = Boolean(searchWords().length);
+    if (!searching && state.order === "match") state.order = "newest";
+    order.innerHTML = "";
+    const choices = [
+      ["newest", "Newest first"],
+      ["oldest", "Oldest first"],
+    ];
+    if (searching) choices.push(["match", "Best match"]);
+    for (const [value, text] of choices) {
+      const option = el("option", "", text);
+      option.value = value;
+      order.appendChild(option);
+    }
+    order.value = state.order;
+  };
+  fillOrder();
   search.addEventListener("input", () => {
+    const wasSearching = Boolean(searchWords().length);
     state.search = search.value;
+    state.limit = PAGE;
+    const searching = Boolean(searchWords().length);
+    if (searching && !wasSearching) state.order = "match";
+    if (searching !== wasSearching) fillOrder();
+    renderMemoryList(data, list);
+  });
+  order.addEventListener("change", () => {
+    state.order = order.value;
+    state.limit = PAGE;
     renderMemoryList(data, list);
   });
   tools.appendChild(search);
+  tools.appendChild(order);
   tools.appendChild(
     button("+ Add memory", () => {
       state.form = { kind: "memory", memory: null };
@@ -178,12 +223,41 @@ function renderMemories(data) {
   renderMemoryList(data, list);
 }
 
+function searchWords() {
+  return state.search.toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+/** How well a memory matches the search: more of the words, then more hits. 0 = no match. */
+function matchScore(memory, words, phrase) {
+  const text = `${memory.header}\n${memory.lines.join("\n")}`.toLowerCase();
+  let found = 0;
+  let hits = 0;
+  for (const word of words) {
+    const count = text.split(word).length - 1;
+    if (count) found += 1;
+    hits += count;
+  }
+  if (!found) return 0;
+  return found * 100 + (words.length > 1 && text.includes(phrase) ? 50 : 0) + Math.min(hits, 49);
+}
+
+/** Memories come from the engine oldest first (GM memories before play). */
+function orderedMemories(data) {
+  const words = searchWords();
+  const phrase = words.join(" ");
+  let rows = data.memories.map((memory, index) => ({ memory, index, score: 1 }));
+  if (words.length) {
+    for (const row of rows) row.score = matchScore(row.memory, words, phrase);
+    rows = rows.filter((row) => row.score > 0);
+  }
+  if (state.order === "match") rows.sort((a, b) => b.score - a.score || b.index - a.index);
+  else if (state.order === "newest") rows.reverse();
+  return rows.map((row) => row.memory);
+}
+
 function renderMemoryList(data, list) {
   list.innerHTML = "";
-  const words = state.search.trim().toLowerCase();
-  const shown = data.memories.filter(
-    (m) => !words || `${m.header}\n${m.lines.join("\n")}`.toLowerCase().includes(words),
-  );
+  const shown = orderedMemories(data);
   if (!shown.length) {
     const empty = data.memories.length
       ? "No memory matches that search."
@@ -191,7 +265,18 @@ function renderMemoryList(data, list) {
     list.appendChild(el("li", "modal-hint", empty));
     return;
   }
-  for (const memory of shown) list.appendChild(memoryItem(data, memory));
+  for (const memory of shown.slice(0, state.limit)) list.appendChild(memoryItem(data, memory));
+  const left = shown.length - state.limit;
+  if (left > 0) {
+    const more = el("li", "memory-more");
+    more.appendChild(
+      button(`Show more (${left} left)`, () => {
+        state.limit += PAGE;
+        renderMemoryList(data, list);
+      }),
+    );
+    list.appendChild(more);
+  }
 }
 
 function memoryItem(data, memory) {

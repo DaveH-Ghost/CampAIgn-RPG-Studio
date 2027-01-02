@@ -3165,6 +3165,12 @@ textarea.player-turn-control {
   min-width: 0;
 }
 
+.memory-more {
+  display: flex;
+  justify-content: center;
+  padding: 0.25rem 0;
+}
+
 .memory-tools input,
 .memory-tools select {
   padding: 0.35rem 0.5rem;
